@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tennis Phone — Allenamento</title>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Campo da tennis"></canvas>
+    <div id="hud">
+      <div id="score">
+        <span>Serie</span><strong id="rally">0</strong>
+        <span>Record</span><strong id="best">0</strong>
+      </div>
+      <div id="speed"></div>
+      <div id="message" data-tone="good" aria-live="polite"></div>
+      <div id="hint">← → muoviti · Spazio colpisci poco prima che la palla arrivi</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
