@@ -1,8 +1,11 @@
-// Character poses: swing, serve stance, idle/run/hop and moods. Pure math on top of anim.ts.
+// Character poses: strokes (data in strokes.ts), serve stance, idle/run/hop and moods. Pure math on anim.ts.
 import { PLAYER, SERVE } from '../config.ts';
+import { strokeSide, type StrokeName } from '../sim/stroke.ts';
 import {
+  CROSS_STEP_SPEED,
   HOP_TIME,
   aim,
+  armPoint,
   clamp,
   contactTarget,
   ease,
@@ -11,26 +14,18 @@ import {
   lerp3,
   mixPose,
   type AnimInput,
+  type ArmPose,
   type LegPose,
   type Pose,
   type Torso,
   type Vec3,
 } from './anim.ts';
+import { STROKES, TROPHY_AT } from './strokes.ts';
 
-// Keypoints of a swing: start (chambered), impact, finish. All in upright character space.
 // Ready stance: the racket head is held up in front (chest height), the free hand in front of the hip.
 const READY_R: Vec3 = { x: 0.62, y: 1.42, z: 0.32 };
 const READY_L: Vec3 = { x: 0.3, y: 1.05, z: -0.26 };
-const CHAMBER_FH: Vec3 = { x: -0.22, y: 1.05, z: 0.66 };
-const FINISH_FH: Vec3 = { x: 0.24, y: 1.68, z: -0.34 };
-const CHAMBER_BH: Vec3 = { x: 0.0, y: 1.0, z: -0.66 };
-const FINISH_BH: Vec3 = { x: 0.34, y: 1.58, z: 0.4 };
-const SRV_START: Vec3 = { x: -0.18, y: 1.25, z: 0.42 };
 const SRV_IMPACT: Vec3 = { x: 0.3, y: SERVE.hitHeight, z: 0.02 };
-const SRV_FINISH: Vec3 = { x: 0.36, y: 0.8, z: -0.4 };
-const L_FH = { a: { x: 0.34, y: 1.1, z: 0.0 }, b: { x: 0.3, y: 1.08, z: -0.22 }, c: { x: 0.05, y: 1.15, z: -0.42 } };
-const L_BH = { a: { x: 0.42, y: 1.05, z: -0.35 }, b: { x: 0.3, y: 1.1, z: -0.05 }, c: { x: -0.05, y: 1.2, z: 0.3 } };
-const L_SRV = { a: { x: 0.3, y: 1.9, z: -0.02 }, b: { x: 0.26, y: 0.95, z: -0.38 }, c: { x: 0.2, y: 0.9, z: -0.36 } };
 
 /** Rally or serve swing. The impact frame is exactly at swingT = contactSweet (sim contact time). */
 function swingPose(inp: AnimInput): Pose {
@@ -39,15 +34,17 @@ function swingPose(inp: AnimInput): Pose {
   const t2 = t1 + 0.13; // follow-through ends here
   const t3 = sw.duration; // back to ready
   const t = inp.swingT;
-  const serve = inp.swingKind === 'serve';
-  const side = serve ? 1 : inp.swingSide;
-  const impact: Vec3 = serve ? SRV_IMPACT : contactTarget(side, inp.ballY, inp.ballZ);
-  const aR = serve ? SRV_START : side > 0 ? CHAMBER_FH : CHAMBER_BH;
-  const cR = serve ? SRV_FINISH : side > 0 ? FINISH_FH : FINISH_BH;
-  const keyL = serve ? L_SRV : side > 0 ? L_FH : L_BH;
-  const low = serve ? 0 : clamp((1.0 - impact.y) / 0.45, 0, 1); // bend the knees for low balls
-  const contactTwist = side > 0 ? 0.12 : -0.3; // shoulders stay slightly open at contact
-  const endTwist = serve ? -0.45 : -side * 0.5;
+  const serveKind = inp.swingKind === 'serve';
+  const stroke: StrokeName = inp.stroke ?? (serveKind ? 'serve' : inp.swingSide > 0 ? 'forehand' : 'backhand2');
+  const def = STROKES[stroke];
+  const side = strokeSide(stroke, inp.ballZ);
+  const m = def.mirror ? side : 1; // recover mirrors its keypoints with the ball side
+  const prep: Vec3 = { x: def.prep.x, y: def.prep.y, z: def.prep.z * m };
+  const finish: Vec3 = { x: def.finish.x, y: def.finish.y, z: def.finish.z * m };
+  const impact: Vec3 = stroke === 'serve' ? SRV_IMPACT : contactTarget(side, inp.ballY, inp.ballZ);
+  const low = stroke === 'serve' ? 0 : clamp((1.0 - impact.y) / 0.45, 0, 1); // bend the knees for low balls
+  const lunge = def.lunge ?? 0;
+  const liftMax = def.lift ?? 0;
 
   let rTarget: Vec3;
   let lTarget: Vec3;
@@ -56,36 +53,65 @@ function swingPose(inp: AnimInput): Pose {
   let roll: number;
   let hip: number;
   let knee: number;
-  let lift = 0; // the serve hops off the ground at impact
+  let lift = 0;
+  let headPitch = stroke === 'serve' ? 0 : -0.08;
+
   if (t < t1) {
-    // Wind-up to impact: the racket accelerates toward the contact point.
-    const e = ease(t / t1);
-    rTarget = lerp3(aR, impact, e);
-    lTarget = lerp3(keyL.a, keyL.b, e);
-    const k = 1 - e;
-    twist = lerp(serve ? 0.45 : side * 0.5, serve ? 0 : contactTwist, e);
-    lean = serve ? lerp(-0.06, 0.26, e) : lerp(0.14, 0.26, e);
-    roll = serve ? 0 : side * 0.08 * k;
-    hip = serve ? lerp(0.3, 0.08, e) : 0.3 + 0.15 * low * e;
-    knee = serve ? lerp(0.42, 0.1, e) : lerp(0.6, 0.52 + 0.55 * low, e);
-    lift = serve ? 0.06 * e : 0;
+    if (def.trophy) {
+      // Serve: trophy pose (racket behind the head, left hand high, knees bent) before the rise.
+      const tr = def.trophy;
+      const tt = t1 * TROPHY_AT;
+      if (t < tt) {
+        const e = ease(t / tt);
+        rTarget = lerp3(prep, tr.racket, e);
+        lTarget = lerp3(def.leftStart, tr.left, e);
+        twist = lerp(def.twistStart, tr.twist, e);
+        lean = lerp(0.14, tr.lean, e);
+        roll = 0;
+        hip = lerp(0.3, tr.hip, e);
+        knee = lerp(0.55, tr.knee, e);
+        headPitch = lerp(0.2, 0.3, e);
+      } else {
+        const e = ease((t - tt) / (t1 - tt));
+        rTarget = lerp3(tr.racket, impact, e);
+        lTarget = lerp3(tr.left, def.leftContact, e);
+        twist = lerp(tr.twist, def.twistContact, e);
+        lean = lerp(tr.lean, 0.26, e);
+        roll = 0;
+        hip = lerp(tr.hip, 0.08, e);
+        knee = lerp(tr.knee, 0.1, e);
+        lift = liftMax * e;
+        headPitch = lerp(0.3, 0, e);
+      }
+    } else {
+      // Wind-up to impact: the racket accelerates toward the contact point.
+      const e = ease(t / t1);
+      rTarget = lerp3(prep, impact, e);
+      lTarget = lerp3(def.leftStart, def.leftContact, e);
+      twist = lerp(def.twistStart, def.twistContact, e);
+      lean = lerp(0.14, 0.26, e);
+      roll = side * 0.08 * (1 - e) * (1 - lunge);
+      hip = 0.3 + (0.15 * low + 0.3 * lunge) * e;
+      knee = lerp(0.6, 0.52 + 0.55 * low + 0.45 * lunge, e);
+      lift = liftMax * e;
+    }
   } else if (t < t2) {
     // Follow-through after the impact.
     const u = ease((t - t1) / (t2 - t1));
-    rTarget = lerp3(impact, cR, u);
-    lTarget = lerp3(keyL.b, keyL.c, u);
-    twist = lerp(serve ? 0 : contactTwist, endTwist, u);
+    rTarget = lerp3(impact, finish, u);
+    lTarget = lerp3(def.leftContact, def.leftFinish, u);
+    twist = lerp(def.twistContact, def.twistFinish, u);
     lean = lerp(0.26, 0.14, u);
-    roll = serve ? 0 : -side * 0.05 * u;
-    hip = serve ? 0.22 : 0.3 + 0.15 * low * (1 - u);
-    knee = serve ? 0.35 : lerp(0.52 + 0.55 * low, 0.55, u);
-    lift = serve ? 0.06 * (1 - u) : 0;
+    roll = -side * 0.05 * u * (1 - lunge);
+    hip = stroke === 'serve' ? 0.22 : 0.3 + (0.15 * low + 0.3 * lunge) * (1 - u);
+    knee = stroke === 'serve' ? 0.35 : lerp(0.52 + 0.55 * low + 0.45 * lunge, 0.55, u);
+    lift = liftMax * (1 - u);
   } else {
     // Relax back to the ready position.
     const v = ease((t - t2) / (t3 - t2));
-    rTarget = lerp3(cR, READY_R, v);
-    lTarget = lerp3(keyL.c, READY_L, v);
-    twist = endTwist * (1 - v);
+    rTarget = lerp3(finish, READY_R, v);
+    lTarget = lerp3(def.leftFinish, READY_L, v);
+    twist = def.twistFinish * (1 - v);
     lean = lerp(0.14, 0.16, v);
     roll = 0;
     hip = 0.3;
@@ -95,15 +121,25 @@ function swingPose(inp: AnimInput): Pose {
   const legL: LegPose = { hip, roll: 0, knee };
   const rootY = groundOffset(legR, legL, lift);
   const torso: Torso = { lean, twist, roll };
+  const armR = aim(1, rTarget, torso, rootY);
+  let armL: ArmPose;
+  if (def.grip) {
+    // Two-handed backhand: the left hand stays on the grip (right wrist), then releases to ready.
+    const grip = armPoint(armR, 1, torso, rootY, 0);
+    const target = t < t2 ? grip : lerp3(grip, READY_L, ease((t - t2) / (t3 - t2)));
+    armL = aim(-1, target, torso, rootY);
+  } else {
+    armL = aim(-1, lTarget, torso, rootY);
+  }
   return {
     rootY,
     torsoLean: lean,
     torsoTwist: twist,
     torsoRoll: roll,
-    headPitch: serve ? lerp(0.25, 0, clamp(t / t1, 0, 1)) : -0.08,
+    headPitch,
     headYaw: clamp(-twist * 0.6, -0.45, 0.45),
-    armR: aim(1, rTarget, torso, rootY),
-    armL: aim(-1, lTarget, torso, rootY),
+    armR,
+    armL,
     legR,
     legL,
   };
@@ -131,28 +167,76 @@ function servePose(inp: AnimInput): Pose {
   };
 }
 
-/** Idle ready stance, side shuffle while moving, and the split-step hop. */
+/**
+ * Idle ready stance and locomotion: side steps under 4 m/s, cross steps above it,
+ * forward run toward the net (vx > 0), back pedal (vx < 0) and the split-step hop.
+ */
 function movePose(inp: AnimInput): Pose {
-  const k = clamp(Math.abs(inp.vz) / PLAYER.speed, 0, 1);
-  const dir = inp.vz >= 0 ? 1 : -1;
+  const vz = inp.vz;
+  const vx = inp.vx ?? 0;
+  const kz = clamp(Math.abs(vz) / PLAYER.speed, 0, 1);
+  const kx = clamp(Math.abs(vx) / PLAYER.speed, 0, 1);
+  const dirZ = vz >= 0 ? 1 : -1;
+  const dirX = vx >= 0 ? 1 : -1;
   const hopU = inp.hop > 0 ? clamp(1 - inp.hop / HOP_TIME, 0, 1) : 0;
   const wave = inp.hop > 0 ? Math.sin(Math.PI * hopU) : 0;
-  const phi = inp.t * (6.5 + 4 * k);
-  const sn = Math.sin(phi) * k;
-  const lean = 0.16 + 0.06 * k + 0.05 * wave;
-  const torso: Torso = { lean, twist: 0.06 * Math.sin(inp.t * 2.6) * (1 - k), roll: dir * 0.1 * k };
-  const legR: LegPose = { hip: 0.3, roll: -dir * k * (0.16 + 0.2 * Math.sin(phi)) - 0.1 * wave, knee: 0.55 + k * (0.1 + 0.2 * Math.max(0, Math.sin(phi))) + 0.2 * wave };
-  const legL: LegPose = { hip: 0.3, roll: -dir * k * (0.16 - 0.2 * Math.sin(phi)) + 0.1 * wave, knee: 0.55 + k * (0.1 + 0.2 * Math.max(0, -Math.sin(phi))) + 0.2 * wave };
-  const rootY = groundOffset(legR, legL, 0.09 * wave);
+  const lateral = kz > 0.05 && kz >= kx;
+  const along = kx > 0.05 && kx > kz;
+
+  let legR: LegPose;
+  let legL: LegPose;
+  let lean = 0.16 + 0.05 * wave;
+  let torsoRoll = 0;
+  let twist = 0.06 * Math.sin(inp.t * 2.6);
+  let step = 0; // lateral phase of the steps (-1..1), drives the arms
+  const lift = 0.09 * wave;
+
+  if (along) {
+    // Running forward or pedalling backwards: alternating stride, the recovery knee bends.
+    const k = kx;
+    const ph = inp.t * (7 + 4 * k) * dirX;
+    const sp = Math.sin(ph);
+    const stride = dirX > 0 ? 0.55 : 0.36; // shorter stride going backwards
+    legR = { hip: 0.3 + stride * sp * k, roll: 0, knee: 0.55 + (0.14 + 0.6 * Math.max(0, -sp)) * k };
+    legL = { hip: 0.3 - stride * sp * k, roll: 0, knee: 0.55 + (0.14 + 0.6 * Math.max(0, sp)) * k };
+    lean += (dirX > 0 ? 0.16 : 0.02) * k;
+    twist = 0;
+    step = 0.8 * sp * k;
+  } else {
+    const k = lateral ? kz : 0;
+    const ph = inp.t * (6.5 + 4 * k);
+    const sp = Math.sin(ph);
+    const cross = lateral && Math.abs(vz) > CROSS_STEP_SPEED;
+    // Side steps: small steps under 4 m/s. Above it the trailing leg crosses in front with a wider reach.
+    const spread = (cross ? 0.34 : 0.16) * k;
+    const alt = (cross ? 0.24 : 0.2) * k;
+    const crossHip = cross ? 0.2 * dirZ * k : 0;
+    legR = {
+      hip: 0.3 + crossHip * Math.max(0, sp),
+      roll: -dirZ * (spread + alt * sp) - 0.1 * wave,
+      knee: 0.55 + k * (0.1 + (cross ? 0.25 : 0.2) * Math.max(0, sp)) + 0.2 * wave,
+    };
+    legL = {
+      hip: 0.3 + crossHip * Math.max(0, -sp),
+      roll: -dirZ * (spread - alt * sp) + 0.1 * wave,
+      knee: 0.55 + k * (0.1 + (cross ? 0.25 : 0.2) * Math.max(0, -sp)) + 0.2 * wave,
+    };
+    lean += 0.06 * k;
+    torsoRoll = dirZ * (0.1 + (cross ? 0.04 : 0)) * k;
+    twist = 0.06 * Math.sin(inp.t * 2.6) * (1 - k);
+    step = sp * k;
+  }
+  const rootY = groundOffset(legR, legL, lift);
+  const torso: Torso = { lean, twist, roll: torsoRoll };
   return {
     rootY,
     torsoLean: lean,
-    torsoTwist: torso.twist,
-    torsoRoll: torso.roll,
+    torsoTwist: twist,
+    torsoRoll,
     headPitch: -0.04,
     headYaw: 0,
-    armR: aim(1, { x: 0.62 + 0.03 * sn, y: 1.42 + 0.04 * wave, z: 0.32 }, torso, rootY),
-    armL: aim(-1, { x: 0.3 - 0.06 * sn, y: 1.05 + 0.05 * wave, z: -0.26 - 0.03 * sn }, torso, rootY),
+    armR: aim(1, { x: 0.62 - 0.06 * step, y: 1.42 + 0.04 * wave, z: 0.32 + 0.04 * step }, torso, rootY),
+    armL: aim(-1, { x: 0.3 + 0.1 * step, y: 1.05 + 0.05 * wave, z: -0.26 - 0.06 * step }, torso, rootY),
     legR,
     legL,
   };

@@ -4,6 +4,7 @@ import type { Rng } from './rng.ts';
 import type { Match, Player } from './scoring.ts';
 import type { AiState, Difficulty } from './ai.ts';
 import type { AutoMoveState } from './autoMove.ts';
+import type { StrokeName } from './stroke.ts';
 import type { SwingType } from '../net/protocol.ts';
 
 export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
@@ -42,7 +43,10 @@ export type MatchState = {
   auto: AutoMoveState; // automatic movement of the human player (Wii style)
   swingT: number; // -1 idle, else seconds since the human swing started
   swingShot: SwingType; // shot type latched when the current swing started
+  swingStroke: StrokeName; // stroke animation latched when the human swing started
+  backhand: 1 | 2; // hands on the backhand animation (?rovescio=1|2)
   ai: AiState;
+  aiStroke: StrokeName; // stroke animation latched when the AI swing started
   difficulty: Difficulty;
   surface: SurfaceName; // court surface for the bounce physics and shot solving
   lastSpeedKmh: number;

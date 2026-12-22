@@ -1,6 +1,7 @@
 // Character animation math: pure functions (no three.js). The sim decides, the character follows.
 // Canonical frame: origin at the feet, +x forward (toward the net), +y up, +z to the character's right.
 import { PLAYER } from '../config.ts';
+import type { StrokeName } from '../sim/stroke.ts';
 
 export type Vec3 = { x: number; y: number; z: number };
 // Measurements of the realistic 1.80 m human rig (see human.ts), so the IK reaches real joints.
@@ -8,6 +9,7 @@ export const BODY = { hipY: 0.984, shoulderUp: 0.413, shoulderZ: 0.212 };
 export const ARM = { upper: 0.252, lower: 0.256, racket: 0.42 }; // elbow to racket sweet spot = lower + racket
 export const LEG = { thigh: 0.381, shin: 0.392, hipZ: 0.096 };
 export const HOP_TIME = 0.24; // split-step hop (s)
+export const CROSS_STEP_SPEED = 4; // m/s: above this lateral speed the side steps become cross steps
 
 export type ArmPose = { yaw: number; tilt: number; elbow: number };
 export type LegPose = { hip: number; roll: number; knee: number };
@@ -32,6 +34,8 @@ export type AnimInput = {
   swingT: number; // -1 idle, else seconds since the swing started (sim time)
   swingKind: 'rally' | 'serve'; // valid while swingT >= 0
   swingSide: 1 | -1; // +1 forehand (ball on the right), -1 backhand
+  stroke?: StrokeName; // latched stroke from the sim; fallback: serve or forehand/backhand2 from swingKind/swingSide
+  vx?: number; // forward speed (m/s), + = toward the net (from Tappa 7)
   ballY: number; // ball height in character space (m)
   ballZ: number; // ball lateral offset in character space (m)
   serveT: number; // >= 0 while preparing the serve, else -1
@@ -108,21 +112,38 @@ export function aim(side: 1 | -1, target: Vec3, torso: Torso, rootY: number): Ar
   return solveArm(side, local, side === 1 ? ARM.racket : 0);
 }
 
-/** Forward kinematics: where the racket sweet spot is (upright character space) for a pose. */
-export function racketPoint(pose: Pose, side: 1 | -1): Vec3 {
-  const arm = side === 1 ? pose.armR : pose.armL;
+function chainPoint(arm: ArmPose, side: 1 | -1, torso: Torso, rootY: number, ext: number): Vec3 {
   const dir = (a: number, yaw: number): Vec3 => ({ x: -Math.sin(a) * Math.sin(yaw), y: -Math.cos(a), z: -Math.sin(a) * Math.cos(yaw) });
   const d1 = dir(arm.tilt, arm.yaw);
   const d2 = dir(arm.tilt + arm.elbow, arm.yaw);
   const L1 = ARM.upper;
-  const L2 = ARM.lower + (side === 1 ? ARM.racket : 0);
+  const L2 = ARM.lower + ext;
   const local = {
     x: L1 * d1.x + L2 * d2.x,
     y: BODY.shoulderUp + L1 * d1.y + L2 * d2.y,
     z: side * BODY.shoulderZ + L1 * d1.z + L2 * d2.z,
   };
-  const r = rotTorso(local, pose.torsoLean, pose.torsoTwist, pose.torsoRoll);
-  return { x: r.x, y: r.y + BODY.hipY + pose.rootY, z: r.z };
+  const r = rotTorso(local, torso.lean, torso.twist, torso.roll);
+  return { x: r.x, y: r.y + BODY.hipY + rootY, z: r.z };
+}
+
+/** Forward kinematics for one arm pose: end of the chain (hand, or sweet spot with ext = racket length). */
+export function armPoint(arm: ArmPose, side: 1 | -1, torso: Torso, rootY: number, ext = 0): Vec3 {
+  return chainPoint(arm, side, torso, rootY, ext);
+}
+
+/** Forward kinematics: where the racket sweet spot is (upright character space) for a pose. */
+export function racketPoint(pose: Pose, side: 1 | -1): Vec3 {
+  const arm = side === 1 ? pose.armR : pose.armL;
+  const torso: Torso = { lean: pose.torsoLean, twist: pose.torsoTwist, roll: pose.torsoRoll };
+  return chainPoint(arm, side, torso, pose.rootY, side === 1 ? ARM.racket : 0);
+}
+
+/** Wrist / hand point of one arm (no racket extension), upright character space. */
+export function handPoint(pose: Pose, side: 1 | -1): Vec3 {
+  const arm = side === 1 ? pose.armR : pose.armL;
+  const torso: Torso = { lean: pose.torsoLean, twist: pose.torsoTwist, roll: pose.torsoRoll };
+  return chainPoint(arm, side, torso, pose.rootY, 0);
 }
 
 /** Where the racket should meet the ball (upright character space), kept inside the arm's reach. */

@@ -69,6 +69,12 @@ export const SHOT_TABLE: Record<SwingType, { speed: number; spin: number; depthM
   drop: { speed: 0.45, spin: -120, depthMin: 1.8, depthMax: 3 },
 };
 
+// Stroke animation thresholds (sim/stroke.ts): which move the character plays.
+export const STROKE = {
+  smashHeight: 1.8, // ball higher than this at swing start: overhead smash (m)
+  recoverLateral: 0.85, // ball farther than this to the side: stretched lunge (m)
+} as const;
+
 export const FEED = {
   startX: 6.0, // ball machine on the far side
   startY: 1.0,

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import './style.css';
 import { DT, isSurfaceName, type SurfaceName } from './sim/ball.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
+import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent } from './sim/matchTypes.ts';
 import { AI_X, isDifficulty } from './sim/ai.ts';
@@ -100,9 +101,11 @@ const REC_WINDOW = 440; // replay window: about 1.8 s of play
 type Rec = {
   bx: number; by: number; bz: number; bvx: number; bvy: number; bvz: number;
   pz: number; az: number; pSw: number; aSw: number; pSv: number; aSv: number; hitBy: number; inPlay: number; t: number;
+  pStroke: StrokeName; aStroke: StrokeName;
 };
 const hist: Rec[] = Array.from({ length: REC_N }, () => ({
   bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, pz: 0, az: 0, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
+  pStroke: 'forehand', aStroke: 'forehand',
 }));
 let histN = 0;
 const recordStep = (): void => {
@@ -115,6 +118,8 @@ const recordStep = (): void => {
   r.az = match.ai.z;
   r.pSw = match.swingT;
   r.aSw = match.ai.swingT;
+  r.pStroke = match.swingStroke;
+  r.aStroke = match.aiStroke;
   r.pSv = serving && match.score.server === 0 ? match.serveT : -1;
   r.aSv = serving && match.score.server === 1 ? match.ai.serveT : -1;
   r.hitBy = match.lastHitBy ?? -1;
@@ -170,6 +175,8 @@ if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as Ca
 const diffParam = query.get('difficolta') ?? '';
 const difficulty = isDifficulty(diffParam) ? diffParam : AI.defaultDifficulty;
 const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface);
+// Backhand animation hands: ?rovescio=1|2 (default two hands).
+match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 const rewind = new MatchRewindBuffer();
 const MAX_STEPS = 12;
 
@@ -207,7 +214,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx,
-    views: { player: playerView, ai: aiView, stadium: stadiumView }, rackets: RACKETS,
+    views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
     cam: {
       setCamMode, startReplay, stopReplay,
       get mode() { return camMode; },
@@ -297,11 +304,11 @@ stage.renderer.setAnimationLoop(() => {
     ballView.update(rbx, rby, rbz);
     fx.update({ x: rbx, y: rby, z: rbz, vy: rvy, prevVy: r0.bvy, prevY: r0.by, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
     playerView.update({
-      t: rt, z: L(r0.pz, r1.pz), swingT: r0.pSw,
+      t: rt, z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
       serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0,
     });
     aiView.update({
-      t: rt, z: L(r0.az, r1.az), swingT: r0.aSw,
+      t: rt, z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
       serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0,
     });
     const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
@@ -319,6 +326,7 @@ stage.renderer.setAnimationLoop(() => {
       t: match.t,
       z: match.playerZ,
       swingT: match.swingT,
+      stroke: match.swingStroke,
       serveT: match.phase === 'serve' && match.score.server === 0 ? match.serveT : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
@@ -329,6 +337,7 @@ stage.renderer.setAnimationLoop(() => {
       t: match.t,
       z: match.ai.z,
       swingT: match.ai.swingT,
+      stroke: match.aiStroke,
       serveT: match.phase === 'serve' && match.score.server === 1 ? match.ai.serveT : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,

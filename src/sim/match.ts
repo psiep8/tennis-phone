@@ -7,6 +7,7 @@ import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry } from './rules.ts';
 import { AI_X, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
 import { newAutoMove, resetAutoMove, stepAutoMove } from './autoMove.ts';
+import { chooseStroke } from './stroke.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 
@@ -83,7 +84,10 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     auto: newAutoMove(),
     swingT: -1,
     swingShot: 'topspin',
+    swingStroke: 'forehand',
+    backhand: 2,
     ai: newAi(),
+    aiStroke: 'forehand',
     difficulty,
     surface,
     lastSpeedKmh: 0,
@@ -169,6 +173,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       if (input.swing) {
         const qTime = 1 - clamp(Math.abs(s.serveT - SERVE.sweet) / SERVE.window, 0, 1);
         s.swingT = 0;
+        s.swingStroke = 'serve';
         launchServe(s, qTime);
       }
     } else {
@@ -178,6 +183,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         const qTime = clamp(cfg.serveSkill + gaussian(s.rng) * AI.serveSigma, 0.05, 1);
         s.ai.serveT = 0;
         s.ai.swingT = 0;
+        s.aiStroke = 'serve';
         launchServe(s, qTime);
       }
     }
@@ -203,10 +209,18 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   if (input.swing && s.swingT < 0) {
     s.swingT = input.swingLead ?? 0;
     s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
+    s.swingStroke = chooseStroke({
+      serve: false,
+      ballY: b.p.y,
+      ballZ: b.p.z - s.playerZ,
+      bounces: s.bounces,
+      shot: s.swingShot,
+      backhand: s.backhand,
+    });
   }
 
   const incomingAi = s.lastHitBy === 0 && b.v.x > 0;
-  stepAi(
+  const aiSwung = stepAi(
     s.ai,
     { ball: b, ballId: s.ballId, incoming: incomingAi, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces },
     tuningOf(s.difficulty),
@@ -214,6 +228,16 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     dt,
     s.surface,
   );
+  if (aiSwung) {
+    s.aiStroke = chooseStroke({
+      serve: false,
+      ballY: b.p.y,
+      ballZ: s.ai.z - b.p.z, // character space: the AI faces -x, so its right side is -z
+      bounces: s.bounces,
+      shot: 'topspin',
+      backhand: 2,
+    });
+  }
 
   const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
   if (res.net === 'net') {
