@@ -12,9 +12,8 @@ Le dimensioni sono quelle reali dopo la normalizzazione. I file grossi sono stat
 | Racchetta avversaria | `rackets/racket-sf-rhcreations.glb` (Sketchfab, 2.881 triangoli, bianca) | `?avversaria=<id>` |
 | Rete | `net/net-3dassets.glb` (12,8 m, con pali) | sostituisce da sola la rete procedurale |
 | Sedia arbitro | `umpire-chair/chair-mint.glb` (20k triangoli) | `?sedia=sketchfab` per la sedia Batrish (vista in anteprima: proporzioni e posizione a posto) |
-| Tribune (Sketchfab) | `stadium/seats-sf-arena.glb`: modulo di fila di seggiolini ripetuto a istanza: tribuna di fondo (9 moduli) e due laterali (7 moduli), 4 file ciascuna | `?stadio=0` per spegnere tutto il kit stadio |
-| Pubblico (Sketchfab) | `stadium/spectator-sf-girl.glb`: fino a 72 spettatrici animate sulle tribune | incluso nel kit stadio |
-| Campo coperto (Sketchfab) | `stadium/canopy-sf.glb`: campo coperto con tettoia a guscio, 40 m, dietro la tribuna di fondo | incluso nel kit stadio |
+| Tribune (Sketchfab) | `stands/*.glb` (6 modelli) + `arena/arena-stands.glb` + `stadium/seats-sf-arena.glb`: una venue diversa per ogni superficie, solo attorno al campo | vedi sotto, "Quattro venue" |
+| Pubblico (Sketchfab) | `people/sophia.glb`, `nathan.glb`, `mei.glb`, `dennis.glb`, `fabienne.glb`, `elderly.glb`: 32 persone realistiche per venue (bimbi in braccio e anziani compresi) | incluso nel kit stadio |
 | Arbitro (Sketchfab) | `stadium/umpire-figure-sf.glb`: figura in piedi accanto alla sedia arbitro, braccia abbassate | incluso nel kit stadio |
 
 Predefinite scelte guardando i modelli in anteprima (anteprima del 22/12): pallina Cécile Amstad (feltro più ricco e colore vivo), racchetta Yanez Designs per il giocatore (blu/nera, si legge bene dalla telecamera di gioco), racchetta rhcreations bianca per l'avversaria (sta naturale in mano, non copre la faccia).
@@ -82,3 +81,29 @@ Effetti e luci:
 - **Rete** (`src/render/court.ts`, `dressCourt`): la maglia viene da "Tennis Arena" di xabokhlo (Sketchfab, CC BY 4.0, file `models/arena/arena-net.glb`, 4 mesh, 76.800 triangoli, maglia nera a diamante). Il modello originale è dritto e largo 11,87 m: in gioco viene allargato a 12,8 m tra i pali e curvato ad arco (0,914 m al centro, 1,07 m ai pali). Nastro bianco, pali, tirante e ombra restano come prima; la vecchia rete `net-3dassets.glb` resta come riserva se il nuovo file non si carica. Vale per tutte e quattro le superfici.
 - **Spalti** (`src/render/bleachers.ts`, nuovo): le gradinate dell'arena (file `models/arena/arena-stands.glb`, 37.798 triangoli, una chiamata di disegno) formano un anello ovale attorno a tutto il complesso outdoor: campo principale, tribune esistenti, tabellone, torri faro e campo coperto sono tutti dentro l'apertura interna. Il bordo interno (scala 1,218 × 0,8 × 0,885, centro x = 20,5) passa dietro la telecamera (−24) e resta fuori da tribune e torri; sotto l'anello c'è un prato più grande (280 × 170 m) dello stesso colore del terreno della superficie. In indoor l'anello non c'è (la sala è chiusa). Dei quattro link indicati, "TennisGameAssets" (licenza Editoriale, non scaricabile) e "Tennis Props PolyPack" (non scaricabile, senza licenza) non sono utilizzabili; "Tennis Court" di spark-games era già in archivio (`court-sf-spark.glb`).
 - **Verifiche** (anteprima, 22/12): vista di gioco outdoor, erba e indoor con la nuova rete; vista dall'alto da 125 m che mostra l'anello chiuso attorno a tutti i campi; indoor senza anello. Tempo di disegno misurato in sviluppo: 2,1 ms per fotogramma (outdoor, 154 chiamate, 1,21 M triangoli in vista di gioco); dopo il secondo blocco: outdoor 167 chiamate / 1,31 M triangoli (vista completa), erba 158 / 1,36 M, indoor 144 / 1,10 M.
+
+## Quattro venue, pubblico realistico, nastro e pali (22/12, terzo blocco)
+
+**Venue** (`src/render/stands.ts`, nuovo; `dressVenue` restituisce gli slot del pubblico). Ogni superficie ha una venue diversa, composta solo dai modelli indicati dall'utente (tutti CC BY 4.0, vedi `assets/CREDITS.md`) più il kit già in progetto. Il fronte di ogni tribuna guarda il campo, i gradoni salgono all'indietro, niente altri campi né prato vuoto dietro: il terreno è 90 × 56 m e ogni modello sta dentro quel rettangolo.
+
+| Superficie | Fondo (+x) | Lato +z | Lato −z | Dietro (−x) | Altro |
+| --- | --- | --- | --- | --- | --- |
+| Cemento outdoor | anello `arena-stands` attorno al campo (apertura 53 × 24 m, h 5 m) | 3 file di seggiolini colorati (6 moduli) | 3 file di seggiolini colorati (6 moduli) | anello | 4 torri faro, tabellone a x 21,4 |
+| Cemento indoor | tribuna studio (4,6 m) | sedie blu `chairs` (4,6 m) | sedie blu `chairs` (4,6 m) | tribuna in legno `oak` (4,8 m) | sala 76 × 60 × 11 m, tabellone appeso sopra lo studio |
+| Terra | terrazza `red` bassa (3 m) | gradinata bianca `white` (5,4 m) | tribuna coperta `racetrack` (5 m) | tribuna in legno `oak` (5 m) | 4 torri faro, tabellone sopra la terrazza |
+| Erba | gradinata bianca `white` (5,4 m) | 3 file di seggiolini colorati (5 moduli) davanti a `oak` (5 m) | sedie blu `chairs` (4,4 m) | tribuna coperta `racetrack` (6 m) | 4 torri faro, tabellone sopra la gradinata bianca |
+
+- **Modelli ruotati**: `white` e `racetrack` hanno le sedute verso −z, quindi in `placeStand` sono girati di 180° (`FLIPPED`) così il fronte guarda sempre il campo. `placeStand` clona la scena prima di misurarla: lo stesso modello può essere usato su due lati (indoor).
+- **Rimosso**: `src/render/bleachers.ts`, `canopy-sf.glb` (campo coperto), `crowd.glb` (manichini low-poly).
+- **Pubblico** (`src/render/stadium.ts`, riscritto; `dressAudience`): 32 persone realistiche per venue, 6 tipi mescolati con seme fisso: 6 donne Sophia (animate, `mixer.update`), 5 Nathan (fermi in punti diversi del passo), 4 Mei, 4 Dennis, 3 mamme con bimbo in braccio Fabienne & Percy, 10 anziani (BELAZ, `InstancedMesh` per mesh). Tutte ai piedi degli slot calcolati sulle tribune e guardano il campo; l'arbitro resta a (0,9; 0; 8,9).
+- **Rotondo bianco sotto la rete**: erano le due istanze di pallini/segni della rete (`pMesh`, `mMesh` in `src/render/effects.ts`) non inizializzate: matrice identità, cioè dischi bianchi all'origine (0,0,0), sotto la rete. Ora partono con scala 0.
+- **Fisica di rete, nastro e pali** (`src/sim/ball.ts`, `netCrossing` + `stepWithNet`):
+  - il nastro superiore è un cilindro di raggio `bandHeight/2` con centro a `netHeight − bandHeight/2` (la cima resta `netHeight`);
+  - **parte alta del nastro** → `cord`: la palla perde velocità (tiene il 15–35%, valori sorteggiati dal seme come prima), schizza su e passa dall'altra parte (net cord);
+  - **parte bassa del nastro** → `net`: la palla viene spinta in basso e torna indietro dalla parte di chi ha tirato;
+  - **maglia sotto il nastro** → `net`: la palla muore dal lato del tiratore;
+  - **pali** (cilindri verticali raggio 0,045 m a z = ±6,399): urto risolto in modo esatto (retta–cerchio), rimbalzo elastico (e = 0,55) → `post`; la palla resta in gioco. Il controllo vale per tutta la fetta attorno a x = 0, non solo per chi attraversa il piano, così una palla veloce non trapassa il palo;
+  - dopo un contatto col nastro la palla viene posizionata fuori dal raggio del nastro (raggio palla + 0,031 m), per non essere ri-urta al passo dopo; il seme casuale è usato solo sul `cord` (3 valori, come prima);
+  - in `src/sim/match.ts`: un nastro che finisce fuori è `out` come prima; `cord` in battuta dentro il box resta `let`.
+- **Test**: `tests/sim.test.ts` (+4: nastro parte bassa, palo, palla sopra il nastro, determinismo e uso del seme) e `tests/match.test.ts` (+1: battuta sulla parte bassa del nastro = fallo, non let). `npm test`: 58 test, tutti passati.
+- **Verifiche in anteprima** (viste di gioco e dall'alto): cemento outdoor 133 chiamate / 0,97 M triangoli; erba 121 / 1,01 M; terra 70 / 0,87 M; indoor 74 / 0,76 M. Nessun rotondo bianco sotto la rete; ogni tribuna dentro il terreno e rivolta al campo.

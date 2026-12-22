@@ -12,9 +12,9 @@ import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
 import { RACKETS } from './render/racket.ts';
 import { dressCourt } from './render/court.ts';
-import { dressStadium, type StadiumView } from './render/stadium.ts';
+import { dressAudience, type StadiumView } from './render/stadium.ts';
 import { dressNature } from './render/nature.ts';
-import { dressBleachers } from './render/bleachers.ts';
+import { dressVenue } from './render/stands.ts';
 import { applyVenue } from './render/venue.ts';
 import { createEffects } from './render/effects.ts';
 import type { Mood } from './render/anim.ts';
@@ -54,24 +54,21 @@ const ballModel = {
 }[query.get('palla') ?? ''] ?? 'ball-sf-cecile.glb';
 // Umpire chair: Mint by default, the Sketchfab one with ?sedia=sketchfab.
 const chairFile = query.get('sedia') === 'sketchfab' ? 'umpire-chair/chair-sf.glb' : 'umpire-chair/chair-mint.glb';
-// Stadium kit from Sketchfab (CC BY 4.0, see assets/CREDITS.md); ?stadio=0 turns it off.
+// Each surface has its own venue (stands around the court, floodlights, scoreboard), from Sketchfab CC BY 4.0 models.
+// ?stadio=0 turns stands and spectators off.
 const stadiumOn = query.get('stadio') !== '0';
-const stadiumPromise: Promise<StadiumView | null> = stadiumOn ? dressStadium(court, base, surface === 'indoor') : Promise.resolve(null);
 // Real grass tufts and clay soil models for the grass and clay courts (CC BY 4.0, see assets/CREDITS.md).
 const naturePromise = dressNature(court, base, surface);
-// Arena bleachers (Sketchfab, CC BY 4.0) as a complete ring around every outdoor court.
-const groundColor = surface === 'clay' ? 0x4d3324 : surface === 'grass' ? 0x2c5230 : 0x23443a;
-const bleachersPromise = surface === 'indoor' ? Promise.resolve() : dressBleachers(court, base, groundColor);
-// Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
-const [ballView, playerView, aiView, , stadiumView, , ] = await Promise.all([
+// Realistic human models (Renderpeople and others, see assets/CREDITS.md). Same skeleton and poses for both players.
+const [ballView, playerView, aiView, , venueView, , ] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
-  stadiumPromise,
+  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [] }),
   naturePromise,
-  bleachersPromise,
 ]);
+const stadiumView: StadiumView | null = stadiumOn ? await dressAudience(court, base, venueView.slots) : null;
 void isSurfaceName; // (type guard kept exported by the sim for callers)
 const keys = createKeyboard();
 const hud = createHud();

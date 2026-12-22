@@ -156,3 +156,72 @@ test('net: a ball travelling the other way is sent back to its own side', () => 
   assert.equal(hit, 'net');
   assert.ok(b.p.x > 0 && b.v.x > 0);
 });
+
+test('net tape: the lower half pushes the ball down and back on the hitter side', () => {
+  const y = netHeight(0, NET_SPEC) - NET_SPEC.bandHeight * 0.75; // inside the tape, below its centre line
+  const b = ball([-1, y, 0], [20, 0, 0]);
+  let hit = 'none';
+  for (let i = 0; i < 40 && hit === 'none'; i++) hit = stepWithNet(b, SURFACES.hard, NET_SPEC, () => 0.5).net;
+  assert.equal(hit, 'net');
+  assert.ok(b.p.x < 0 && b.v.x < 0, `sent back to the hitter side, x=${b.p.x.toFixed(3)} vx=${b.v.x.toFixed(2)}`);
+  assert.ok(b.v.y <= 0, 'pushed down, never popped up');
+  let bounced = false;
+  for (let i = 0; i < 240 * 2; i++) {
+    if (stepWithNet(b, SURFACES.hard, NET_SPEC).bounced) bounced = true;
+    assert.ok(b.p.x < 0.05, `never crosses the net, x=${b.p.x}`);
+  }
+  assert.ok(bounced, 'drops and bounces on the hitter side');
+});
+
+test('net post: a ball hitting the post rebounds and stays in play', () => {
+  const zPost = NET_SPEC.halfWidth - 0.04;
+  const b = ball([-1.5, 0.6, zPost], [20, 0.5, 0]);
+  let hit = 'none';
+  for (let i = 0; i < 60 && hit === 'none'; i++) hit = stepWithNet(b, SURFACES.hard, NET_SPEC, () => 0.5).net;
+  assert.equal(hit, 'post');
+  assert.ok(b.p.x < 0, `stays on the hitter side, x=${b.p.x.toFixed(3)}`);
+  assert.ok(b.v.x < 0, `rebounds away from the net, vx=${b.v.x.toFixed(2)}`);
+  // The post is elastic: the ball keeps a real rebound speed, unlike the dead net body.
+  assert.ok(Math.hypot(b.v.x, b.v.z) > 4, 'lively rebound');
+  // A ball passing outside the post clears the net line with no contact.
+  const c = ball([-1.5, 0.6, NET_SPEC.halfWidth + 0.15], [20, 0, 0]);
+  let other = 'none';
+  for (let i = 0; i < 60; i++) {
+    const r = stepWithNet(c, SURFACES.hard, NET_SPEC);
+    if (r.net !== 'none') other = r.net;
+  }
+  assert.equal(other, 'none');
+  assert.ok(c.p.x > 0.3);
+});
+
+test('net tape: a ball passing just above the tape clears with no contact', () => {
+  const y = netHeight(0, NET_SPEC) + BALL_RADIUS + NET_SPEC.bandHeight / 2 + 0.01;
+  const b = ball([-1.5, y, 0], [20, 0, 0]);
+  let hit = 'none';
+  for (let i = 0; i < 60; i++) {
+    const r = stepWithNet(b, SURFACES.hard, NET_SPEC);
+    if (r.net !== 'none') hit = r.net;
+  }
+  assert.equal(hit, 'none');
+  assert.ok(b.p.x > 0.3);
+});
+
+test('net tape: same hit, same result (deterministic) and rnd is only used on a cord', () => {
+  const run = () => {
+    const b = ball([-1, 1.0, 0], [20, 0, 0]);
+    for (let i = 0; i < 40; i++) if (stepWithNet(b, SURFACES.hard, NET_SPEC, () => 0.5).net !== 'none') break;
+    return b;
+  };
+  assert.deepEqual(run(), run());
+  let calls = 0;
+  const count = () => { calls++; return 0.5; };
+  const low = ball([-2, 0.5, 0], [18, 0, 0]);
+  for (let i = 0; i < 60; i++) stepWithNet(low, SURFACES.hard, NET_SPEC, count);
+  assert.equal(calls, 0, 'no random calls on the net body');
+  const over = ball([-2, 1.6, 0], [14, 3, 0]);
+  for (let i = 0; i < 90; i++) stepWithNet(over, SURFACES.hard, NET_SPEC, count);
+  assert.equal(calls, 0, 'no random calls on a clean clearance');
+  const cord = ball([-1, 1.0, 0], [20, 0, 0]);
+  for (let i = 0; i < 40; i++) if (stepWithNet(cord, SURFACES.hard, NET_SPEC, count).net !== 'none') break;
+  assert.equal(calls, 3, 'keep, pop and side kick are the three seeded values');
+});

@@ -115,7 +115,11 @@ export type NetSpec = {
   bodyDamp: number;
 };
 
-export type NetHit = 'none' | 'cord' | 'net';
+export type NetHit = 'none' | 'cord' | 'net' | 'post';
+
+/** Radius of a net post and of the net cord/tape cylinder (m). */
+const POST_RADIUS = 0.045;
+const CORD_RADIUS = 0.0275;
 
 /** Height of the top of the net (tape included) at lateral position z: parabolic from posts to centre. */
 export function netHeight(z: number, net: NetSpec): number {
@@ -123,45 +127,141 @@ export function netHeight(z: number, net: NetSpec): number {
   return net.centreHeight + (net.postHeight - net.centreHeight) * u * u + net.bandHeight;
 }
 
-/** Ball crossed the plane x = 0 during this step: check the net. rnd is called only on a net cord. */
+/** Centre line of the top tape (a cylinder of radius bandHeight/2 whose top is netHeight). */
+function cordCentre(z: number, net: NetSpec): number {
+  return netHeight(z, net) - net.bandHeight / 2;
+}
+
+/** Ball crossed the plane x = 0 during this step: check posts, top tape and net mesh. rnd is called only on a net cord. */
 function netCrossing(ball: Ball, net: NetSpec, p0x: number, p0y: number, p0z: number, rnd: () => number): NetHit {
   const dx = ball.p.x - p0x;
-  if (dx === 0) return 'none';
-  const f = -p0x / dx; // fraction of the step where x = 0
-  if (f <= 0 || f > 1) return 'none';
-  const yc = p0y + (ball.p.y - p0y) * f;
-  const zc = p0z + (ball.p.z - p0z) * f;
-  if (Math.abs(zc) > net.halfWidth) return 'none'; // around the post
-  const top = netHeight(zc, net);
-  if (yc > top + BALL_RADIUS) return 'none'; // cleared the net
+  const dy = ball.p.y - p0y;
+  const dz = ball.p.z - p0z;
+  if (dx === 0 && dy === 0 && dz === 0) return 'none';
   const side = p0x < 0 ? -1 : 1; // side the ball came from
-  if (yc >= top - net.bandHeight) {
-    // Net cord: clip the top tape. Keep 15-35% of the speed, small seeded pop and deflection.
-    const keep = net.cordKeepMin + (net.cordKeepMax - net.cordKeepMin) * rnd();
-    const pop = net.cordPopMin + (net.cordPopMax - net.cordPopMin) * rnd();
-    const kick = (rnd() * 2 - 1) * net.cordSideMax;
-    ball.v.x *= keep;
-    ball.v.y = Math.max(ball.v.y * keep, 0) + pop;
-    ball.v.z = ball.v.z * keep + kick;
-    ball.w.x *= keep;
-    ball.w.y *= keep;
-    ball.w.z *= keep;
-    ball.p.x = -side * (BALL_RADIUS + 0.002); // just past the net
-    ball.p.y = Math.max(yc, BALL_RADIUS);
-    ball.p.z = zc;
-    return 'cord';
+  const reach = BALL_RADIUS + CORD_RADIUS;
+  const cxz = net.halfWidth; // posts at x = 0, z = +/- halfWidth
+
+  // 1) Net posts: vertical cylinders at (0, +/- halfWidth). Exact horizontal line-vs-circle test along the step,
+  // so a fast ball cannot tunnel through the post between two samples.
+  const rr = BALL_RADIUS + POST_RADIUS;
+  const a2 = dx * dx + dz * dz;
+  if (a2 > 0) {
+    for (const pz of [-cxz, cxz]) {
+      const ox = p0x;
+      const oz = p0z - pz;
+      const b2 = ox * dx + oz * dz;
+      const c2 = ox * ox + oz * oz - rr * rr;
+      const disc = b2 * b2 - a2 * c2;
+      if (disc < 0) continue;
+      const tHit = (-b2 - Math.sqrt(disc)) / a2; // first time the ball centre touches the post radius
+      if (tHit < -1e-9 || tHit > 1) continue;
+      const t = Math.max(0, tHit);
+      const yAt = p0y + dy * t;
+      if (yAt > net.postHeight + BALL_RADIUS) continue;
+      let nx = ox + dx * t;
+      let nz = oz + dz * t;
+      const nl = Math.hypot(nx, nz);
+      if (nl < 1e-6) {
+        nx = -dx / Math.sqrt(a2);
+        nz = -dz / Math.sqrt(a2);
+      } else {
+        nx /= nl;
+        nz /= nl;
+      }
+      const vn = ball.v.x * nx + ball.v.z * nz;
+      if (vn < 0) {
+        // Fairly elastic bounce off the post, with a touch of spin damping.
+        const e = 0.55;
+        ball.v.x -= (1 + e) * vn * nx;
+        ball.v.z -= (1 + e) * vn * nz;
+        ball.w.x *= 0.7;
+        ball.w.z *= 0.7;
+      }
+      ball.p.x = nx * (rr + 0.002);
+      ball.p.z = pz + nz * (rr + 0.002);
+      ball.p.y = Math.max(yAt, BALL_RADIUS);
+      return 'post';
+    }
   }
-  // Net body: the ball dies on the hitter's side.
-  ball.v.x = side * Math.abs(ball.v.x) * net.bodyRebound;
-  ball.v.y *= net.bodyDamp;
-  ball.v.z *= net.bodyDamp;
-  ball.w.x *= net.bodyDamp;
-  ball.w.y *= net.bodyDamp;
-  ball.w.z *= net.bodyDamp;
-  ball.p.x = side * (BALL_RADIUS + 0.002);
-  ball.p.y = Math.max(yc, BALL_RADIUS);
-  ball.p.z = zc;
-  return 'net';
+
+  // 2) Top tape (cord): horizontal cylinder along z at height cordCentre(z), radius bandHeight/2.
+  // Swept test along the step: the first sample that touches the tape decides the contact.
+  const N = 32;
+  for (let i = 1; i <= N; i++) {
+    const t = i / N;
+    const x = p0x + dx * t;
+    const y = p0y + dy * t;
+    const z = p0z + dz * t;
+    if (Math.abs(z) <= cxz) {
+      const cy = cordCentre(z, net);
+      const d2 = x * x + (y - cy) * (y - cy);
+      if (d2 <= reach * reach) {
+        // Approximate the exact contact point by stepping back to the previous sample and bisecting.
+        const tPrev = (i - 1) / N;
+        let lo = tPrev, hi = t;
+        for (let k = 0; k < 12; k++) {
+          const mid = (lo + hi) / 2;
+          const xm = p0x + dx * mid, ym = p0y + dy * mid, zm = p0z + dz * mid;
+          const cm = cordCentre(zm, net);
+          if (xm * xm + (ym - cm) * (ym - cm) <= reach * reach) hi = mid; else lo = mid;
+        }
+        const tc = hi;
+        const yc = p0y + dy * tc, zc = p0z + dz * tc;
+        const cyc = cordCentre(zc, net);
+        if (yc >= cyc) {
+          // The ball clips the upper half of the tape: it drags over the cord, keeps a small part of its speed,
+          // pops up and goes on to the other side (classic net cord).
+          const keep = net.cordKeepMin + (net.cordKeepMax - net.cordKeepMin) * rnd();
+          const pop = net.cordPopMin + (net.cordPopMax - net.cordPopMin) * rnd();
+          const kick = (rnd() * 2 - 1) * net.cordSideMax;
+          ball.v.x *= keep;
+          ball.v.y = Math.max(ball.v.y * keep, 0) + pop;
+          ball.v.z = ball.v.z * keep + kick;
+          ball.w.x *= keep;
+          ball.w.y *= keep;
+          ball.w.z *= keep;
+          ball.p.x = -side * (reach + 0.004); // clears the tape on the other side, so it is not re-hit
+          ball.p.y = Math.max(yc, BALL_RADIUS);
+          ball.p.z = zc;
+          return 'cord';
+        }
+        // Lower half of the tape: the ball is pushed down and back, it drops on the hitter's side.
+        ball.v.x = side * Math.abs(ball.v.x) * net.bodyRebound;
+        ball.v.y = Math.min(ball.v.y, 0) * net.bodyDamp;
+        ball.v.z *= net.bodyDamp;
+        ball.w.x *= net.bodyDamp;
+        ball.w.y *= net.bodyDamp;
+        ball.w.z *= net.bodyDamp;
+        ball.p.x = side * (reach + 0.004); // clears the tape on the hitter side
+        ball.p.y = Math.max(yc, BALL_RADIUS);
+        ball.p.z = zc;
+        return 'net';
+      }
+    }
+  }
+
+  // 3) Net mesh below the tape: the ball crossed x = 0 through the net, it dies on the hitter's side.
+  if ((p0x < 0 && ball.p.x >= 0) || (p0x > 0 && ball.p.x <= 0)) {
+    const f = -p0x / dx;
+    if (f > 0 && f <= 1) {
+      const yc = p0y + dy * f;
+      const zc = p0z + dz * f;
+      if (Math.abs(zc) <= net.halfWidth && yc < cordCentre(zc, net)) {
+        ball.v.x = side * Math.abs(ball.v.x) * net.bodyRebound;
+        ball.v.y *= net.bodyDamp;
+        ball.v.z *= net.bodyDamp;
+        ball.w.x *= net.bodyDamp;
+        ball.w.y *= net.bodyDamp;
+        ball.w.z *= net.bodyDamp;
+        ball.p.x = side * (BALL_RADIUS + 0.002);
+        ball.p.y = Math.max(yc, BALL_RADIUS);
+        ball.p.z = zc;
+        return 'net';
+      }
+    }
+  }
+  return 'none';
 }
 
 /** Advance one fixed step with the net in the middle (swept test from the previous position). */
@@ -177,7 +277,10 @@ export function stepWithNet(
   const p0z = ball.p.z;
   const bounced = step(ball, surface, dt);
   let netHit: NetHit = 'none';
-  if ((p0x < 0 && ball.p.x >= 0) || (p0x > 0 && ball.p.x <= 0)) {
+  // Test the whole net zone (slab around x = 0) and not only plane crossings, so the posts also deflect
+  // balls that never reach x = 0. Inside netCrossing every contact (post, tape, mesh) is distance-checked.
+  const zone = BALL_RADIUS + POST_RADIUS + 0.05;
+  if (Math.min(p0x, ball.p.x) <= zone && Math.max(p0x, ball.p.x) >= -zone) {
     netHit = netCrossing(ball, net, p0x, p0y, p0z, rnd);
   }
   return { bounced, net: netHit };

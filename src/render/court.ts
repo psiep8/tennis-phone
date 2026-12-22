@@ -250,9 +250,9 @@ export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
   floor.receiveShadow = true;
   group.add(floor);
 
-  // Dark ground beyond the surround so its edges do not meet the sky.
+  // Dark ground beyond the surround, just wide enough for the venue ring of stands (no empty far spaces).
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(140, 90),
+    new THREE.PlaneGeometry(90, 56),
     new THREE.MeshStandardMaterial({ color: pal.ground, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;

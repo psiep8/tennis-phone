@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Stage } from './scene.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 
-const HALL = { halfX: 28, halfZ: 22, height: 11 };
+const HALL = { halfX: 38, halfZ: 30, height: 11 };
 
 function buildHall(court: THREE.Group): void {
   const hall = new THREE.Group();

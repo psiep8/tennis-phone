@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL_RADIUS, DT } from '../src/sim/ball.ts';
-import { PLAYER, SERVE } from '../src/config.ts';
+import { BALL_RADIUS, DT, netHeight } from '../src/sim/ball.ts';
+import { NET_SPEC, PLAYER, SERVE } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchEvent, type MatchState } from '../src/sim/match.ts';
 import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
 import { isServeBoxIn } from '../src/sim/rules.ts';
@@ -140,6 +140,17 @@ test('serve let and cord faults: cord + in box = let (replayed); cord + wrong bo
   assert.equal(kinds(evs).includes('let'), false);
   assert.equal(f.serveNumber, 2);
   assert.deepEqual(f.score.points, [0, 0]);
+});
+
+test('serve clipping the lower half of the tape is a fault (net, not let)', () => {
+  const s = newMatchState(7);
+  launchServe(s, 1);
+  const y = netHeight(0, NET_SPEC) - NET_SPEC.bandHeight * 0.75;
+  setBall(s, [-1, y, -1.5], [20, 0, 0]);
+  const evs = runUntilDead(s);
+  assert.ok(evs.some((e) => e.type === 'call' && e.kind === 'fault'), JSON.stringify(evs));
+  assert.equal(evs.some((e) => e.type === 'call' && e.kind === 'let'), false);
+  assert.equal(s.serveNumber, 2);
 });
 
 test('rally rules: out, net body and a ball bounced twice', () => {

@@ -83,6 +83,11 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   pMesh.frustumCulled = false;
   pMesh.renderOrder = 6;
   const white = new THREE.Color(1, 1, 1);
+  // Start with every instance collapsed to zero scale: unused instances must never draw at the origin
+  // (a white disc on the floor under the net).
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < MAX_P; i++) pMesh.setMatrixAt(i, ZERO);
+  pMesh.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < MAX_P; i++) pMesh.setColorAt(i, white);
   scene.add(pMesh);
   let pNext = 0;
@@ -106,6 +111,8 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
   mMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mMesh.frustumCulled = false;
   mMesh.renderOrder = 2;
+  for (let i = 0; i < MAX_MARKS; i++) mMesh.setMatrixAt(i, ZERO);
+  mMesh.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < MAX_MARKS; i++) mMesh.setColorAt(i, white);
   scene.add(mMesh);
   let mNext = 0;

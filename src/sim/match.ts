@@ -234,6 +234,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.bounces++;
       if (s.bounces === 1) {
         if (!isInOpponentCourt(s.lastHitBy!, b.p.x, b.p.z)) {
+          // A cord that lands out is called out, like any other ball that lands outside the lines.
           awardPoint(s, other(s.lastHitBy!), 'out');
           return;
         }
