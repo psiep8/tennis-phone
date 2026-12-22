@@ -13,6 +13,7 @@ import { createPlayerView } from './render/player.ts';
 import { RACKETS } from './render/racket.ts';
 import { dressCourt } from './render/court.ts';
 import { dressStadium, type StadiumView } from './render/stadium.ts';
+import { dressNature } from './render/nature.ts';
 import { applyVenue } from './render/venue.ts';
 import { createEffects } from './render/effects.ts';
 import type { Mood } from './render/anim.ts';
@@ -54,7 +55,9 @@ const ballModel = {
 const chairFile = query.get('sedia') === 'sketchfab' ? 'umpire-chair/chair-sf.glb' : 'umpire-chair/chair-mint.glb';
 // Stadium kit from Sketchfab (CC BY 4.0, see assets/CREDITS.md); ?stadio=0 turns it off.
 const stadiumOn = query.get('stadio') !== '0';
-const stadiumPromise: Promise<StadiumView | null> = stadiumOn ? dressStadium(court, base, surface !== 'indoor') : Promise.resolve(null);
+const stadiumPromise: Promise<StadiumView | null> = stadiumOn ? dressStadium(court, base, surface === 'indoor') : Promise.resolve(null);
+// Real grass tufts and clay soil models for the grass and clay courts (CC BY 4.0, see assets/CREDITS.md).
+const naturePromise = dressNature(court, base, surface);
 // Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
 const [ballView, playerView, aiView, , stadiumView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
@@ -62,6 +65,7 @@ const [ballView, playerView, aiView, , stadiumView] = await Promise.all([
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
   stadiumPromise,
+  naturePromise,
 ]);
 void isSurfaceName; // (type guard kept exported by the sim for callers)
 const keys = createKeyboard();
