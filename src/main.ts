@@ -2,12 +2,16 @@
 import * as THREE from 'three';
 import './style.css';
 import { DT } from './sim/ball.ts';
-import { drainMatchEvents, MatchRewindBuffer, newMatchState, stepMatch, type MatchEvent } from './sim/match.ts';
+import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
+import { MatchRewindBuffer } from './sim/matchRewind.ts';
+import type { MatchEvent } from './sim/matchTypes.ts';
 import { AI_X, isDifficulty } from './sim/ai.ts';
 import { createStage } from './render/scene.ts';
 import { createCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
+import type { Mood } from './render/anim.ts';
+import type { RigVariant } from './render/rig.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
@@ -21,8 +25,11 @@ if (!canvas) throw new Error('Canvas #game not found');
 const stage = createStage(canvas);
 stage.scene.add(createCourt());
 const ballView = createBallView(stage.scene);
-const playerView = createPlayerView(stage.scene, { x: PLAYER.x, facing: 1 });
-const aiView = createPlayerView(stage.scene, { x: AI_X, facing: -1, shirt: 0xe4572e, racket: 0xf2c230 });
+// Character variants: same rig for everyone, different height, build, skin, hair and kit colours.
+const KIT_PLAYER: RigVariant = { height: 1.8, build: 1.0, skin: 0xe0a983, hair: 0x3a2a1e, shirt: 0xf3f7fb, shorts: 0x1f3f7a, shoes: 0xf5f5f5, band: 0x2f62ab, racket: 0x1b6fd1, hairStyle: 'band' };
+const KIT_AI: RigVariant = { height: 1.86, build: 1.04, skin: 0xb97a52, hair: 0x1a1a1a, shirt: 0xe4572e, shorts: 0x24344d, shoes: 0x222222, band: 0xf2c230, racket: 0xf2c230, hairStyle: 'short' };
+const playerView = createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, variant: KIT_PLAYER });
+const aiView = createPlayerView(stage.scene, { x: AI_X, facing: -1, variant: KIT_AI });
 const keys = createKeyboard();
 const hud = createHud();
 const pairing = createPairing();
@@ -55,6 +62,8 @@ let acc = 0;
 let pendingSwing = false;
 let pendingLead = 0;
 let stateSentAt = -Infinity;
+// Character moods after a point: the character only follows what the sim decided.
+let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none', t: 0 };
 
 const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
   const t = scoreTexts(match);
@@ -63,7 +72,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 };
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, match, rewind, link });
+  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link });
 }
 
 stage.renderer.setAnimationLoop(() => {
@@ -104,10 +113,38 @@ stage.renderer.setAnimationLoop(() => {
   const b = match.ball;
   const pb = match.prev;
   ballView.update(pb.p.x + (b.p.x - pb.p.x) * alpha, pb.p.y + (b.p.y - pb.p.y) * alpha, pb.p.z + (b.p.z - pb.p.z) * alpha);
-  playerView.update(match.playerZ, match.swingT);
-  aiView.update(match.ai.z, match.ai.swingT);
-
   const events: MatchEvent[] = drainMatchEvents(match);
+  for (const e of events) {
+    if (e.type === 'point') {
+      moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
+    }
+  }
+  // Moods only show while the ball is dead; a new point brings everyone back to ready.
+  if (match.phase === 'serve' || match.phase === 'serveFlight' || match.phase === 'rally') moods = { ...moods, player: 'none', ai: 'none' };
+  const inPlay = match.phase === 'serveFlight' || match.phase === 'rally';
+  const ball = match.ball;
+  const moodT = match.t - moods.t;
+  playerView.update({
+    t: match.t,
+    z: match.playerZ,
+    swingT: match.swingT,
+    serveT: match.phase === 'serve' && match.score.server === 0 ? match.serveT : -1,
+    ball: ball.p,
+    incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
+    mood: moods.player,
+    moodT,
+  });
+  aiView.update({
+    t: match.t,
+    z: match.ai.z,
+    swingT: match.ai.swingT,
+    serveT: match.phase === 'serve' && match.score.server === 1 ? match.ai.serveT : -1,
+    ball: ball.p,
+    incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
+    mood: moods.ai,
+    moodT,
+  });
+
   hud.onEvents(events);
   hud.update(match);
 

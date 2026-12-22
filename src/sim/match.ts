@@ -1,70 +1,37 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
-// Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Reuses ball.ts, shot.ts, scoring.ts and ai.ts.
-import { DT, SURFACES, stepWithNet, type Ball, type Vec3 } from './ball.ts';
-import { AI, COURT, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT } from '../config.ts';
-import { gaussian, newRng, next, range, type Rng } from './rng.ts';
-import { solveShot, type SurfaceName } from './shot.ts';
-import { newMatch, pointTo, serveSide, type Match, type Player } from './scoring.ts';
-import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, type Quality } from './rules.ts';
-import { AI_X, newAi, planAiShot, resetAi, stepAi, tuningOf, type AiState, type Difficulty } from './ai.ts';
-import { RewindRing } from './rewind.ts';
+// Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
+import { DT, SURFACES, stepWithNet } from './ball.ts';
+import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE } from '../config.ts';
+import { gaussian, newRng, next } from './rng.ts';
+import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
+import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry } from './rules.ts';
+import { AI_X, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
+import { SURFACE, clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
+import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 
-export const SURFACE: SurfaceName = 'hard';
-
-export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
-export type HitLabel = 'perfect' | 'good' | 'weak';
-export type PointReason = 'ace' | 'winner' | 'out' | 'net' | 'doubleFault';
-export type CallKind = 'fault' | 'let' | 'out' | 'net' | 'doubleFault' | 'ace';
-
-export type MatchEvent =
-  | { type: 'hit'; by: Player; quality: number; label: HitLabel; speedKmh: number; serve: boolean }
-  | { type: 'call'; kind: CallKind }
-  | { type: 'point'; winner: Player; reason: PointReason }
-  | { type: 'game'; winner: Player }
-  | { type: 'set'; winner: Player }
-  | { type: 'match'; winner: Player };
-
-export type MatchInput = { move: -1 | 0 | 1; swing: boolean; swingLead?: number };
-
-export type MatchState = {
-  t: number;
-  rng: Rng;
-  phase: MatchPhase;
-  prev: Ball; // ball state before the last step, for render interpolation
-  ball: Ball;
-  score: Match;
-  serveNumber: 1 | 2;
-  serveSide: 0 | 1;
-  serveT: number; // seconds since the serve became ready
-  isServe: boolean; // the current flight is still a serve (first bounce must be in the box)
-  serveUnreturned: boolean; // the serve bounced in and the receiver has not hit it yet (ace check)
-  cord: boolean; // the current flight clipped the net cord
-  lastHitBy: Player | null;
-  bounces: number; // bounces since the last hit (or serve)
-  ballId: number; // increments on every serve or hit
-  deadT: number; // countdown while the ball is dead
-  playerZ: number;
-  swingT: number; // -1 idle, else seconds since the human swing started
-  ai: AiState;
-  difficulty: Difficulty;
-  lastSpeedKmh: number;
-  events: MatchEvent[];
-  eventSeq: number;
-};
-
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
-const cloneBall = (b: Ball): Ball => ({ p: { ...b.p }, v: { ...b.v }, w: { ...b.w } });
-const labelOf = (q: number): HitLabel => (q >= SHOT.perfectAt ? 'perfect' : q >= SHOT.goodAt ? 'good' : 'weak');
-const emit = (s: MatchState, e: MatchEvent): void => {
-  s.events.push(e);
-  s.eventSeq++;
-};
+export type * from './matchTypes.ts';
+export { launchServe } from './matchShots.ts';
 
 /** Hand the collected events to the presentation layer and clear the queue. */
 export function drainMatchEvents(s: MatchState): MatchEvent[] {
   const out = s.events;
   s.events = [];
   return out;
+}
+
+/** Keep the pre-step ball state for render interpolation (no allocation in the loop). */
+function rememberPrev(s: MatchState): void {
+  const { p, v, w } = s.ball;
+  const q = s.prev;
+  q.p.x = p.x;
+  q.p.y = p.y;
+  q.p.z = p.z;
+  q.v.x = v.x;
+  q.v.y = v.y;
+  q.v.z = v.z;
+  q.w.x = w.x;
+  q.w.y = w.y;
+  q.w.z = w.z;
 }
 
 /** Hold the ball in the server's hand and place both players for the next serve. */
@@ -122,77 +89,6 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
   return s;
 }
 
-function launch(s: MatchState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3): boolean {
-  let v = solveShot({ contact, target, speed, spin, surface: SURFACE });
-  for (let i = 0; !v && i < 3; i++) {
-    speed *= 1.12;
-    v = solveShot({ contact, target, speed, spin, surface: SURFACE });
-  }
-  if (!v) return false;
-  s.ball = { p: { ...contact }, v, w: { ...spin } };
-  s.prev = cloneBall(s.ball);
-  return true;
-}
-
-/** Launch the serve. qTime (0..1) is the timing quality: it controls speed and aim error. */
-export function launchServe(s: MatchState, qTime: number): boolean {
-  const server = s.score.server;
-  const dir = dirOf(server);
-  const geo = serveGeometry(server, s.serveSide);
-  const second = s.serveNumber === 2;
-  const q = clamp(qTime, 0, 1);
-  const err = (1 - q) * (second ? 1 - SERVE.secondSafety : 1);
-  const depth = range(s.rng, SERVE.targetXMin, SERVE.targetXMax - (second ? 1.0 : 0)) + gaussian(s.rng) * SERVE.errorX * err;
-  const zSpread = range(s.rng, -SERVE.aimZSpread, SERVE.aimZSpread) * (second ? 0.6 : 1);
-  const z = geo.boxZSign * (SERVE.aimZ + zSpread) + gaussian(s.rng) * SERVE.errorZ * err;
-  const target = { x: dir * clamp(depth, 0.5, 9.5), z: clamp(z, -6.4, 6.4) };
-  const speed = (SERVE.speedMin + (SERVE.speedMax - SERVE.speedMin) * q) * (second ? 0.92 : 1);
-  const spin = { x: 0, y: range(s.rng, -SERVE.sidespin, SERVE.sidespin), z: -dir * SERVE.topspin };
-  const contact = { x: (server === 0 ? PLAYER.x : AI_X) + dir * 0.3, y: SERVE.hitHeight, z: geo.serverZ };
-  if (!launch(s, contact, target, speed, spin)) return false;
-  s.bounces = 0;
-  s.isServe = true;
-  s.serveUnreturned = false;
-  s.cord = false;
-  s.lastHitBy = server;
-  s.phase = 'serveFlight';
-  s.ballId++;
-  s.lastSpeedKmh = Math.round(Math.hypot(s.ball.v.x, s.ball.v.z) * 3.6);
-  emit(s, { type: 'hit', by: server, quality: q, label: labelOf(q), speedKmh: s.lastSpeedKmh, serve: true });
-  return true;
-}
-
-/** A racket meets the ball: aim with quality error and launch with the shot solver. */
-function hitBall(s: MatchState, by: Player, q: Quality): void {
-  const b = s.ball;
-  const dir = dirOf(by);
-  const err = 1 - q.q;
-  let base: { x: number; z: number };
-  let errScale = 1;
-  if (by === 1) {
-    const cfg = tuningOf(s.difficulty);
-    base = planAiShot(cfg, s.rng, b.p.z);
-    errScale = cfg.aimErrorScale;
-  } else {
-    const depth = SHOT.aimDepthMin + (SHOT.aimDepthMax - SHOT.aimDepthMin) * range(s.rng, 0.2, 1);
-    base = { x: depth, z: range(s.rng, -SHOT.aimSpread, SHOT.aimSpread) };
-  }
-  const depth = clamp(base.x * dir + gaussian(s.rng) * SHOT.errorX * err * errScale, 1.2, COURT.length / 2 + 3.2);
-  const z = clamp(base.z + gaussian(s.rng) * SHOT.errorZ * err * errScale, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
-  const speed = SHOT.speedEasy + (SHOT.speedSweet - SHOT.speedEasy) * q.q;
-  const spin = { x: 0, y: range(s.rng, -SHOT.sidespin, SHOT.sidespin), z: -dir * SHOT.topspin };
-  if (!launch(s, { x: b.p.x, y: b.p.y, z: b.p.z }, { x: depth * dir, z }, speed, spin)) return; // solver failed: ball plays on
-  s.bounces = 0;
-  s.isServe = false;
-  s.serveUnreturned = false;
-  s.cord = false;
-  s.lastHitBy = by;
-  s.phase = 'rally';
-  s.ballId++;
-  s.lastSpeedKmh = Math.round(Math.hypot(s.ball.v.x, s.ball.v.z) * 3.6);
-  emit(s, { type: 'hit', by, quality: q.q, label: labelOf(q.q), speedKmh: s.lastSpeedKmh, serve: false });
-}
-
 /** Give the point to `winner`: calls, point, game, set and match events. */
 export function awardPoint(s: MatchState, winner: Player, reason: PointReason): void {
   if (s.phase === 'over' || s.phase === 'dead') return;
@@ -248,16 +144,7 @@ function restartMatch(s: MatchState): void {
 /** Advance the whole match by one fixed step. */
 export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   s.t += dt;
-  // Keep the pre-step ball state for render interpolation (no allocation in the loop).
-  s.prev.p.x = s.ball.p.x;
-  s.prev.p.y = s.ball.p.y;
-  s.prev.p.z = s.ball.p.z;
-  s.prev.v.x = s.ball.v.x;
-  s.prev.v.y = s.ball.v.y;
-  s.prev.v.z = s.ball.v.z;
-  s.prev.w.x = s.ball.w.x;
-  s.prev.w.y = s.ball.w.y;
-  s.prev.w.z = s.ball.w.z;
+  rememberPrev(s);
 
   if (s.phase === 'dead' || s.phase === 'over') {
     // Ball rolls and bounces while the call is shown; then the next point (or a new match) starts.
@@ -371,24 +258,5 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   // (A ball flying past the baseline before its bounce is only out when it lands.)
   if (s.bounces >= 1 && (b.p.x < PLAYER.x - FEED.behind || b.p.x > AI_X + FEED.behind)) {
     awardPoint(s, s.lastHitBy!, s.serveUnreturned ? 'ace' : 'winner');
-  }
-}
-
-// --- Rollback for phone swings (judged at the phone's peak time) ---
-export function saveMatch(s: MatchState): MatchState {
-  const snap = structuredClone(s);
-  snap.events = [];
-  return snap;
-}
-
-export function loadMatch(s: MatchState, snap: MatchState): void {
-  const events = s.events;
-  Object.assign(s, structuredClone(snap));
-  s.events = events; // the event queue stays; RewindRing drops the regenerated events
-}
-
-export class MatchRewindBuffer extends RewindRing<MatchState, MatchState> {
-  constructor(capacity?: number) {
-    super({ step: (s, i, dt) => stepMatch(s, i, dt), save: saveMatch, load: loadMatch }, capacity);
   }
 }

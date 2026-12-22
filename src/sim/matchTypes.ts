@@ -1,0 +1,46 @@
+// Types of the match state, its inputs and its events. Pure TS, no DOM.
+import type { Ball } from './ball.ts';
+import type { Rng } from './rng.ts';
+import type { Match, Player } from './scoring.ts';
+import type { AiState, Difficulty } from './ai.ts';
+
+export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
+export type HitLabel = 'perfect' | 'good' | 'weak';
+export type PointReason = 'ace' | 'winner' | 'out' | 'net' | 'doubleFault';
+export type CallKind = 'fault' | 'let' | 'out' | 'net' | 'doubleFault' | 'ace';
+
+export type MatchEvent =
+  | { type: 'hit'; by: Player; quality: number; label: HitLabel; speedKmh: number; serve: boolean }
+  | { type: 'call'; kind: CallKind }
+  | { type: 'point'; winner: Player; reason: PointReason }
+  | { type: 'game'; winner: Player }
+  | { type: 'set'; winner: Player }
+  | { type: 'match'; winner: Player };
+
+export type MatchInput = { move: -1 | 0 | 1; swing: boolean; swingLead?: number };
+
+export type MatchState = {
+  t: number;
+  rng: Rng;
+  phase: MatchPhase;
+  prev: Ball; // ball state before the last step, for render interpolation
+  ball: Ball;
+  score: Match;
+  serveNumber: 1 | 2;
+  serveSide: 0 | 1;
+  serveT: number; // seconds since the serve became ready
+  isServe: boolean; // the current flight is still a serve (first bounce must be in the box)
+  serveUnreturned: boolean; // the serve bounced in and the receiver has not hit it yet (ace check)
+  cord: boolean; // the current flight clipped the net cord
+  lastHitBy: Player | null;
+  bounces: number; // bounces since the last hit (or serve)
+  ballId: number; // increments on every serve or hit
+  deadT: number; // countdown while the ball is dead
+  playerZ: number;
+  swingT: number; // -1 idle, else seconds since the human swing started
+  ai: AiState;
+  difficulty: Difficulty;
+  lastSpeedKmh: number;
+  events: MatchEvent[];
+  eventSeq: number;
+};

@@ -1,92 +1,82 @@
-// Placeholder player figure with a racket that sweeps across on a swing.
+// Character view: owns a rig and feeds the pure animation with sim state. Animation never drives the sim.
 import * as THREE from 'three';
 import { PLAYER } from '../config.ts';
+import { HOP_TIME, type Mood } from './anim.ts';
+import { poseFor } from './poses.ts';
+import { createRig, type RigVariant } from './rig.ts';
 
-export type PlayerView = { update(playerZ: number, swingT: number): void };
+export type PlayerViewOptions = { x: number; facing: 1 | -1; variant: RigVariant };
 
-export type PlayerViewOptions = {
-  x: number; // baseline position along the court
-  facing?: 1 | -1; // 1 = racket toward +x (near player), -1 = toward -x (far player)
-  shirt?: number;
-  racket?: number;
+/** What the view needs from the sim / presentation each frame. */
+export type PlayerInput = {
+  t: number; // match time (s)
+  z: number; // lateral position on the court (m)
+  swingT: number; // -1 idle, else seconds since the swing started
+  serveT: number; // >= 0 while this character is preparing to serve, else -1
+  ball: { x: number; y: number; z: number }; // world ball position
+  incoming: boolean; // the ball is flying toward this character
+  mood: Mood;
+  moodT: number; // seconds since the mood started
 };
 
+export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group };
+
 export function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): PlayerView {
-  const root = new THREE.Group();
-  root.position.set(opts.x, 0, 0);
-  root.rotation.y = opts.facing === -1 ? Math.PI : 0;
+  const rig = createRig(opts.variant, opts.x, opts.facing);
+  scene.add(rig.root);
 
-  const shirt = new THREE.MeshStandardMaterial({ color: opts.shirt ?? 0xf3f7fb, roughness: 0.85 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1f2d45, roughness: 0.85 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xdfa983, roughness: 0.75 });
-
-  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.7, 12), dark);
-  legs.position.y = 0.35;
-  legs.castShadow = true;
-  root.add(legs);
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 4, 12), shirt);
-  torso.position.y = 1.05;
-  torso.castShadow = true;
-  root.add(torso);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), skin);
-  head.position.y = 1.6;
-  head.castShadow = true;
-  root.add(head);
-
-  // Racket pivot sits at the right hand; the racket points forward (+x).
-  const pivot = new THREE.Group();
-  pivot.position.set(0.12, 1.0, 0.34);
-  pivot.rotation.y = -0.45;
-  root.add(pivot);
-
-  const handle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.02, 0.02, 0.26, 8),
-    new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.7 }),
-  );
-  handle.rotation.z = Math.PI / 2;
-  handle.position.x = 0.13;
-  pivot.add(handle);
-
-  const frame = new THREE.Mesh(
-    new THREE.TorusGeometry(0.17, 0.016, 8, 24),
-    new THREE.MeshStandardMaterial({ color: opts.racket ?? 0x1b6fd1, roughness: 0.45 }),
-  );
-  frame.rotation.y = Math.PI / 2;
-  frame.position.x = 0.47;
-  frame.castShadow = true;
-  pivot.add(frame);
-
-  const strings = new THREE.Mesh(
-    new THREE.CircleGeometry(0.16, 20),
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.35,
-      side: THREE.DoubleSide,
-    }),
-  );
-  strings.rotation.y = Math.PI / 2;
-  strings.position.x = 0.47;
-  pivot.add(strings);
-
-  scene.add(root);
-  const sweep = PLAYER.swing.contactEnd + 0.06;
+  let lastZ = 0;
+  let lastT = -1;
+  let vz = 0;
+  let prevSwingT = -1;
+  let prevIncoming = false;
+  let hop = 0;
+  let swingKind: 'rally' | 'serve' = 'rally';
+  let swingSide: 1 | -1 = 1;
+  let serveArmed = false;
 
   return {
-    update(playerZ, swingT) {
-      root.position.z = playerZ;
-      if (swingT < 0) {
-        pivot.rotation.y = -0.45;
-        pivot.position.y = 1.0;
-        return;
+    root: rig.root,
+    update(inp) {
+      const dt = lastT >= 0 ? Math.min(Math.max(inp.t - lastT, 0), 0.1) : 0;
+      if (lastT >= 0 && inp.t > lastT + 1e-4) {
+        const v = (inp.z - lastZ) / (inp.t - lastT);
+        vz = Math.abs(v) > PLAYER.speed * 2 ? 0 : Math.max(-PLAYER.speed, Math.min(PLAYER.speed, v)); // ignore rewind jumps
+      } else if (inp.t < lastT) {
+        vz = 0;
       }
-      const p = Math.min(swingT / sweep, 1);
-      const eased = p * p * (3 - 2 * p);
-      pivot.rotation.y = -1.05 + 2.1 * eased;
-      pivot.position.y = 1.0 + 0.14 * Math.sin(Math.PI * Math.min(p * 1.15, 1));
+      lastZ = inp.z;
+      lastT = inp.t;
+
+      // Latch which swing this is (serve or rally) and on which side, at its start.
+      if (inp.serveT >= 0) serveArmed = true;
+      if (inp.swingT >= 0 && prevSwingT < 0) {
+        swingKind = serveArmed ? 'serve' : 'rally';
+        serveArmed = false;
+        swingSide = (inp.ball.z - inp.z) * opts.facing >= 0 ? 1 : -1;
+      }
+      prevSwingT = inp.swingT;
+
+      // Split-step hop when the ball starts coming toward this character.
+      if (inp.incoming && !prevIncoming) hop = HOP_TIME;
+      prevIncoming = inp.incoming;
+      hop = Math.max(0, hop - dt);
+
+      const pose = poseFor({
+        t: inp.t,
+        vz,
+        swingT: inp.swingT,
+        swingKind,
+        swingSide,
+        ballY: inp.ball.y,
+        ballZ: (inp.ball.z - inp.z) * opts.facing,
+        serveT: inp.serveT,
+        hop,
+        mood: inp.mood,
+        moodT: inp.moodT,
+      });
+      rig.root.position.z = inp.z;
+      rig.apply(pose);
     },
   };
 }

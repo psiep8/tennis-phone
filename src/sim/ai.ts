@@ -178,16 +178,16 @@ export function planAiShot(cfg: AiTuning, rng: Rng, hitZ: number): { x: number; 
   let z: number;
   if (next(rng) < cfg.risk) {
     // Go for the lines: close to the sideline and the baseline (error can take it out).
-    depth = range(rng, P.riskDepth - 0.5, P.riskDepth + 0.2);
-    z = (next(rng) < 0.5 ? -1 : 1) * range(rng, P.riskZ - 0.4, P.riskZ + 0.15);
+    depth = range(rng, P.riskDepth - P.zSpread, P.riskDepth + 0.3 * P.zSpread);
+    z = (next(rng) < 0.5 ? -1 : 1) * range(rng, P.riskZ - 0.6 * P.zSpread, P.riskZ + 0.2 * P.zSpread);
   } else {
     const d = next(rng);
-    if (d < 0.15) depth = range(rng, P.depthShort - 0.6, P.depthShort + 0.6);
+    if (d < 0.15) depth = range(rng, P.depthShort - P.zSpread, P.depthShort + P.zSpread);
     else if (d < 0.55) depth = range(rng, P.depthMid - P.depthSpread, P.depthMid + P.depthSpread);
-    else depth = range(rng, P.depthDeep - 0.6, P.depthDeep + 0.4);
+    else depth = range(rng, P.depthDeep - P.zSpread, P.depthDeep + 0.5 * P.zSpread);
     const lat = next(rng);
-    if (lat < 0.45) z = -side * range(rng, P.crossZ - 0.6, P.crossZ + 0.6); // cross-court
-    else if (lat < 0.8) z = side * range(rng, P.lineZ - 0.7, P.lineZ + 0.5); // down the line
+    if (lat < 0.45) z = -side * range(rng, P.crossZ - P.zSpread, P.crossZ + P.zSpread); // cross-court
+    else if (lat < 0.8) z = side * range(rng, P.lineZ - P.zSpread, P.lineZ + P.zSpread); // down the line
     else z = range(rng, -P.middleZ, P.middleZ);
   }
   return { x: -depth, z: clamp(z, -5.2, 5.2) };

@@ -2,16 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_RADIUS, DT } from '../src/sim/ball.ts';
 import { PLAYER, SERVE } from '../src/config.ts';
-import {
-  awardPoint,
-  drainMatchEvents,
-  launchServe,
-  MatchRewindBuffer,
-  newMatchState,
-  stepMatch,
-  type MatchEvent,
-  type MatchState,
-} from '../src/sim/match.ts';
+import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchEvent, type MatchState } from '../src/sim/match.ts';
+import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
 import { isServeBoxIn } from '../src/sim/rules.ts';
 
 const NONE = { move: 0 as const, swing: false };

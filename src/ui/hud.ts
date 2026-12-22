@@ -131,8 +131,6 @@ export function createHud(): Hud {
           lastBar = pct;
           fillEl.style.left = `${pct}%`;
         }
-      } else if (lastBar !== -1) {
-        lastBar = -1;
       }
       if (hideAt > 0 && performance.now() > hideAt) {
         hideAt = 0;
