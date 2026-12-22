@@ -10,6 +10,8 @@ import { createStage } from './render/scene.ts';
 import { createCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
+import { RACKETS } from './render/racket.ts';
+import { dressCourt } from './render/court.ts';
 import type { Mood } from './render/anim.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
@@ -22,20 +24,29 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
 
 const stage = createStage(canvas);
-stage.scene.add(createCourt());
-const ballView = createBallView(stage.scene);
-// Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
 const base = import.meta.env.BASE_URL;
-const [playerView, aiView] = await Promise.all([
-  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, racket: 0x1b6fd1 }),
-  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, racket: 0xf2c230 }),
+const query = new URLSearchParams(location.search);
+const court = createCourt();
+stage.scene.add(court);
+// Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=mint67|grab3d|3dassets.
+const racketFor = (id: string | null, color: number): { racket: number; racketUrl?: string } => {
+  const model = RACKETS.find((r) => r.id === id) ?? RACKETS[0];
+  return model.file ? { racket: color, racketUrl: `${base}models/rackets/${model.file}` } : { racket: color };
+};
+const ballModel = { mint67: 'ball-mint67.glb', grab3d: 'ball-grab3d.glb', '3dassets': 'ball-3dassets.glb' }[query.get('palla') ?? ''] ?? 'ball-grab3d.glb';
+// Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
+const [ballView, playerView, aiView] = await Promise.all([
+  createBallView(stage.scene, `${base}models/balls/${ballModel}`),
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, ...racketFor(query.get('racchetta'), 0x1b6fd1) }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria') ?? 'mint-cartoon', 0xf2c230) }),
+  dressCourt(court, base),
 ]);
 const keys = createKeyboard();
 const hud = createHud();
 const pairing = createPairing();
 
 // Difficulty can be picked with ?difficolta=easy|normal|hard (default from config).
-const diffParam = new URLSearchParams(location.search).get('difficolta') ?? '';
+const diffParam = query.get('difficolta') ?? '';
 const difficulty = isDifficulty(diffParam) ? diffParam : AI.defaultDifficulty;
 const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1);
 const rewind = new MatchRewindBuffer();
@@ -72,7 +83,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 };
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, views: { player: playerView, ai: aiView } });
+  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, views: { player: playerView, ai: aiView }, rackets: RACKETS });
 }
 
 stage.renderer.setAnimationLoop(() => {

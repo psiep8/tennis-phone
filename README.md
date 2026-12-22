@@ -28,3 +28,8 @@ Dopo ogni tappa: provala tu, descrivi cosa non va, e solo dopo passa alla succes
 - CloudAI-X/threejs-skills (MIT), commit 208aaaf98346: threejs-animation, threejs-asset-pipeline.
 
 Se una skill generica contraddice una `tennis-*` o AGENTS.md, vince quella del progetto.
+
+## Asset 3D importati e documenti
+- `assets/CREDITS.md`: crediti e licenze di tutti i modelli di terze parti.
+- `docs/ASSETS.md`: palline, racchette, rete, sedia arbitro e stadio importati, con i parametri `?racchetta=`, `?avversaria=`, `?palla=`.
+- `docs/STADI-E-REPLAY.md`: piano per stadi e pubblico, slow motion, replay e registrazione video.

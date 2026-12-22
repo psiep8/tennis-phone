@@ -1,5 +1,7 @@
 // Flat hard court at exact ITF sizes, drawn into one texture, plus a simple net.
+// dressCourt() then swaps in the imported net and adds the umpire chair (CC0, see assets/CREDITS.md).
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { COURT } from '../config.ts';
 
 const TEXTURE_W = 4096;
@@ -156,6 +158,51 @@ export function createCourt(): THREE.Group {
   ground.position.y = -0.02;
   group.add(ground);
 
-  group.add(createNet());
+  const net = createNet();
+  net.userData.proceduralNet = true;
+  group.add(net);
   return group;
+}
+
+const loader = new GLTFLoader();
+
+/** Replace the procedural net with the imported one and put the umpire chair beside the net post. */
+export async function dressCourt(court: THREE.Group, base: string): Promise<void> {
+  const [netGltf, chairGltf] = await Promise.all([
+    loader.loadAsync(`${base}models/net/net-3dassets.glb`).catch(() => null),
+    loader.loadAsync(`${base}models/umpire-chair/chair-mint.glb`).catch(() => null),
+  ]);
+  if (netGltf) {
+    const o = netGltf.scene;
+    o.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(o);
+    const size = box.getSize(new THREE.Vector3());
+    const k = (2 * (COURT.doublesWidth / 2 + COURT.netPostOffset)) / Math.max(size.x, size.z); // net spans the two posts
+    o.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
+    const holder = new THREE.Group();
+    holder.add(o);
+    holder.scale.setScalar(k);
+    holder.position.y = (size.y * k) / 2; // bottom on the ground
+    holder.rotation.y = size.x >= size.z ? Math.PI / 2 : 0; // long axis across the court (z)
+    court.add(holder);
+    for (const c of court.children) if (c.userData.proceduralNet) c.visible = false;
+  }
+  if (chairGltf) {
+    const o = chairGltf.scene;
+    o.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (m.isMesh) m.castShadow = true;
+    });
+    o.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(o);
+    const size = box.getSize(new THREE.Vector3());
+    const k = 2.35 / size.y; // total chair height in metres
+    o.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
+    const holder = new THREE.Group();
+    holder.add(o);
+    holder.scale.setScalar(k);
+    holder.position.set(0, (size.y * k) / 2, COURT.doublesWidth / 2 + COURT.netPostOffset + 1.5);
+    holder.rotation.y = Math.PI + 0.4;
+    court.add(holder);
+  }
 }

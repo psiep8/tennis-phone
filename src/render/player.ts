@@ -6,7 +6,7 @@ import { HOP_TIME, type Mood } from './anim.ts';
 import { poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 
-export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number };
+export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string };
 
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {

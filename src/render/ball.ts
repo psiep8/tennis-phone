@@ -1,5 +1,7 @@
-// Ball mesh (felt look, slightly enlarged) and a blob shadow that is always visible.
+// Ball mesh: imported high-detail tennis ball (CC0, see assets/CREDITS.md) plus a blob shadow that is always visible.
+// Falls back to the procedural felt ball if the model file cannot be loaded.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BALL_RADIUS } from '../sim/ball.ts';
 import { RENDER } from '../config.ts';
 
@@ -29,12 +31,44 @@ function feltTexture(): THREE.CanvasTexture {
   return t;
 }
 
-export function createBallView(scene: THREE.Scene): BallView {
+function proceduralBall(): THREE.Mesh {
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(RENDER.ballVisualRadius, 24, 16),
     new THREE.MeshStandardMaterial({ map: feltTexture(), roughness: 0.9, metalness: 0 }),
   );
   ball.castShadow = true;
+  return ball;
+}
+
+/** Loads the GLB ball, centres it on its own box and scales it to the visual radius. */
+async function modelBall(url: string): Promise<THREE.Group> {
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const o = gltf.scene;
+  o.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(o);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  o.traverse((n) => {
+    const m = n as THREE.Mesh;
+    if (m.isMesh) m.castShadow = true;
+  });
+  o.position.copy(center).multiplyScalar(-1);
+  const holder = new THREE.Group();
+  holder.scale.setScalar((RENDER.ballVisualRadius * 2) / Math.max(size.x, size.y, size.z));
+  holder.add(o);
+  return holder;
+}
+
+export async function createBallView(scene: THREE.Scene, url?: string): Promise<BallView> {
+  let mesh: THREE.Object3D | null = null;
+  if (url) {
+    try {
+      mesh = await modelBall(url);
+    } catch {
+      mesh = null;
+    }
+  }
+  const ball = mesh ?? proceduralBall();
   scene.add(ball);
 
   const blob = new THREE.Mesh(

@@ -18,8 +18,9 @@ import {
 } from './anim.ts';
 
 // Keypoints of a swing: start (chambered), impact, finish. All in upright character space.
-const READY_R: Vec3 = { x: 0.42, y: 0.95, z: 0.34 };
-const READY_L: Vec3 = { x: 0.36, y: 1.02, z: -0.3 };
+// Ready stance: the racket head is held up in front (chest height), the free hand in front of the hip.
+const READY_R: Vec3 = { x: 0.62, y: 1.42, z: 0.32 };
+const READY_L: Vec3 = { x: 0.3, y: 1.05, z: -0.26 };
 const CHAMBER_FH: Vec3 = { x: -0.22, y: 1.05, z: 0.66 };
 const FINISH_FH: Vec3 = { x: 0.24, y: 1.68, z: -0.34 };
 const CHAMBER_BH: Vec3 = { x: 0.0, y: 1.0, z: -0.66 };
@@ -123,7 +124,7 @@ function servePose(inp: AnimInput): Pose {
     torsoRoll: 0,
     headPitch: 0.05,
     headYaw: -twist * 0.5,
-    armR: aim(1, { x: 0.14, y: 0.88 + sway, z: 0.4 }, torso, rootY),
+    armR: aim(1, { x: 0.6, y: 1.3 + sway, z: 0.4 }, torso, rootY),
     armL: aim(-1, { x: 0.3, y: clamp(inp.ballY, 1.2, 2.1), z: clamp(inp.ballZ, -0.1, 0.1) }, torso, rootY),
     legR,
     legL,
@@ -150,8 +151,8 @@ function movePose(inp: AnimInput): Pose {
     torsoRoll: torso.roll,
     headPitch: -0.04,
     headYaw: 0,
-    armR: aim(1, { x: 0.42 + 0.03 * sn, y: 0.95 + 0.04 * wave, z: 0.34 }, torso, rootY),
-    armL: aim(-1, { x: 0.36 - 0.08 * sn, y: 1.02 + 0.05 * wave, z: -0.3 - 0.03 * sn }, torso, rootY),
+    armR: aim(1, { x: 0.62 + 0.03 * sn, y: 1.42 + 0.04 * wave, z: 0.32 }, torso, rootY),
+    armL: aim(-1, { x: 0.3 - 0.06 * sn, y: 1.05 + 0.05 * wave, z: -0.26 - 0.03 * sn }, torso, rootY),
     legR,
     legL,
   };
@@ -172,7 +173,7 @@ function moodPose(inp: AnimInput): Pose {
       torsoRoll: torso.roll,
       headPitch: 0.22,
       headYaw: 0,
-      armR: aim(1, { x: 0.18, y: 1.98, z: 0.28 }, torso, rootY),
+      armR: aim(1, { x: 0.25, y: 2.12, z: 0.5 }, torso, rootY),
       armL: aim(-1, { x: 0.18, y: 1.98, z: -0.28 }, torso, rootY),
       legR,
       legL,

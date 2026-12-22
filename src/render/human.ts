@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './anim.ts';
+import { loadRacket } from './racket.ts';
 
-export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number };
+export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string };
 export type Human = { root: THREE.Group; apply(pose: Pose): void; triangles: number };
 
 const HEIGHT = 1.8; // every character is scaled to the reference height the pose math assumes
@@ -99,7 +100,12 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   root.add(model);
   scene.add(root);
 
-  const racket = makeRacket(opts.racket);
+  let racket: THREE.Group;
+  try {
+    racket = opts.racketUrl ? await loadRacket(opts.racketUrl) : makeRacket(opts.racket);
+  } catch {
+    racket = makeRacket(opts.racket); // procedural fallback if the model file is missing
+  }
   model.add(racket);
 
   // Pose a bone by its world-space delta rotation D (posed world quat = D * rest world quat).
@@ -139,7 +145,13 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
         const canonWrist = canonElbow.clone().addScaledVector(u2, ARM.lower / scale);
 
         const realShoulder = restPos.Hips.clone().add(drop).add(restPos[`${p}Arm`].clone().sub(restPos.Hips).applyQuaternion(dSp));
-        const toElbow = canonElbow.clone().sub(realShoulder).normalize();
+        // Roll the elbow around the shoulder-wrist axis toward the swinging side: open, readable arms.
+        const axis = canonWrist.clone().sub(realShoulder).normalize();
+        const raw = canonElbow.clone().sub(realShoulder);
+        const optA = raw.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(axis, 0.55));
+        const optB = raw.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(axis, -0.55));
+        const pushed = side > 0 ? (optA.x < optB.x ? optA : optB) : optA.x > optB.x ? optA : optB; // model right is -x
+        const toElbow = pushed.normalize();
         const dArm = new THREE.Quaternion().setFromUnitVectors(arms[p].upper.dir.clone().applyQuaternion(dSp), toElbow).multiply(dSp);
         setBone(`${p}Arm`, dSp, restQ[`${p}Shoulder`], dArm); // the clavicle is untouched, so its delta is dSp
         const realElbow = realShoulder.addScaledVector(toElbow, arms[p].upper.len);
@@ -152,8 +164,15 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       const right = solveArm('Right', pose.armR, 1);
       solveArm('Left', pose.armL, -1);
       // The grip sits in the palm (the wrist) and the head centre (local y = 0.42) lands on the IK sweet spot.
+      // The shaft follows the forearm and the string bed faces forward, like a real swing.
       racket.position.copy(right.wrist);
-      racket.quaternion.setFromUnitVectors(UP, right.dir);
+      const yAxis = right.dir.clone().normalize();
+      const fwd = toM(new THREE.Vector3(1, 0, 0).applyQuaternion(torsoQ));
+      const zAxis = fwd.addScaledVector(yAxis, -fwd.dot(yAxis));
+      if (zAxis.lengthSq() < 0.04) zAxis.copy(UP).addScaledVector(yAxis, -yAxis.y);
+      zAxis.normalize();
+      const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis);
+      racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
 
       // Legs: thigh and shin follow the pose angles; the sole stays flat.
       const solveLeg = (p: 'Left' | 'Right', l: LegPose): void => {

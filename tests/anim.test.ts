@@ -129,7 +129,8 @@ test('anim: serve stance holds the ball, celebration lifts the arms, disappointm
   const cheer = poseFor({ ...base, mood: 'celebrate', moodT: 0.6 });
   const ready = poseFor({ ...base, t: 0.05 });
   assert.ok(racketPoint(cheer, 1).y > 1.9 && racketPoint(cheer, -1).y > 1.9, 'arms up');
-  assert.ok(racketPoint(ready, 1).y < 1.2, 'racket low in the ready stance');
+  const readyRacket = racketPoint(ready, 1);
+  assert.ok(readyRacket.y > 1.1 && readyRacket.y < 1.6 && readyRacket.x > 0.3, 'racket held up in front in the ready stance');
   const down = poseFor({ ...base, mood: 'down', moodT: 0.6 });
   assert.ok(down.torsoLean > 0.25 && down.headPitch < -0.2, 'slumped with head down');
 });
