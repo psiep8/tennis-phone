@@ -102,6 +102,58 @@ function disc(color: number, radius: number, pos: [number, number, number]): THR
   return m;
 }
 
+/** Soft painted cloud sprite texture: a row of overlapping round puffs with feathered edges and a faded flat base. */
+function cloudTexture(rnd: () => number): THREE.CanvasTexture {
+  const W = 256;
+  const H = 128;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d')!;
+  const puffs = 16;
+  for (let i = 0; i < puffs; i++) {
+    const u = (i + 0.5) / puffs; // across the cloud
+    const bell = Math.sin(Math.PI * u); // low at the ends, high in the middle
+    const cx = W * (0.08 + 0.84 * u);
+    const r = H * (0.14 + 0.3 * bell * (0.7 + 0.5 * rnd()));
+    const cy = H * (0.68 - 0.3 * bell * rnd());
+    const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+    grad.addColorStop(0, 'rgba(255,255,255,0.42)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.26)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Feather the lower edge so the base is flat but soft, with no hard cut.
+  g.globalCompositeOperation = 'destination-out';
+  const fade = g.createLinearGradient(0, H * 0.66, 0, H * 0.98);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'source-over';
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** A ring of soft sprite clouds high in the sky: hazy colour, no fog, so they stay visible far away. */
+function softClouds(parent: THREE.Group, rnd: () => number, count: number, color: number, opacity: number, yMin: number, yMax: number, rMin: number, rMax: number, wMin: number, wMax: number): void {
+  const maps = [cloudTexture(rnd), cloudTexture(rnd), cloudTexture(rnd)];
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + 0.2 + (rnd() - 0.5) * 0.5;
+    const r = rMin + rnd() * (rMax - rMin);
+    const w = wMin + rnd() * (wMax - wMin);
+    const mat = new THREE.SpriteMaterial({ map: maps[i % maps.length]!, color, opacity: opacity * (0.75 + 0.25 * rnd()), transparent: true, depthWrite: false, fog: false });
+    const s = new THREE.Sprite(mat);
+    s.position.set(Math.cos(a) * r, yMin + rnd() * (yMax - yMin), Math.sin(a) * r);
+    s.scale.set(w, w * 0.5, 1);
+    parent.add(s);
+  }
+}
+
 function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: number, z: number, yaw: number, sx = 1, sy = 1, sz = 1): void {
   if (!o) return;
   const w = o.clone(true);
@@ -122,7 +174,7 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
   if (surface === 'clay') {
     // Sunset over the hills: warm hazy ridges all around, big far peaks, a small village and trees,
     // a few peach clouds and a low sun disc in the +x sky (same side as the key light).
-    const [hills, peaks, village, tree, clouds] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb'), load('clouds.glb')]);
+    const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
     scene.fog = new THREE.Fog(0xf0b07c, 58, 215);
     scene.background = new THREE.Color(0xf0b07c);
     group.add(groundDisc(0xa5674a, 440, -0.3));
@@ -145,14 +197,10 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       const side = i % 2 ? 1 : -1;
       addAt(group, treeBase, 2 + rnd() * 42, 0, side * (34 + rnd() * 11), rnd() * 6, 0.8 + rnd() * 0.3, 0.8 + rnd() * 0.25, 0.8 + rnd() * 0.3);
     }
-    for (let i = 0; i < 7; i++) {
-      const a = 0.15 + rnd() * 1.5;
-      const r = 175 + rnd() * 50;
-      addAt(group, hazeCopy(clouds, 7 + rnd() * 4, 0xffd2b0, 0.8), Math.cos(a) * r, 62 + rnd() * 38, Math.sin(a) * r, rnd() * 6, 1.4 + rnd() * 0.8, 1, 1.4 + rnd() * 0.8);
-    }
+    softClouds(group, rnd, 9, 0xffd9bd, 0.9, 78, 118, 200, 270, 95, 160);
   } else if (surface === 'grass') {
     // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.
-    const [hills, peaks, village, tree, clouds] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb'), load('clouds.glb')]);
+    const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
     scene.fog = new THREE.Fog(0x9cc4e8, 58, 225);
     scene.background = new THREE.Color(0x9cc4e8);
     group.add(groundDisc(0x6f9a55, 440, -0.3));
@@ -174,11 +222,7 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       const side = i % 2 ? 1 : -1;
       addAt(group, treeBase, 4 + rnd() * 40, 0, side * (34 + rnd() * 11), rnd() * 6, 0.8 + rnd() * 0.3, 0.8 + rnd() * 0.25, 0.8 + rnd() * 0.3);
     }
-    for (let i = 0; i < 10; i++) {
-      const a = rnd() * Math.PI * 2;
-      const r = 180 + rnd() * 60;
-      addAt(group, hazeCopy(clouds, 7 + rnd() * 4, 0xffffff, 0.9), Math.cos(a) * r, 70 + rnd() * 45, Math.sin(a) * r, rnd() * 6, 1.5 + rnd() * 0.9, 1, 1.5 + rnd() * 0.9);
-    }
+    softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
   } else {
     // Indoor, night: dark blue sky with a moon and a ring of lit city buildings outside the hall windows.
     const [city] = await Promise.all([load('city-night.glb')]);

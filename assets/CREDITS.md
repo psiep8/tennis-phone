@@ -225,9 +225,8 @@ Tutti CC BY 4.0, ottimizzati con `optg.mjs` (texture 1024):
 | `city-night.glb` | Low Poly Night City Building Skyline | 99.Miles — https://sketchfab.com/3d-models/b0035b8713b048bb8ddf311ee67c28c8 | CC BY 4.0 | 6.078 | skyline notturno fuori dalle finestre della sala indoor (finestre emissive accese) |
 | `village.glb` | simple low poly village buildings | jeebs — https://sketchfab.com/3d-models/e38eae59fb714c9fa56e55f24298a566 | CC BY 4.0 | 36.128 | paese dietro gli spalti di terra e erba |
 | `tree.glb` | Cypress Tree - Low Poly | Alan Zimmerman — https://sketchfab.com/3d-models/2c596282c551468ea6c6a129405e6b68 | CC BY 4.0 | 1.594 | alberi dietro gli spalti di terra e erba |
-| `clouds.glb` | Stylized Clouds Pack - Vol 09 | PolyOne Studio — https://sketchfab.com/3d-models/d9c1ff67f80841c6b1d8229dca5495a5 | CC BY 4.0 | 654 | nuvole basse (unlit, tinte pesca o bianche) di terra e erba |
 
-Scaricati e non usati: Terrain Low-poly PBR (MaX3Dd, https://sketchfab.com/3d-models/bd6ba272eb7b446ca103a0915f936d2a) e il pezzo di testata di Sndoor (`sndoor-end`), scartati dopo il controllo delle sovrapposizioni.
+Scaricati e non usati: Terrain Low-poly PBR (MaX3Dd, https://sketchfab.com/3d-models/bd6ba272eb7b446ca103a0915f936d2a), il pezzo di testata di Sndoor (`sndoor-end`) e Stylized Clouds Pack - Vol 09 (PolyOne Studio, https://sketchfab.com/3d-models/d9c1ff67f80841c6b1d8229dca5495a5): le nuvole low-poly sembravano lastre spigolose, quindi sono state tolte e sostituite da nuvole morbide dipinte su canvas (sprite) in `src/render/backdrop.ts`.
 
 ## Libreria condivisa
 
