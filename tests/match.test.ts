@@ -5,6 +5,8 @@ import { NET_SPEC, PLAYER, SERVE } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchEvent, type MatchState } from '../src/sim/match.ts';
 import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
 import { isServeBoxIn } from '../src/sim/rules.ts';
+import { predictArrival } from '../src/sim/ai.ts';
+import { newAutoMove, stepAutoMove } from '../src/sim/autoMove.ts';
 
 const NONE = { move: 0 as const, swing: false };
 
@@ -331,4 +333,73 @@ test('rewind: a phone swing is judged at its peak during a match rally', () => {
   assert.equal(s.bounces, 0);
   // The AI now receives a new ball (new ballId), and the replayed state stays consistent.
   assert.equal(s.phase, 'rally');
+});
+
+test('auto-move: reaction delay, sideways offset, arrows win and return to the middle', () => {
+  // A ball coming toward the human side: bounces once in the court and reaches the hitting plane at z ~ 2.6 m.
+  const ball = { p: { x: 4, y: 1.5, z: 2.6 }, v: { x: -16, y: 2.5, z: 0 }, w: { x: 0, y: 0, z: 120 } };
+  const view = { ball, ballId: 1, incoming: true, isServe: false, server: 0, serveSide: 0, bounces: 0, surface: 'hard' } as const;
+  const hp = predictArrival(ball, view, NET_SPEC, 5, 'hard', 0);
+  assert.ok(hp, 'the synthetic ball reaches the human hitting plane');
+  assert.ok(hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight, `arrival height ${hp.y.toFixed(2)} m`);
+
+  const auto = newAutoMove();
+  let z = 0;
+  // First step: the plan starts; the reaction delay (0.15 s) has not elapsed, so the player stays put.
+  z = stepAutoMove(auto, z, 0, view, DT);
+  assert.equal(z, 0);
+  for (let i = 0; i < 33; i++) z = stepAutoMove(auto, z, 0, view, DT);
+  assert.ok(Math.abs(z) < 1e-9, 'no movement during the 0.15 s reaction delay');
+
+  // After the delay the player runs to the spot, leaving the ball about 0.7 m to the side.
+  for (let i = 0; i < 240 * 2; i++) z = stepAutoMove(auto, z, 0, view, DT);
+  const want = hp.z - PLAYER.auto.offset;
+  assert.ok(Math.abs(z - want) < 0.05, `player at ${z.toFixed(2)} m, expected ${want.toFixed(2)} m`);
+  const offset = Math.abs(hp.z - z);
+  assert.ok(offset > 0.6 && offset < 0.8, `ball ${offset.toFixed(2)} m to the side of the player`);
+
+  // Arrow keys take precedence: the player moves at PLAYER.speed even against the automatic target.
+  const right = stepAutoMove(auto, z, 1, view, DT);
+  assert.ok(Math.abs(right - (z + PLAYER.speed * DT)) < 1e-9, 'right arrow moves right');
+  const left = stepAutoMove(auto, z, -1, view, DT);
+  assert.ok(Math.abs(left - (z - PLAYER.speed * DT)) < 1e-9, 'left arrow moves left');
+
+  // After the shot (ball flying away) the player goes back to the middle without delay.
+  const away = { ...view, incoming: false, ballId: 2 };
+  let back = z;
+  for (let i = 0; i < 240 * 2; i++) back = stepAutoMove(auto, back, 0, away, DT);
+  assert.ok(Math.abs(back) < 0.03, `back to the middle: z = ${back.toFixed(3)} m`);
+});
+
+test('auto-move: without arrow keys the player reaches the incoming ball and returns it', () => {
+  const s = newMatchState(21, 'normal');
+  const hits: { quality: number; label: string; offset: number }[] = [];
+  let swings = 0;
+  for (let i = 0; i < 240 * 30 && hits.length < 3; i++) {
+    const b = s.ball;
+    let swing = false;
+    if (s.phase === 'serve' && s.score.server === 0) {
+      swing = s.serveT >= SERVE.sweet - DT * 0.5;
+    } else if ((s.phase === 'rally' || s.phase === 'serveFlight') && s.lastHitBy === 1 && b.v.x < 0 && s.swingT < 0) {
+      // Swing like the phone does: start so that the sweet moment meets the predicted arrival.
+      const hp = predictArrival(b, { isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces }, NET_SPEC, 5, s.surface, 0);
+      if (hp && hp.t <= PLAYER.swing.contactSweet) {
+        swing = true;
+        swings++;
+      }
+    }
+    stepMatch(s, { move: 0, swing }, DT);
+    for (const e of drainMatchEvents(s)) {
+      if (e.type === 'hit' && e.by === 0 && !e.serve) {
+        // Right after the hit the ball sits on the contact point: its z shows the sideways offset.
+        hits.push({ quality: e.quality, label: e.label, offset: Math.abs(s.ball.p.z - s.playerZ) });
+      }
+    }
+  }
+  assert.ok(swings >= 1, 'the human swung at an incoming ball');
+  assert.ok(hits.length >= 2, `the autopilot player returned incoming balls without arrow keys (${hits.length} hits)`);
+  for (const h of hits) {
+    assert.ok(h.offset > 0.4 && h.offset < 0.95, `ball ${h.offset.toFixed(2)} m to the side of the player, not on the body`);
+  }
+  assert.ok(hits.some((h) => h.label !== 'weak'), `hit qualities ${hits.map((h) => h.quality.toFixed(2)).join(', ')}`);
 });

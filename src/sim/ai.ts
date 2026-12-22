@@ -77,8 +77,9 @@ export type AiView = {
 };
 
 /**
- * Predict with the real ball sim where the ball reaches the AI's hitting plane.
+ * Predict with the real ball sim where the ball reaches the receiving player's hitting plane.
  * Returns null when the ball will be out, hit the net, bounce twice or never arrive.
+ * side: receiving player, 1 = AI (default), 0 = human player.
  */
 export function predictArrival(
   ball: Ball,
@@ -86,22 +87,26 @@ export function predictArrival(
   net: NetSpec = NET_SPEC,
   maxT = 5,
   surface: SurfaceName = 'hard',
+  side: Player = 1,
 ): { t: number; y: number; z: number } | null {
   const b: Ball = { p: { ...ball.p }, v: { ...ball.v }, w: { ...ball.w } };
   const s = SURFACES[surface];
   let bounces = v.bounces;
   const steps = Math.round(maxT / DT);
+  const planeX = side === 1 ? AI_CONTACT_X : PLAYER.x + PLAYER.contactX;
+  const farX = side === 1 ? AI_X + 2 : PLAYER.x - 2;
+  const hitter: Player = side === 1 ? 0 : 1;
   for (let i = 1; i <= steps; i++) {
     const r = stepWithNet(b, s, net);
     if (r.net === 'net') return null;
     if (r.bounced) {
       if (bounces > 0) return null; // second bounce: the ball is dead
       bounces = 1;
-      const legal = v.isServe ? isServeBoxIn(v.server, v.serveSide, b.p.x, b.p.z) : isInOpponentCourt(0, b.p.x, b.p.z);
+      const legal = v.isServe ? isServeBoxIn(v.server, v.serveSide, b.p.x, b.p.z) : isInOpponentCourt(hitter, b.p.x, b.p.z);
       if (!legal) return null; // it will be called out: let it go
     }
-    if (bounces >= 1 && b.p.x >= AI_CONTACT_X) return { t: i * DT, y: b.p.y, z: b.p.z };
-    if (b.p.x > AI_X + 2 || Math.abs(b.p.z) > 16) return null;
+    if (bounces >= 1 && (side === 1 ? b.p.x >= planeX : b.p.x <= planeX)) return { t: i * DT, y: b.p.y, z: b.p.z };
+    if ((side === 1 ? b.p.x > farX : b.p.x < farX) || Math.abs(b.p.z) > 16) return null;
   }
   return null;
 }

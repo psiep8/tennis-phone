@@ -6,6 +6,7 @@ import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry } from './rules.ts';
 import { AI_X, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
+import { newAutoMove, resetAutoMove, stepAutoMove } from './autoMove.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 
@@ -57,6 +58,7 @@ function setupServe(s: MatchState): void {
     s.playerZ = geo.receiverZ;
     resetAi(s.ai, geo.serverZ);
   }
+  resetAutoMove(s.auto);
 }
 
 export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1, surface: SurfaceName = 'hard'): MatchState {
@@ -78,6 +80,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     ballId: 0,
     deadT: 0,
     playerZ: 0,
+    auto: newAutoMove(),
     swingT: -1,
     swingShot: 'topspin',
     ai: newAi(),
@@ -183,7 +186,16 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   // Ball in flight ('serveFlight' or 'rally').
   const sw = PLAYER.swing;
-  s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * dt, -PLAYER.zLimit, PLAYER.zLimit);
+  const b = s.ball;
+  // Automatic movement when no arrow key is pressed; arrows always win (see stepAutoMove).
+  const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
+  s.playerZ = stepAutoMove(
+    s.auto,
+    s.playerZ,
+    input.move,
+    { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface },
+    dt,
+  );
   if (s.swingT >= 0) {
     s.swingT += dt;
     if (s.swingT > sw.duration) s.swingT = -1;
@@ -193,7 +205,6 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
   }
 
-  const b = s.ball;
   const incomingAi = s.lastHitBy === 0 && b.v.x > 0;
   stepAi(
     s.ai,

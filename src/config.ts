@@ -33,6 +33,13 @@ export const PLAYER = {
     contactEnd: 0.24,
     contactSweet: 0.13,
   },
+  // Automatic movement (Wii style): the player moves by itself when no arrow key is pressed.
+  auto: {
+    reaction: 0.15, // s before it reacts to a new incoming ball
+    speed: 6.0, // m/s max lateral speed
+    accel: 18, // m/s^2
+    offset: 0.7, // m: the player stands this far to the side of the ball line, not on the body
+  },
 } as const;
 
 export const SHOT = {
