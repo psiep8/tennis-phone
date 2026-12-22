@@ -208,6 +208,7 @@ function createNet(): THREE.Group {
     side: THREE.DoubleSide,
     roughness: 0.9,
   }));
+  mesh.name = 'netMesh'; // procedural net sheet (hidden when an imported net mesh is used)
   group.add(mesh);
 
   const tape = makeStrip(zPost, height, (z) => height(z) + 0.055, new THREE.MeshStandardMaterial({
@@ -267,13 +268,57 @@ export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
 
 const loader = new GLTFLoader();
 
-/** Replace the procedural net with the imported one and put the umpire chair beside the net post. */
+/** Net, umpire chair and imported net meshes: the net sheet comes from "Tennis Arena" (Sketchfab, CC BY 4.0), reshaped to the ITF catenary between our posts; tape, posts and centre strap stay procedural. */
 export async function dressCourt(court: THREE.Group, base: string, chairFile = 'umpire-chair/chair-mint.glb'): Promise<void> {
-  const [netGltf, chairGltf] = await Promise.all([
+  const [arenaNetGltf, netGltf, chairGltf] = await Promise.all([
+    loader.loadAsync(`${base}models/arena/arena-net.glb`).catch(() => null),
     loader.loadAsync(`${base}models/net/net-3dassets.glb`).catch(() => null),
     loader.loadAsync(`${base}models/${chairFile}`).catch(() => null),
   ]);
-  if (netGltf) {
+  // Arena net sheet: raw model spans z -5.935..+5.935 m and is 1.06 m tall, straight. Stretch it across our two posts
+  // and bend its height to the same catenary as the procedural net (centre 0.914 m, posts 1.07 m).
+  let arenaNetUsed = false;
+  if (arenaNetGltf) {
+    const zPost = COURT.doublesWidth / 2 + COURT.netPostOffset;
+    const heightAt = (z: number) => COURT.netCentre + (COURT.netPost - COURT.netCentre) * (z / zPost) ** 2;
+    const RAW_HALF = 5.935;
+    const RAW_TOP = 1.06;
+    const kz = zPost / RAW_HALF;
+    arenaNetGltf.scene.updateMatrixWorld(true);
+    const holder = new THREE.Group();
+    arenaNetGltf.scene.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (!m.isMesh) return;
+      const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      geo.deleteAttribute('uv');
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const z = pos.getZ(i) * kz;
+        pos.setXYZ(i, pos.getX(i), (pos.getY(i) / RAW_TOP) * heightAt(z), z);
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+      const mat = (m.material as THREE.MeshStandardMaterial).clone();
+      mat.side = THREE.DoubleSide;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true; // real net shadow on the court
+      mesh.receiveShadow = true;
+      holder.add(mesh);
+    });
+    if (holder.children.length > 0) {
+      court.add(holder);
+      arenaNetUsed = true;
+      // Keep the procedural tape, posts and centre strap; hide only the procedural net sheet.
+      for (const c of court.children) {
+        if (!c.userData.proceduralNet) continue;
+        c.visible = true;
+        c.traverse((n) => {
+          if ((n as THREE.Mesh).name === 'netMesh') (n as THREE.Mesh).visible = false;
+        });
+      }
+    }
+  }
+  if (netGltf && !arenaNetUsed) {
     const o = netGltf.scene;
     o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(o);
