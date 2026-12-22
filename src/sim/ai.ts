@@ -1,6 +1,6 @@
 // Opponent AI: predicts with the real ball sim, moves with limited speed and acceleration,
 // reacts after a delay and aims with difficulty-dependent error. Pure TS, seeded RNG.
-import { DT, SURFACES, stepWithNet, type Ball, type NetSpec } from './ball.ts';
+import { DT, SURFACES, stepWithNet, type Ball, type NetSpec, type SurfaceName } from './ball.ts';
 import { AI, NET_SPEC, PLAYER } from '../config.ts';
 import { gaussian, next, range, type Rng } from './rng.ts';
 import { isInOpponentCourt, isServeBoxIn } from './rules.ts';
@@ -21,7 +21,6 @@ export type AiTuning = {
 
 export const AI_X = 12.35; // far baseline, mirror of PLAYER.x
 export const AI_CONTACT_X = AI_X - PLAYER.contactX; // racket reaches in front, toward the net
-const SURFACE = 'hard';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -86,9 +85,10 @@ export function predictArrival(
   v: Pick<AiView, 'isServe' | 'server' | 'serveSide' | 'bounces'>,
   net: NetSpec = NET_SPEC,
   maxT = 5,
+  surface: SurfaceName = 'hard',
 ): { t: number; y: number; z: number } | null {
   const b: Ball = { p: { ...ball.p }, v: { ...ball.v }, w: { ...ball.w } };
-  const s = SURFACES[SURFACE];
+  const s = SURFACES[surface];
   let bounces = v.bounces;
   const steps = Math.round(maxT / DT);
   for (let i = 1; i <= steps; i++) {
@@ -107,7 +107,7 @@ export function predictArrival(
 }
 
 /** Advance the AI by one step: move toward the predicted spot and start a swing at the right time. */
-export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT): boolean {
+export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT, surface: SurfaceName = 'hard'): boolean {
   if (ai.swingT >= 0) {
     ai.swingT += dt;
     if (ai.swingT > PLAYER.swing.duration) ai.swingT = -1;
@@ -135,7 +135,7 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT)
       ai.repredictT -= dt;
       if (ai.repredictT <= 0) {
         ai.repredictT = 0.2; // refresh while the ball flies (the bounce changes the path)
-        const hp = predictArrival(v.ball, v);
+        const hp = predictArrival(v.ball, v, NET_SPEC, 5, surface);
         if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= PLAYER.zLimit + 0.3) {
           const canReach = Math.abs(hp.z - ai.z) <= cfg.speed * hp.t + PLAYER.reachZ;
           ai.wantHit = canReach;

@@ -31,5 +31,5 @@ Se una skill generica contraddice una `tennis-*` o AGENTS.md, vince quella del p
 
 ## Asset 3D importati e documenti
 - `assets/CREDITS.md`: crediti e licenze di tutti i modelli di terze parti.
-- `docs/ASSETS.md`: palline, racchette, rete, sedia arbitro e stadio importati, con i parametri `?racchetta=`, `?avversaria=`, `?palla=`.
+- `docs/ASSETS.md`: palline, racchette, rete, sedia arbitro e stadio importati, con i parametri `?racchetta=`, `?avversaria=`, `?palla=`, `?sedia=sketchfab`, `?stadio=0`; e le superfici `?superficie=terra|erba|indoor|outdoor` con fisica, luci, ombre ed effetti.
 - `docs/STADI-E-REPLAY.md`: piano per stadi e pubblico, slow motion, replay e registrazione video.

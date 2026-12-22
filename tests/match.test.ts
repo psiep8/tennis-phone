@@ -8,6 +8,16 @@ import { isServeBoxIn } from '../src/sim/rules.ts';
 
 const NONE = { move: 0 as const, swing: false };
 
+test('a match keeps the surface it was created with (default outdoor hard)', () => {
+  assert.equal(newMatchState(1).surface, 'hard');
+  for (const surface of ['clay', 'hard', 'indoor', 'grass'] as const) {
+    const s = newMatchState(1, 'normal', 1, surface);
+    assert.equal(s.surface, surface);
+    assert.equal(launchServe(s, 0.9), true);
+    assert.ok(s.ball.v.x > 0, `serve flies on ${surface}`);
+  }
+});
+
 /** Replace the ball (and its previous state) to set up a specific trajectory. */
 function setBall(s: MatchState, p: [number, number, number], v: [number, number, number]): void {
   s.ball = { p: { x: p[0], y: p[1], z: p[2] }, v: { x: v[0], y: v[1], z: v[2] }, w: { x: 0, y: 0, z: 0 } };

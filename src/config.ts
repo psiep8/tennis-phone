@@ -167,6 +167,7 @@ export const SWING = {
 
 export const RENDER = {
   pixelRatioCap: 1.5,
+  shadowMap: 4096, // shadow map size of the one shadow-casting light
   ballVisualRadius: 0.06, // slightly larger than the real ball for readability
   cameraFov: 36,
   cameraPos: { x: -24, y: 7.5, z: 0 },

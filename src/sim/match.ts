@@ -1,12 +1,12 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
-import { DT, SURFACES, stepWithNet } from './ball.ts';
+import { DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
 import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE } from '../config.ts';
 import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry } from './rules.ts';
 import { AI_X, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
-import { SURFACE, clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
+import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 
 export type * from './matchTypes.ts';
@@ -59,7 +59,7 @@ function setupServe(s: MatchState): void {
   }
 }
 
-export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1): MatchState {
+export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1, surface: SurfaceName = 'hard'): MatchState {
   const s: MatchState = {
     t: 0,
     rng: newRng(seed),
@@ -81,6 +81,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     swingT: -1,
     ai: newAi(),
     difficulty,
+    surface,
     lastSpeedKmh: 0,
     events: [],
     eventSeq: 0,
@@ -148,7 +149,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   if (s.phase === 'dead' || s.phase === 'over') {
     // Ball rolls and bounces while the call is shown; then the next point (or a new match) starts.
-    stepWithNet(s.ball, SURFACES[SURFACE], NET_SPEC, () => next(s.rng), dt);
+    stepWithNet(s.ball, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
     s.deadT -= dt;
     if (s.deadT <= 0) {
       if (s.phase === 'over') restartMatch(s);
@@ -196,9 +197,10 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     tuningOf(s.difficulty),
     s.rng,
     dt,
+    s.surface,
   );
 
-  const res = stepWithNet(b, SURFACES[SURFACE], NET_SPEC, () => next(s.rng), dt);
+  const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
   if (res.net === 'net') {
     // Net body: the ball dies on the hitter's side.
     if (s.isServe) fault(s);

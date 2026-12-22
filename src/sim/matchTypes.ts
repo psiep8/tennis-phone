@@ -1,5 +1,5 @@
 // Types of the match state, its inputs and its events. Pure TS, no DOM.
-import type { Ball } from './ball.ts';
+import type { Ball, SurfaceName } from './ball.ts';
 import type { Rng } from './rng.ts';
 import type { Match, Player } from './scoring.ts';
 import type { AiState, Difficulty } from './ai.ts';
@@ -40,6 +40,7 @@ export type MatchState = {
   swingT: number; // -1 idle, else seconds since the human swing started
   ai: AiState;
   difficulty: Difficulty;
+  surface: SurfaceName; // court surface for the bounce physics and shot solving
   lastSpeedKmh: number;
   events: MatchEvent[];
   eventSeq: number;

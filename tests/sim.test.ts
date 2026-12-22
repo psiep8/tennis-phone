@@ -46,6 +46,15 @@ test('surface values fall in the intended ITF pace categories', () => {
   assert.ok(cpr('grass') >= 45);
 });
 
+test('indoor cement is slightly faster than outdoor hard and still slower than grass', () => {
+  const cpr = (s: keyof typeof SURFACES) => 100 * (1 - SURFACES[s].friction) + 150 * (0.81 - SURFACES[s].restitution);
+  assert.ok(cpr('indoor') > cpr('hard'));
+  assert.ok(cpr('indoor') < cpr('grass'));
+  // With backspin the contact slips, so the friction value itself decides the grip: a faster court keeps more speed.
+  const hit = (s: keyof typeof SURFACES) => { const b = ball([0, BALL_RADIUS, 0], [25, -9, 0], [0, 0, 150]); bounce(b, SURFACES[s]); return b.v; };
+  assert.ok(hit('indoor').x > hit('hard').x && hit('indoor').x < hit('grass').x);
+});
+
 const play = (m: Match, p: Player, n: number) => { for (let i = 0; i < n; i++) m = pointTo(m, p); return m; };
 
 test('deuce, advantage, game', () => {

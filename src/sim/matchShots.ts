@@ -2,13 +2,11 @@
 import type { Vec3 } from './ball.ts';
 import { COURT, PLAYER, SERVE, SHOT } from '../config.ts';
 import { gaussian, range } from './rng.ts';
-import { solveShot, type SurfaceName } from './shot.ts';
+import { solveShot } from './shot.ts';
 import { dirOf, serveGeometry, type Quality } from './rules.ts';
 import { AI_X, planAiShot, tuningOf } from './ai.ts';
 import type { HitLabel, MatchEvent, MatchState } from './matchTypes.ts';
 import type { Player } from './scoring.ts';
-
-export const SURFACE: SurfaceName = 'hard';
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -23,10 +21,10 @@ export const labelOf = (q: number): HitLabel => (q >= SHOT.perfectAt ? 'perfect'
 
 /** Launch the ball with the shot solver; retries slightly faster if the solver misses. */
 function launch(s: MatchState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3): boolean {
-  let v = solveShot({ contact, target, speed, spin, surface: SURFACE });
+  let v = solveShot({ contact, target, speed, spin, surface: s.surface });
   for (let i = 0; !v && i < 3; i++) {
     speed *= 1.12;
-    v = solveShot({ contact, target, speed, spin, surface: SURFACE });
+    v = solveShot({ contact, target, speed, spin, surface: s.surface });
   }
   if (!v) return false;
   s.ball = { p: { ...contact }, v, w: { ...spin } };

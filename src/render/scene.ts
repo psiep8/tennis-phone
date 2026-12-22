@@ -6,6 +6,8 @@ export type Stage = {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  key: THREE.DirectionalLight; // the one shadow-casting light
+  hemi: THREE.HemisphereLight;
   dispose(): void;
 };
 
@@ -14,7 +16,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.pixelRatioCap));
   renderer.setSize(window.innerWidth, window.innerHeight, false); // CSS keeps the canvas full screen
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fb8d8);
@@ -25,20 +27,22 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   camera.lookAt(RENDER.cameraLook.x, RENDER.cameraLook.y, RENDER.cameraLook.z);
 
   // Key light (sun) + sky fill. Three.js lights are physically based since r155.
-  scene.add(new THREE.HemisphereLight(0xdff0ff, 0x4a5a44, 1.0));
+  // Colours, intensity and direction are set per venue by applyVenue().
+  const hemi = new THREE.HemisphereLight(0xdff0ff, 0x4a5a44, 1.0);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
   key.position.set(6, 20, 9);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.bias = -0.0005;
-  key.shadow.normalBias = 0.02;
+  key.shadow.mapSize.set(RENDER.shadowMap, RENDER.shadowMap);
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.025;
   const shadowCam = key.shadow.camera;
   shadowCam.near = 1;
-  shadowCam.far = 60;
-  shadowCam.left = -20;
-  shadowCam.right = 20;
-  shadowCam.top = 16;
-  shadowCam.bottom = -16;
+  shadowCam.far = 80;
+  shadowCam.left = -24;
+  shadowCam.right = 24;
+  shadowCam.top = 22;
+  shadowCam.bottom = -22;
   shadowCam.updateProjectionMatrix();
   scene.add(key);
   scene.add(key.target);
@@ -55,6 +59,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     renderer,
     scene,
     camera,
+    key,
+    hemi,
     dispose() {
       window.removeEventListener('resize', onResize);
       renderer.dispose();

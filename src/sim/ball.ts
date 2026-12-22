@@ -13,12 +13,20 @@ const DRAG_COEFF = 0.507;
 const INERTIA_FACTOR = 0.55; // I = factor * m * r^2 (hollow ball)
 const AREA = Math.PI * BALL_RADIUS * BALL_RADIUS;
 
+export type SurfaceName = 'clay' | 'hard' | 'indoor' | 'grass';
+
 // Starting values for gameplay tuning, not official measurements.
-export const SURFACES: Record<'clay' | 'hard' | 'grass', Surface> = {
+// Pace order (CPR, see tests): clay (slow, high) < hard (outdoor cement) < indoor cement (slightly faster) < grass (fast, low).
+export const SURFACES: Record<SurfaceName, Surface> = {
   clay: { restitution: 0.83, friction: 0.8 },
   hard: { restitution: 0.8, friction: 0.65 },
+  indoor: { restitution: 0.8, friction: 0.61 },
   grass: { restitution: 0.74, friction: 0.55 },
 };
+
+export function isSurfaceName(v: string): v is SurfaceName {
+  return v === 'clay' || v === 'hard' || v === 'indoor' || v === 'grass';
+}
 
 const len = (a: Vec3) => Math.hypot(a.x, a.y, a.z);
 const cross = (a: Vec3, b: Vec3): Vec3 => ({

@@ -1,8 +1,9 @@
-// Flat hard court at exact ITF sizes, drawn into one texture, plus a simple net.
-// dressCourt() then swaps in the imported net and adds the umpire chair (CC0, see assets/CREDITS.md).
+// Court floor drawn into one texture, at exact ITF sizes, in four surfaces: outdoor cement (hard),
+// clay, grass and indoor cement. Also holds the procedural net and the imported net/chair (see assets/CREDITS.md).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { COURT } from '../config.ts';
+import type { SurfaceName } from '../sim/ball.ts';
 
 const TEXTURE_W = 4096;
 const TEXTURE_H = 2048;
@@ -10,7 +11,25 @@ const TEXTURE_H = 2048;
 const worldW = COURT.length + 2 * COURT.runBack;
 const worldD = COURT.doublesWidth + 2 * COURT.runSide;
 
-function drawCourt(): HTMLCanvasElement {
+type Palette = { surround: string; court: string; line: string; ground: number };
+
+const PALETTES: Record<SurfaceName, Palette> = {
+  hard: { surround: '#2e6b57', court: '#2f62ab', line: '#f4f6f2', ground: 0x23443a }, // outdoor cement, blue court
+  clay: { surround: '#b0503a', court: '#ba5a40', line: '#f6f0e7', ground: 0x4d3324 }, // red clay
+  grass: { surround: '#417c3d', court: '#4a8a44', line: '#f4f6f0', ground: 0x2c5230 }, // grass
+  indoor: { surround: '#57606c', court: '#3a6a8c', line: '#f2f4f6', ground: 0x1b2026 }, // indoor cement, blue-grey hall
+};
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function drawCourt(surface: SurfaceName): HTMLCanvasElement {
+  const pal = PALETTES[surface];
   const canvas = document.createElement('canvas');
   canvas.width = TEXTURE_W;
   canvas.height = TEXTURE_H;
@@ -18,20 +37,100 @@ function drawCourt(): HTMLCanvasElement {
   const m = TEXTURE_W / worldW; // pixels per metre (same on both axes)
   const px = (x: number) => (x + worldW / 2) * m;
   const py = (z: number) => (z + worldD / 2) * m;
+  const rnd = seeded(20261222);
 
-  // Surround and playing area.
-  g.fillStyle = '#2e6b57';
-  g.fillRect(0, 0, TEXTURE_W, TEXTURE_H);
   const half = COURT.length / 2;
   const sw = COURT.singlesWidth / 2;
   const dw = COURT.doublesWidth / 2;
   const sl = COURT.serviceLine;
 
-  g.fillStyle = '#2f62ab';
-  g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
+  // Surround and playing area.
+  g.fillStyle = pal.surround;
+  g.fillRect(0, 0, TEXTURE_W, TEXTURE_H);
+
+  if (surface === 'grass') {
+    // Mown stripes across the whole lawn (bands along z), lighter inside the playing area.
+    const bands = 16;
+    const bh = TEXTURE_H / bands;
+    for (let i = 0; i < bands; i++) {
+      const light = i % 2 === 0;
+      g.fillStyle = light ? '#478542' : '#3c7439';
+      g.fillRect(0, i * bh, TEXTURE_W, bh);
+      g.fillStyle = light ? '#53964c' : '#488745';
+      g.fillRect(px(-half), i * bh, COURT.length * m, bh);
+    }
+    // Worn grass around both baselines and behind the centre.
+    for (const bx of [-half, half]) {
+      for (const bz of [0, -2.6, 2.6]) {
+        const r = 1.55 * m;
+        const cx = px(bx);
+        const cy = py(bz);
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        grad.addColorStop(0, 'rgba(146,132,82,0.42)');
+        grad.addColorStop(0.55, 'rgba(128,120,74,0.22)');
+        grad.addColorStop(1, 'rgba(128,120,74,0)');
+        g.fillStyle = grad;
+        g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+    }
+  } else if (surface === 'clay') {
+    // Lighter swept playing area, darker untouched surround.
+    g.fillStyle = pal.court;
+    g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
+    // Brush streaks (raked clay).
+    for (let i = 0; i < 220; i++) {
+      const z = (rnd() * 2 - 1) * (worldD / 2);
+      const y = py(z);
+      const lighter = rnd() < 0.5;
+      g.fillStyle = lighter ? 'rgba(255,205,170,0.05)' : 'rgba(60,20,10,0.05)';
+      g.fillRect(0, y, TEXTURE_W, (1.5 + rnd() * 4) * (m / 40));
+    }
+    // Grain speckles.
+    for (let i = 0; i < 9000; i++) {
+      const x = rnd() * TEXTURE_W;
+      const y = rnd() * TEXTURE_H;
+      const s = 1 + rnd() * 3;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,210,180,0.09)' : 'rgba(70,25,15,0.09)';
+      g.fillRect(x, y, s, s);
+    }
+    // Scuffed, lighter zones near both baselines.
+    for (const bx of [-half, half]) {
+      const r = 2.2 * m;
+      const cx = px(bx);
+      const cy = py(0);
+      const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grad.addColorStop(0, 'rgba(255,200,160,0.16)');
+      grad.addColorStop(1, 'rgba(255,200,160,0)');
+      g.fillStyle = grad;
+      g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    }
+  } else if (surface === 'indoor') {
+    // Indoor acrylic/cement: clean court, faint floor-panel seams.
+    g.fillStyle = pal.court;
+    g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
+    g.fillStyle = 'rgba(0,0,0,0.07)';
+    for (let x = -half; x <= half + 0.01; x += 2.86) g.fillRect(px(x), 0, 2, TEXTURE_H);
+    for (let z = -dw; z <= dw + 0.01; z += 2.74) g.fillRect(0, py(z), TEXTURE_W, 2);
+    // Soft sheen in the middle of the court.
+    const grad = g.createRadialGradient(px(0), py(0), 0, px(0), py(0), 9 * m);
+    grad.addColorStop(0, 'rgba(255,255,255,0.07)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, TEXTURE_W, TEXTURE_H);
+  } else {
+    // Outdoor cement: flat blue court, slightly worn.
+    g.fillStyle = pal.court;
+    g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
+    for (let i = 0; i < 5000; i++) {
+      const x = rnd() * TEXTURE_W;
+      const y = rnd() * TEXTURE_H;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.035)';
+      g.fillRect(x, y, 2 + rnd() * 3, 2 + rnd() * 3);
+    }
+  }
 
   // Lines (centred on their nominal position).
-  g.fillStyle = '#f4f6f2';
+  g.fillStyle = pal.line;
   const W = COURT.lineWidth;
   const line = (x: number, z: number, w: number, d: number) => {
     g.fillRect(px(x - w / 2), py(z - d / 2), w * m, d * m);
@@ -135,15 +234,16 @@ function createNet(): THREE.Group {
   return group;
 }
 
-export function createCourt(): THREE.Group {
+export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
   const group = new THREE.Group();
+  const pal = PALETTES[surface];
 
-  const tex = new THREE.CanvasTexture(drawCourt());
+  const tex = new THREE.CanvasTexture(drawCourt(surface));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(worldW, worldD),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: surface === 'indoor' ? 0.55 : 0.92, metalness: 0 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -152,10 +252,11 @@ export function createCourt(): THREE.Group {
   // Dark ground beyond the surround so its edges do not meet the sky.
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(140, 90),
-    new THREE.MeshStandardMaterial({ color: 0x23443a, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: pal.ground, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
+  ground.receiveShadow = true;
   group.add(ground);
 
   const net = createNet();
@@ -184,6 +285,13 @@ export async function dressCourt(court: THREE.Group, base: string, chairFile = '
     holder.scale.setScalar(k);
     holder.position.y = (size.y * k) / 2; // bottom on the ground
     holder.rotation.y = size.x >= size.z ? Math.PI / 2 : 0; // long axis across the court (z)
+    o.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (m.isMesh) {
+        m.castShadow = true; // real net shadow on the court (alpha-tested mesh keeps the holes open)
+        m.receiveShadow = true;
+      }
+    });
     court.add(holder);
     for (const c of court.children) if (c.userData.proceduralNet) c.visible = false;
   }

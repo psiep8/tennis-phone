@@ -46,3 +46,23 @@ Per una pallina basta un GLB sferico centrato in `public/models/balls/` e una vo
 - Controllo numerico: con la racchetta Grab3D il centro della testa cade esattamente sul punto di contatto del colpo (`-11.8, 0.9, 2.0`), l'impugnatura sta nel palmo; rete 12,8 × 1,15 m centrata sul campo; sedia alta 2,35 m a terra vicino al palo; pallina 0,12 m.
 - Controllo visivo in anteprima (22/12): tutte le 7 racchette Sketchfab e le 4 palline Sketchfab guardate da vicino, più le racchette in mano ai due personaggi e la sedia vicino alla rete. Correzioni fatte: `sf-olifta`, `sf-zoinks`, `sf-bull` e `racket-3dassets` erano capovolte (testa in basso) e ora sono ruotate di 180°; `racket-3dassets` era anche spostata e ora parte da terra. Tutte le 13 racchette giocabili hanno impugnatura in basso e testa in alto (controllo automatico su ogni vertice). La sedia Sketchfab è risultata già corretta: alta 2,35 m in gioco, appoggiata a terra vicino al palo rete.
 - Kit stadio Sketchfab (22/12): tribune, pubblico, campo coperto e arbitro montati in `src/render/stadium.ts` e guardati in anteprima da vicino e dalla telecamera di gioco. La figura dell'arbitro era in posa a T: ora ha le braccia abbassate lungo i fianchi. Nebbia allontanata (62–135 m) perché il campo coperto dietro la tribuna si veda meglio. Prestazioni misurate in sviluppo: circa 800.000 triangoli, 126 chiamate di disegno, 121 fotogrammi al secondo; con `?stadio=0` il kit è spento.
+
+## Superfici, rete, ombre ed effetti (22/12)
+
+Si sceglie la superficie con `?superficie=terra|erba|indoor|outdoor` (default `outdoor`). Ogni superficie cambia il colore del campo, la luce, il cielo e la fisica del rimbalzo (`src/sim/ball.ts`, `SURFACES`); in partita la simulazione, il risolutore dei tiri e l'avversaria usano la superficie scelta (`MatchState.surface`).
+
+| Parametro | Superficie | Fisica (rimbalzo, attrito) | Ambiente | Effetti sul rimbalzo |
+| --- | --- | --- | --- | --- |
+| `outdoor` (o `hard`) | Cemento outdoor, campo blu | 0,80 / 0,65 (riferimento, CPR 36,5) | Giorno, cielo azzurro | Piccoli granelli chiari, alone tenue |
+| `terra` (o `clay`) | Terra battuta rossa | 0,83 / 0,80: rimbalzo più alto, più lenta (CPR 23,5) | Tramonto caldo, sole basso e ombre lunghe | Polvere rossa a nuvola, segno sul campo per 7 s |
+| `erba` (o `grass`) | Erba con strisce di taglio | 0,74 / 0,55: rimbalzo più basso, più veloce (CPR 55,5) | Giorno luminoso | Filamenti d'erba e terra che schizzano, macchia d'erba calpestata |
+| `indoor` | Cemento indoor, campo blu-grigio in palestra | 0,80 / 0,61: come outdoor ma un poco più veloce (CPR 40,5) | Sala buia con pareti, soffitto e 14 strisce di luce | Pochi granelli chiari, alone breve |
+
+Effetti e luci:
+
+- **Scia della pallina** (`src/render/effects.ts`): nastro luminoso dietro la pallina quando viaggia sopra i 5 m/s, si spegne dopo 0,24 s.
+- **Polvere e zolle**: particelle a facciata (billboard) lanciate a ogni rimbalzo, diverse per superficie; colpi forti = più particelle. Il rimbalzo si riconosce dal cambio di velocità verticale tra due passi della simulazione, senza modificare la fisica.
+- **Segni sul campo**: macchie tonde che compaiono dove rimbalza la pallina (terra battuta 7 s, erba 6 s, cemento 1,3–1,6 s).
+- **Rete reale**: rimane il modello 3D `net/net-3dassets.glb` (12,8 m con pali) in mezzo al campo, ora proietta l'ombra sulla superficie; maglie forate grazie al ritaglio alfa.
+- **Ombre**: una sola luce con ombra (sole o luce dall'alto in indoor), mappa 4096 px con filtro morbido PCF; proiettano ombra pallina, racchette, giocatori, rete, sedia e arbitro. La sala indoor è in `src/render/venue.ts` (`applyVenue`), che imposta cielo, nebbia, luci e pareti per ogni superficie.
+- Le partite indoor non montano il campo coperto esterno (nascosto dalle pareti della sala). `npm test` copre i nuovi valori: 53 test.

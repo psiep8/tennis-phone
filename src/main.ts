@@ -1,7 +1,7 @@
 // Entry point: collect input (keyboard + phone), step the match sim with a fixed accumulator, then render interpolated.
 import * as THREE from 'three';
 import './style.css';
-import { DT } from './sim/ball.ts';
+import { DT, isSurfaceName, type SurfaceName } from './sim/ball.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent } from './sim/matchTypes.ts';
@@ -13,6 +13,8 @@ import { createPlayerView } from './render/player.ts';
 import { RACKETS } from './render/racket.ts';
 import { dressCourt } from './render/court.ts';
 import { dressStadium, type StadiumView } from './render/stadium.ts';
+import { applyVenue } from './render/venue.ts';
+import { createEffects } from './render/effects.ts';
 import type { Mood } from './render/anim.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
@@ -27,8 +29,17 @@ if (!canvas) throw new Error('Canvas #game not found');
 const stage = createStage(canvas);
 const base = import.meta.env.BASE_URL;
 const query = new URLSearchParams(location.search);
-const court = createCourt();
+// Court surface: ?superficie=terra|erba|indoor|outdoor (default outdoor cement).
+const surfaceParam = (query.get('superficie') ?? '').toLowerCase();
+const surface: SurfaceName =
+  surfaceParam === 'terra' || surfaceParam === 'clay' ? 'clay'
+  : surfaceParam === 'erba' || surfaceParam === 'grass' ? 'grass'
+  : surfaceParam === 'indoor' ? 'indoor'
+  : 'hard';
+const court = createCourt(surface);
 stage.scene.add(court);
+applyVenue(stage, court, surface);
+const fx = createEffects(stage.scene, surface);
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
 // Defaults chosen from the preview: player sf-yanez, opponent sf-rhcreations, ball sf-cecile.
 const racketFor = (id: string | null, color: number, fallback: string): { racket: number; racketUrl?: string } => {
@@ -43,7 +54,7 @@ const ballModel = {
 const chairFile = query.get('sedia') === 'sketchfab' ? 'umpire-chair/chair-sf.glb' : 'umpire-chair/chair-mint.glb';
 // Stadium kit from Sketchfab (CC BY 4.0, see assets/CREDITS.md); ?stadio=0 turns it off.
 const stadiumOn = query.get('stadio') !== '0';
-const stadiumPromise: Promise<StadiumView | null> = stadiumOn ? dressStadium(court, base) : Promise.resolve(null);
+const stadiumPromise: Promise<StadiumView | null> = stadiumOn ? dressStadium(court, base, surface !== 'indoor') : Promise.resolve(null);
 // Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
 const [ballView, playerView, aiView, , stadiumView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
@@ -52,6 +63,7 @@ const [ballView, playerView, aiView, , stadiumView] = await Promise.all([
   dressCourt(court, base, chairFile),
   stadiumPromise,
 ]);
+void isSurfaceName; // (type guard kept exported by the sim for callers)
 const keys = createKeyboard();
 const hud = createHud();
 const pairing = createPairing();
@@ -59,7 +71,7 @@ const pairing = createPairing();
 // Difficulty can be picked with ?difficolta=easy|normal|hard (default from config).
 const diffParam = query.get('difficolta') ?? '';
 const difficulty = isDifficulty(diffParam) ? diffParam : AI.defaultDifficulty;
-const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1);
+const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface);
 const rewind = new MatchRewindBuffer();
 const MAX_STEPS = 12;
 
@@ -94,7 +106,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 };
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, views: { player: playerView, ai: aiView, stadium: stadiumView }, rackets: RACKETS });
+  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, views: { player: playerView, ai: aiView, stadium: stadiumView }, rackets: RACKETS });
 }
 
 stage.renderer.setAnimationLoop(() => {
@@ -134,7 +146,11 @@ stage.renderer.setAnimationLoop(() => {
   const alpha = acc / DT;
   const b = match.ball;
   const pb = match.prev;
-  ballView.update(pb.p.x + (b.p.x - pb.p.x) * alpha, pb.p.y + (b.p.y - pb.p.y) * alpha, pb.p.z + (b.p.z - pb.p.z) * alpha);
+  const bx = pb.p.x + (b.p.x - pb.p.x) * alpha;
+  const by = pb.p.y + (b.p.y - pb.p.y) * alpha;
+  const bz = pb.p.z + (b.p.z - pb.p.z) * alpha;
+  ballView.update(bx, by, bz);
+  fx.update({ x: bx, y: by, z: bz, vy: b.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(b.v.x, b.v.z), dt: frameDt, camera: stage.camera });
   const events: MatchEvent[] = drainMatchEvents(match);
   for (const e of events) {
     if (e.type === 'point') {

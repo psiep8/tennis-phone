@@ -36,7 +36,7 @@ function setShadows(root: THREE.Object3D, cast: boolean, receive: boolean): void
   });
 }
 
-export async function dressStadium(court: THREE.Group, base: string): Promise<StadiumView> {
+export async function dressStadium(court: THREE.Group, base: string, covered = true): Promise<StadiumView> {
   const loader = new GLTFLoader();
   const [seatsGltf, spectatorGltf, canopyGltf, umpireGltf] = await Promise.all([
     loader.loadAsync(`${base}models/stadium/seats-sf-arena.glb`).catch(() => null),
@@ -176,8 +176,8 @@ export async function dressStadium(court: THREE.Group, base: string): Promise<St
     }
   }
 
-  // ---- Covered show court behind the far stand. ----
-  if (canopyGltf) {
+  // ---- Covered show court behind the far stand (outdoor venues only). ----
+  if (canopyGltf && covered) {
     const o = canopyGltf.scene;
     o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(o);
