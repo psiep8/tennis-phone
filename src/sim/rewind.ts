@@ -5,6 +5,7 @@
 import { DT } from './ball.ts';
 import { NET, PLAYER } from '../config.ts';
 import { loadRally, saveRally, stepRally, type RallyInput, type RallySnapshot, type RallyState } from './rally.ts';
+import type { SwingType } from '../net/protocol.ts';
 
 export type SwingResult =
   | 'applied' // swing inserted in the recorded history and replayed
@@ -24,6 +25,7 @@ type StepRecord<Snap> = {
   move: RallyInput['move'];
   swing: boolean;
   swingLead: number;
+  shot: SwingType;
   snap: Snap | null; // state AFTER this step
 };
 
@@ -38,7 +40,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     this.ops = ops;
     this.capacity = capacity;
     for (let i = 0; i < capacity; i++) {
-      this.recs.push({ wallMs: -Infinity, move: 0, swing: false, swingLead: 0, snap: null });
+      this.recs.push({ wallMs: -Infinity, move: 0, swing: false, swingLead: 0, shot: 'topspin', snap: null });
     }
   }
 
@@ -57,6 +59,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     r.move = input.move;
     r.swing = input.swing;
     r.swingLead = input.swingLead ?? 0;
+    r.shot = input.shot ?? 'topspin';
     r.snap = this.ops.save(s);
     this.head = (this.head + 1) % this.capacity;
     if (this.len < this.capacity) this.len++;
@@ -76,7 +79,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
    * Insert a swing whose peak happened at `peakWallMs` (PC clock) and replay to the present.
    * `nowWallMs` caps how far back the swing may reach (maxRewindMs).
    */
-  applySwingAt(s: S, peakWallMs: number, nowWallMs: number, maxRewindMs = NET.rewindMs): SwingResult {
+  applySwingAt(s: S, peakWallMs: number, nowWallMs: number, maxRewindMs = NET.rewindMs, shot: SwingType = 'topspin'): SwingResult {
     if (this.len === 0) return 'none';
     if (peakWallMs >= this.latestWallMs()) return 'pending';
 
@@ -91,10 +94,14 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     const lead = PLAYER.swing.contactSweet + (this.at(k).wallMs - target) / 1000;
 
     // Keep the inputs of the steps we are about to replay (the snapshots get overwritten).
-    const inputs: { move: RallyInput['move']; swing: boolean; swingLead: number }[] = [];
+    const inputs: { move: RallyInput['move']; swing: boolean; swingLead: number; shot: SwingType }[] = [];
     for (let i = k; i < this.len; i++) {
       const r = this.at(i);
-      inputs.push(i === k ? { move: r.move, swing: true, swingLead: lead } : { move: r.move, swing: r.swing, swingLead: r.swingLead });
+      inputs.push(
+        i === k
+          ? { move: r.move, swing: true, swingLead: lead, shot }
+          : { move: r.move, swing: r.swing, swingLead: r.swingLead, shot: r.shot },
+      );
     }
 
     const before = this.at(k - 1).snap!;
@@ -103,10 +110,11 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
 
     for (let i = k; i < this.len; i++) {
       const inp = inputs[i - k];
-      this.ops.step(s, { move: inp.move, swing: inp.swing, swingLead: inp.swingLead }, DT);
+      this.ops.step(s, { move: inp.move, swing: inp.swing, swingLead: inp.swingLead, shot: inp.shot }, DT);
       const r = this.at(i);
       r.swing = inp.swing;
       r.swingLead = inp.swingLead;
+      r.shot = inp.shot;
       r.snap = this.ops.save(s);
     }
 

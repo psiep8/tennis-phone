@@ -32,8 +32,9 @@ import type { Mood } from './render/anim.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
-import { createLink } from './net/link.ts';
+import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
+import type { SwingType } from './net/protocol.ts';
 import { AI, NET, PLAYER } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
@@ -172,10 +173,10 @@ const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface);
 const rewind = new MatchRewindBuffer();
 const MAX_STEPS = 12;
 
-// Swing peaks from the phone, on the PC clock (ms). They are judged at their peak time below.
-const phonePeaks: number[] = [];
+// Swings from the phone, with their peak on the PC clock (ms). They are judged at their peak time below.
+const phoneSwings: LinkSwing[] = [];
 const link = createLink({
-  onSwing: (t) => phonePeaks.push(t),
+  onSwing: (sw) => phoneSwings.push(sw),
   onStatus: (s) =>
     pairing.update({
       state: s.state,
@@ -192,6 +193,7 @@ timer.connect(document);
 let acc = 0;
 let pendingSwing = false;
 let pendingLead = 0;
+let pendingShot: SwingType = 'topspin';
 let stateSentAt = -Infinity;
 // Character moods after a point: the character only follows what the sim decided.
 let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none', t: 0 };
@@ -219,19 +221,22 @@ stage.renderer.setAnimationLoop(() => {
   timer.update();
   const frameDt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
   const frameWall = nowMs();
-  if (keys.consumeSwing()) {
+  const keyShot = keys.consumeSwing();
+  if (keyShot) {
     pendingSwing = true;
     pendingLead = 0;
+    pendingShot = keyShot;
   }
 
   // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
   let phoneSwung = false;
-  while (phonePeaks.length > 0) {
-    const peak = phonePeaks.shift()!;
-    const res = rewind.applySwingAt(match, peak, nowMs(), NET.rewindMs);
+  while (phoneSwings.length > 0) {
+    const sw = phoneSwings.shift()!;
+    const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, sw.shot);
     if (res !== 'applied') {
       pendingSwing = true;
       pendingLead = PLAYER.swing.contactSweet;
+      pendingShot = sw.shot;
     } else phoneSwung = true;
   }
   // A swing request ends the replay at once and gives control back to the live match.
@@ -240,9 +245,10 @@ stage.renderer.setAnimationLoop(() => {
   const accStart = acc + frameDt;
   let steps = 0;
   while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
-    const input = { move: keys.move(), swing: pendingSwing, swingLead: pendingLead };
+    const input = { move: keys.move(), swing: pendingSwing, swingLead: pendingLead, shot: pendingShot };
     pendingSwing = false;
     pendingLead = 0;
+    pendingShot = 'topspin';
     stepMatch(match, input, DT);
     steps++;
     // Wall time at the end of this step, for the rewind history.

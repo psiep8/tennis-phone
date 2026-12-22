@@ -1,5 +1,6 @@
 // Gameplay, physics and feel constants. Tune here; logic files read from this file only.
 // Units: metres, seconds, rad/s. Axes follow src/sim/ball.ts: x along the court, y up, z across.
+import type { SwingType } from './net/protocol.ts';
 
 export const COURT = {
   length: 23.77, // baseline to baseline
@@ -49,6 +50,17 @@ export const SHOT = {
   goodAt: 0.5,
   quality: { time: 0.45, height: 0.35, lateral: 0.2 },
 } as const;
+
+// Shot types. speed multiplies the quality speed, spin is around z in topspin convention (+ = topspin, rad/s),
+// depthMin..depthMax is the target landing distance from the net (m). Starting values: tune by playing.
+// The lob uses the high branch of the shot solver (steep launch, angles beyond the range peak).
+export const SHOT_TABLE: Record<SwingType, { speed: number; spin: number; depthMin: number; depthMax: number }> = {
+  flat: { speed: 1.08, spin: 60, depthMin: 8, depthMax: 10.6 },
+  topspin: { speed: 1.0, spin: 260, depthMin: 7.5, depthMax: 10.6 },
+  slice: { speed: 0.8, spin: -170, depthMin: 7, depthMax: 10 },
+  lob: { speed: 0.65, spin: 120, depthMin: 9.5, depthMax: 11 },
+  drop: { speed: 0.45, spin: -120, depthMin: 1.8, depthMax: 3 },
+};
 
 export const FEED = {
   startX: 6.0, // ball machine on the far side

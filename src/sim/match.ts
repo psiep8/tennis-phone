@@ -79,6 +79,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     deadT: 0,
     playerZ: 0,
     swingT: -1,
+    swingShot: 'topspin',
     ai: newAi(),
     difficulty,
     surface,
@@ -187,7 +188,10 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.swingT += dt;
     if (s.swingT > sw.duration) s.swingT = -1;
   }
-  if (input.swing && s.swingT < 0) s.swingT = input.swingLead ?? 0;
+  if (input.swing && s.swingT < 0) {
+    s.swingT = input.swingLead ?? 0;
+    s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
+  }
 
   const b = s.ball;
   const incomingAi = s.lastHitBy === 0 && b.v.x > 0;
@@ -248,7 +252,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   // Racket contact: the ball must have bounced once on the hitter's side (no volleys in this version).
   if (s.bounces >= 1) {
     if (b.v.x < 0 && s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd && inReach(b.p.x, b.p.y, b.p.z, PLAYER.x, PLAYER.contactX, s.playerZ)) {
-      hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ));
+      hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot);
       return;
     }
     if (b.v.x > 0 && s.ai.swingT >= sw.contactStart && s.ai.swingT <= sw.contactEnd && inReach(b.p.x, b.p.y, b.p.z, AI_X, -PLAYER.contactX, s.ai.z)) {

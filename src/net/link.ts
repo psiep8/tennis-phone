@@ -3,7 +3,7 @@
 import Peer, { type DataConnection } from 'peerjs';
 import { NET } from '../config.ts';
 import { nowMs } from './clock.ts';
-import { parseMessage, type PcToPhone, type StateMessage } from './protocol.ts';
+import { parseMessage, type PcToPhone, type StateMessage, type SwingType } from './protocol.ts';
 
 export type LinkState = 'starting' | 'waiting' | 'connected' | 'unavailable';
 
@@ -16,9 +16,12 @@ export type LinkStatus = {
   message: string;
 };
 
+/** Swing from a phone as the match needs it: peak time (PC clock, ms) and gesture data. */
+export type LinkSwing = { t: number; shot: SwingType; power: number; direction: number; elevation: number };
+
 export type LinkHandlers = {
   /** A swing event from a phone. t = peak time on the PC clock (ms). */
-  onSwing(t: number): void;
+  onSwing(swing: LinkSwing): void;
   onStatus(status: LinkStatus): void;
 };
 
@@ -117,7 +120,9 @@ export function createLink(handlers: LinkHandlers): PcLink {
     if (!msg) return;
     if (msg.type === 'hello') join(conn, ref, msg.cid);
     else if (msg.type === 'ping') sendTo(conn, { v: 1, type: 'pong', seq: msg.seq, t0: msg.t0, t1: nowMs() });
-    else if (msg.type === 'swing' && ref.slot) handlers.onSwing(msg.t);
+    else if (msg.type === 'swing' && ref.slot) {
+      handlers.onSwing({ t: msg.t, shot: msg.shot, power: msg.power, direction: msg.direction, elevation: msg.elevation });
+    }
     // 'live' and PC-only messages are ignored on this channel.
   };
 

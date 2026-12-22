@@ -11,13 +11,16 @@ export type ShotRequest = {
   speed: number; // m/s
   spin: Vec3; // rad/s
   surface: SurfaceName;
+  high?: boolean; // lob: search the descending branch (steep launch angles beyond the range peak)
 };
 
 const DEG = Math.PI / 180;
 const MAX_STEPS = 240 * 6;
 const EL_MIN = 1.5 * DEG;
 const EL_MAX = 55 * DEG;
+const EL_MAX_HIGH = 85 * DEG;
 const SCAN = 26;
+const SCAN_HIGH = 44;
 
 function launch(azimuth: number, elevation: number, speed: number): Vec3 {
   const h = Math.cos(elevation) * speed;
@@ -45,7 +48,7 @@ export function predictBounce(
 
 /** Launch velocity that makes the ball land on `target`, or null when out of reach. */
 export function solveShot(req: ShotRequest): Vec3 | null {
-  const { contact, target, speed, spin, surface } = req;
+  const { contact, target, speed, spin, surface, high = false } = req;
   const dx = target.x - contact.x;
   const dz = target.z - contact.z;
   const dist = Math.hypot(dx, dz);
@@ -57,11 +60,14 @@ export function solveShot(req: ShotRequest): Vec3 | null {
     return b ? Math.hypot(b.x - contact.x, b.z - contact.z) : -1;
   };
 
-  // 1. Elevation: scan the range curve, then bisect on its rising branch.
+  // 1. Elevation: scan the range curve, then bisect on its rising branch (lowest arc).
+  //    With high (lob), bisect on the descending branch instead: angles beyond the range peak.
+  const scanMax = high ? EL_MAX_HIGH : EL_MAX;
+  const scanN = high ? SCAN_HIGH : SCAN;
   let peakEl = EL_MIN;
   let peakRange = -1;
-  for (let i = 0; i <= SCAN; i++) {
-    const el = EL_MIN + ((EL_MAX - EL_MIN) * i) / SCAN;
+  for (let i = 0; i <= scanN; i++) {
+    const el = EL_MIN + ((scanMax - EL_MIN) * i) / scanN;
     const r = rangeAt(el, baseAz);
     if (r > peakRange) {
       peakRange = r;
@@ -71,7 +77,16 @@ export function solveShot(req: ShotRequest): Vec3 | null {
   if (peakRange < dist) return null;
   let lo = EL_MIN;
   let hi = peakEl;
-  if (rangeAt(lo, baseAz) >= dist) {
+  if (high) {
+    if (rangeAt(scanMax, baseAz) >= dist) return null; // even the steepest launch goes too far
+    lo = peakEl;
+    hi = scanMax;
+    for (let i = 0; i < 22; i++) {
+      const mid = (lo + hi) / 2;
+      if (rangeAt(mid, baseAz) >= dist) lo = mid;
+      else hi = mid;
+    }
+  } else if (rangeAt(lo, baseAz) >= dist) {
     hi = lo;
   } else {
     for (let i = 0; i < 22; i++) {
@@ -80,7 +95,7 @@ export function solveShot(req: ShotRequest): Vec3 | null {
       else lo = mid;
     }
   }
-  const elevation = hi;
+  const elevation = high ? lo : hi;
 
   // 2. Azimuth: lateral landing error moves about linearly with azimuth; iterate to zero.
   //    d(landing z) / d(azimuth) = dist * cos(azimuth), which changes sign with the shot direction.

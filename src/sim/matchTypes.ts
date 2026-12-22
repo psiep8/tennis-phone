@@ -3,6 +3,7 @@ import type { Ball, SurfaceName } from './ball.ts';
 import type { Rng } from './rng.ts';
 import type { Match, Player } from './scoring.ts';
 import type { AiState, Difficulty } from './ai.ts';
+import type { SwingType } from '../net/protocol.ts';
 
 export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
 export type HitLabel = 'perfect' | 'good' | 'weak';
@@ -17,7 +18,7 @@ export type MatchEvent =
   | { type: 'set'; winner: Player }
   | { type: 'match'; winner: Player };
 
-export type MatchInput = { move: -1 | 0 | 1; swing: boolean; swingLead?: number };
+export type MatchInput = { move: -1 | 0 | 1; swing: boolean; swingLead?: number; shot?: SwingType };
 
 export type MatchState = {
   t: number;
@@ -38,6 +39,7 @@ export type MatchState = {
   deadT: number; // countdown while the ball is dead
   playerZ: number;
   swingT: number; // -1 idle, else seconds since the human swing started
+  swingShot: SwingType; // shot type latched when the current swing started
   ai: AiState;
   difficulty: Difficulty;
   surface: SurfaceName; // court surface for the bounce physics and shot solving

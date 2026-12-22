@@ -1,7 +1,8 @@
 // M0 practice rally: a ball machine feeds balls; the player moves and swings with the keyboard.
 // Pure TS: no three.js, no DOM, no Math.random. Always advance with the fixed step DT.
 import { BALL_RADIUS, DT, SURFACES, step, type Ball, type Vec3 } from './ball.ts';
-import { COURT, FEED, PLAYER, SHOT } from '../config.ts';
+import { COURT, FEED, PLAYER, SHOT, SHOT_TABLE } from '../config.ts';
+import type { SwingType } from '../net/protocol.ts';
 import { gaussian, newRng, range, type Rng } from './rng.ts';
 import { solveShot, type SurfaceName } from './shot.ts';
 
@@ -23,6 +24,8 @@ export type RallyInput = {
   swing: boolean;
   /** swingT when the swing starts (seconds). Keyboard: 0. Phone: contactSweet so the peak meets the ball. */
   swingLead?: number;
+  /** Shot type of this swing (default topspin). */
+  shot?: SwingType;
 };
 
 export type RallySnapshot = {
@@ -34,6 +37,7 @@ export type RallySnapshot = {
   bounces: number;
   playerZ: number;
   swingT: number;
+  swingShot: SwingType;
   rally: number;
   best: number;
   hits: number;
@@ -52,6 +56,7 @@ export type RallyState = {
   bounces: number;
   playerZ: number;
   swingT: number; // -1 when idle, else seconds since the swing started
+  swingShot: SwingType; // shot type latched when the current swing started
   rally: number; // successful hits in the current rally
   best: number;
   hits: number;
@@ -90,6 +95,7 @@ export function newRally(seed = 1): RallyState {
     bounces: 0,
     playerZ: 0,
     swingT: -1,
+    swingShot: 'topspin',
     rally: 0,
     best: 0,
     hits: 0,
@@ -112,6 +118,7 @@ export function saveRally(s: RallyState, out?: RallySnapshot): RallySnapshot {
       bounces: 0,
       playerZ: 0,
       swingT: -1,
+      swingShot: 'topspin',
       rally: 0,
       best: 0,
       hits: 0,
@@ -127,6 +134,7 @@ export function saveRally(s: RallyState, out?: RallySnapshot): RallySnapshot {
   o.bounces = s.bounces;
   o.playerZ = s.playerZ;
   o.swingT = s.swingT;
+  o.swingShot = s.swingShot;
   o.rally = s.rally;
   o.best = s.best;
   o.hits = s.hits;
@@ -147,6 +155,7 @@ export function loadRally(s: RallyState, snap: RallySnapshot): void {
   s.bounces = snap.bounces;
   s.playerZ = snap.playerZ;
   s.swingT = snap.swingT;
+  s.swingShot = snap.swingShot;
   s.rally = snap.rally;
   s.best = snap.best;
   s.hits = snap.hits;
@@ -162,11 +171,11 @@ export function drainEvents(s: RallyState): RallyEvent[] {
   return out;
 }
 
-function launch(s: RallyState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3): boolean {
-  let v = solveShot({ contact, target, speed, spin, surface: SURFACE });
+function launch(s: RallyState, contact: Vec3, target: { x: number; z: number }, speed: number, spin: Vec3, high = false): boolean {
+  let v = solveShot({ contact, target, speed, spin, surface: SURFACE, high });
   for (let i = 0; !v && i < 3; i++) {
     speed *= 1.15;
-    v = solveShot({ contact, target, speed, spin, surface: SURFACE });
+    v = solveShot({ contact, target, speed, spin, surface: SURFACE, high });
   }
   if (!v) return false;
   s.ball = { p: { ...contact }, v, w: { ...spin } };
@@ -196,20 +205,22 @@ function hit(s: RallyState): void {
   const w = SHOT.quality;
   const q = clamp(w.time * qTime + w.height * qHeight + w.lateral * qLateral, 0, 1);
 
-  // Aim on the far court. Weak shots scatter and can land out.
+  // Aim on the far court with the shot type latched at swing start. Weak shots scatter and can land out.
+  const shot = s.swingShot;
+  const kind = SHOT_TABLE[shot];
   const err = 1 - q;
-  const depth = SHOT.aimDepthMin + (SHOT.aimDepthMax - SHOT.aimDepthMin) * range(s.rng, 0.2, 1);
-  const targetX = clamp(depth + gaussian(s.rng) * SHOT.errorX * err, 2.5, COURT.length / 2 + 3.5);
+  const depth = kind.depthMin + (kind.depthMax - kind.depthMin) * range(s.rng, 0.2, 1);
+  const targetX = clamp(depth + gaussian(s.rng) * SHOT.errorX * err, 0.8, COURT.length / 2 + 3.5);
   const targetZ = clamp(
     range(s.rng, -SHOT.aimSpread, SHOT.aimSpread) + gaussian(s.rng) * SHOT.errorZ * err,
     -SHOT.aimMaxZ,
     SHOT.aimMaxZ,
   );
-  const speed = SHOT.speedEasy + (SHOT.speedSweet - SHOT.speedEasy) * q;
-  // The ball travels toward +x, so -z spin is topspin.
-  const spin = { x: 0, y: range(s.rng, -SHOT.sidespin, SHOT.sidespin), z: -SHOT.topspin };
+  const speed = (SHOT.speedEasy + (SHOT.speedSweet - SHOT.speedEasy) * q) * kind.speed;
+  // The ball travels toward +x, so -z spin is topspin; slice and drop are backspin.
+  const spin = { x: 0, y: range(s.rng, -SHOT.sidespin, SHOT.sidespin), z: -kind.spin };
   const contact = { x: b.p.x, y: b.p.y, z: b.p.z };
-  if (!launch(s, contact, { x: targetX, z: targetZ }, speed, spin)) return;
+  if (!launch(s, contact, { x: targetX, z: targetZ }, speed, spin, shot === 'lob')) return;
 
   const label: HitLabel = q >= SHOT.perfectAt ? 'perfect' : q >= SHOT.goodAt ? 'good' : 'weak';
   s.phase = 'returned';
@@ -253,6 +264,7 @@ export function stepRally(s: RallyState, input: RallyInput, dt = DT): void {
   }
   if (input.swing && s.swingT < 0) {
     s.swingT = input.swingLead ?? 0;
+    s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
     emit(s, { type: 'swing' });
   }
   const sw = PLAYER.swing;

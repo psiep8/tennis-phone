@@ -1,20 +1,32 @@
-// Keyboard input: arrows or A/D to move across the court, Space to swing.
+// Keyboard input: arrows or A/D to move across the court, shot keys to swing.
+// Space = topspin, J = slice, K = flat, L = lob, I = drop shot.
+import type { SwingType } from '../net/protocol.ts';
+
 export type Keys = {
   move(): -1 | 0 | 1;
-  consumeSwing(): boolean;
+  /** Shot type of the pending swing, or null when no swing key was pressed. */
+  consumeSwing(): SwingType | null;
   dispose(): void;
 };
 
 const LEFT = ['ArrowLeft', 'KeyA'];
 const RIGHT = ['ArrowRight', 'KeyD'];
+const SHOT_KEYS: Record<string, SwingType> = {
+  Space: 'topspin',
+  KeyJ: 'slice',
+  KeyK: 'flat',
+  KeyL: 'lob',
+  KeyI: 'drop',
+};
 
 export function createKeyboard(target: Window = window): Keys {
   const down = new Set<string>();
-  let swing = false;
+  let swing: SwingType | null = null;
 
   const onDown = (e: KeyboardEvent) => {
-    if (e.code === 'Space') {
-      if (!e.repeat) swing = true;
+    const shot = SHOT_KEYS[e.code];
+    if (shot) {
+      if (!e.repeat) swing = shot;
       e.preventDefault();
       return;
     }
@@ -40,7 +52,7 @@ export function createKeyboard(target: Window = window): Keys {
     },
     consumeSwing() {
       const s = swing;
-      swing = false;
+      swing = null;
       return s;
     },
     dispose() {
