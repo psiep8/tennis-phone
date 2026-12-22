@@ -228,6 +228,23 @@ Tutti CC BY 4.0, ottimizzati con `optg.mjs` (texture 1024):
 
 Scaricati e non usati: Terrain Low-poly PBR (MaX3Dd, https://sketchfab.com/3d-models/bd6ba272eb7b446ca103a0915f936d2a), il pezzo di testata di Sndoor (`sndoor-end`) e Stylized Clouds Pack - Vol 09 (PolyOne Studio, https://sketchfab.com/3d-models/d9c1ff67f80841c6b1d8229dca5495a5): le nuvole low-poly sembravano lastre spigolose, quindi sono state tolte e sostituite da nuvole morbide dipinte su canvas (sprite) in `src/render/backdrop.ts`.
 
+### Arredo a bordo campo (22/12, nono blocco, `public/models/courtside/`)
+
+Tutti CC BY 4.0, ottimizzati con `optg.mjs` (texture WebP 1024, semplificazione meshoptimizer; la fioriera si ferma a 43 k triangoli perché il semplificatore non scende oltre; i due ragazzi usano la mappa base originale come albedo, l'emissiva nera viene tolta in codice):
+
+| File in gioco | Modello | Autore / fonte | Licenza | Triangoli | Uso |
+| --- | --- | --- | --- | --- | --- |
+| `bench.glb` | Park Bench | DutraBR98 — https://sketchfab.com/3d-models/84426d6537ac4cdc837d602ccabe7036 | CC BY 4.0 | 16.000 | panchina in legno e ferro: 2 per venue (angoli +x/+z e −x/−z) |
+| `umbrella.glb` | White outdoor Umbrella | Ngo.Phuoc.Truong — https://sketchfab.com/3d-models/d6c9705a4f8e421ea473196ab9910088 | CC BY 4.0 | 1.650 | ombrellone da giardino: 2 per venue, accanto alle panchine |
+| `planter.glb` | Brutal outdoor concrete hexagon flower pot | matousekfoto — https://sketchfab.com/3d-models/e408169d3d3944f0a2e4488b3be25570 | CC BY 4.0 | 43.192 | fioriera esagonale in cemento: 2 per venue |
+| `palm.glb` | [FREE] Dyspis Lutescens - Potted Palm | AllQuad — https://sketchfab.com/3d-models/92f75abd656049608248cf76a8c88136 | CC BY 4.0 | 17.618 | palma in vaso: 2 per venue |
+| `monstera.glb` | Monstera Deliciosa Potted | Giora — https://sketchfab.com/3d-models/1ab9bf841df04c07b1819be596327629 | CC BY 4.0 | 9.298 | monstera in vaso: 2 per venue, dietro la sedia dell'arbitro |
+| `camera.glb` | Studio Camera | GeniusPilot2016 — https://sketchfab.com/3d-models/5f1bcd2fdb3c41668a868357054f7203 | CC BY 4.0 | 12.176 | telecamera su cavalletto (corpo tinto grafite in codice): 1 per venue, angolo +x/−z |
+| `ballkid-a.glb` | Kid Pointing to the Sky | restore50 — https://sketchfab.com/3d-models/bbaf700d91114bb7ba38692b5bf92e38 | CC BY 4.0 | 12.000 | raccattapalle che indica: al palo rete lato −z |
+| `ballkid-b.glb` | Joyful Runner | restore50 — https://sketchfab.com/3d-models/bc7f80ac652345ed86d7b43f8d83f861 | CC BY 4.0 | 11.999 | raccattapalle di corsa: al palo rete lato +z |
+
+Cartelli a bordo campo: disegnati in codice su canvas (`TENNIS`, `FAIR PLAY`), nessun marchio. Scaricati e scartati: Cafe umbrella with chairs (myhalchuk2000, https://sketchfab.com/3d-models/59328da272ba4aa1b814cd704047cc7d — bounding box nulla, modello rotto), CitrusTV Camera Model (gbradbury99, https://sketchfab.com/3d-models/c59303dfc78f480cbf10c2eceb825f20 — scansione con lastra di muro), Patio Umbrella (Andreea.Radion, https://sketchfab.com/3d-models/53f6b514220a4a6ea055c31e56ea4290 — 581 k facce, scartato per l'ombrellone bianco più pulito), Parasol Open Close (Sungebob, https://sketchfab.com/3d-models/8a7e221fcc434c2e8013a6466878a59b — aperto e chiuso insieme).
+
 ## Libreria condivisa
 
 `three.js` (MIT) e i suoi addon (`GLTFLoader`). Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
