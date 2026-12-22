@@ -117,7 +117,9 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   outer.color.setRGB(0.9, 0.44, 0.5);
   disposed.push(swept, surround, outer);
   const TILE = 1.5; // metres covered by one 2K tile of clay photo (the scan is 1.5 m wide)
-  addPlane(court, added, 90, 56, TILE * 1.5, -0.02, outer);
+  // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
+  // horizon haze and no rectangle edge is visible (the far scenery sits on it).
+  addPlane(court, added, 520, 520, TILE * 1.5, -0.02, outer);
   addPlane(court, added, WORLD_W, WORLD_D, TILE, 0, surround);
   addPlane(court, added, COURT.length, COURT.doublesWidth, TILE, 0.006, swept, 0.31);
   addMarkings(court, added, 'clay');
@@ -209,7 +211,9 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
   outer.color.setRGB(0.22, 0.5, 0.28);
   disposed.push(field, outer);
   const TILE = 2.0; // metres covered by one 2K tile of lawn photo
-  addPlane(court, added, 90, 56, TILE * 1.4, -0.02, outer);
+  // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the lawn melts into the
+  // horizon haze and no rectangle edge is visible (the far scenery sits on it).
+  addPlane(court, added, 520, 520, TILE * 1.4, -0.02, outer);
   addPlane(court, added, WORLD_W, WORLD_D, TILE, 0, field);
   addMarkings(court, added, 'grass');
 

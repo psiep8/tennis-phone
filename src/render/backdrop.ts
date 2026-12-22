@@ -154,6 +154,55 @@ function softClouds(parent: THREE.Group, rnd: () => number, count: number, color
   }
 }
 
+/** A belt of trees right behind the stands (ellipse rx x rz): one InstancedMesh, feet on the ground, tinted. */
+function treeBelt(parent: THREE.Group, gltf: G, rnd: () => number, count: number, color: number, rx: number, rz: number, hMin: number, hMax: number): void {
+  if (!gltf) return;
+  gltf.scene.updateMatrixWorld(true);
+  const meshes: THREE.Mesh[] = [];
+  gltf.scene.traverse((n) => {
+    const m = n as THREE.Mesh;
+    if (m.isMesh) meshes.push(m);
+  });
+  const src = meshes[0];
+  if (!src) return;
+  const geo = src.geometry.clone();
+  geo.applyMatrix4(src.matrixWorld);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  const size = bb.getSize(new THREE.Vector3());
+  const c = bb.getCenter(new THREE.Vector3());
+  geo.translate(-c.x, -bb.min.y, -c.z); // feet at y = 0, centred on the origin
+  const mat = (src.material as THREE.MeshStandardMaterial).clone();
+  mat.color.setHex(color);
+  mat.emissive.setHex(0x000000);
+  mat.emissiveMap = null;
+  mat.emissiveIntensity = 0;
+  mat.roughness = 1;
+  mat.metalness = 0;
+  mat.fog = true;
+  const inst = new THREE.InstancedMesh(geo, mat, count);
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion();
+  const P = new THREE.Vector3();
+  const S = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + 0.08 + (rnd() - 0.5) * 0.1;
+    const rj = 1 + (rnd() - 0.5) * 0.09;
+    const h = hMin + rnd() * (hMax - hMin);
+    const k = h / Math.max(0.01, size.y);
+    P.set(Math.cos(a) * rx * rj, 0, Math.sin(a) * rz * rj);
+    Q.setFromAxisAngle(UP, rnd() * Math.PI * 2);
+    S.set(k * (0.85 + rnd() * 0.3), k, k * (0.85 + rnd() * 0.3));
+    M.compose(P, Q, S);
+    inst.setMatrixAt(i, M);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  inst.castShadow = false;
+  inst.receiveShadow = true;
+  parent.add(inst);
+}
+
 function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: number, z: number, yaw: number, sx = 1, sy = 1, sz = 1): void {
   if (!o) return;
   const w = o.clone(true);
@@ -177,7 +226,6 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
     scene.fog = new THREE.Fog(0xf0b07c, 58, 215);
     scene.background = new THREE.Color(0xf0b07c);
-    group.add(groundDisc(0xa5674a, 440, -0.3));
     group.add(skyDome(0x6f6fa8, 0xd98a76, 0xf6b988));
     group.add(disc(0xffe6bc, 15, [322, 152, 168]));
     for (let i = 0; i < 13; i++) {
@@ -192,18 +240,15 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     }
     addAt(group, hazeCopy(village, 10, 0xffe4c2), 66, 0, 28, -0.4);
     addAt(group, hazeCopy(village, 9, 0xf3cfa8), -10, 0, 68, 1.1);
-    const treeBase = hazeCopy(tree, 8, 0xd8b89a);
-    for (let i = 0; i < 12; i++) {
-      const side = i % 2 ? 1 : -1;
-      addAt(group, treeBase, 2 + rnd() * 42, 0, side * (34 + rnd() * 11), rnd() * 6, 0.8 + rnd() * 0.3, 0.8 + rnd() * 0.25, 0.8 + rnd() * 0.3);
-    }
+    // Tree belt right behind the stands (inner ring) and a lower sparse outer ring for depth.
+    treeBelt(group, tree, rnd, 38, 0xd8b89a, 36, 33, 4.8, 7.4);
+    treeBelt(group, tree, rnd, 14, 0xcaa88c, 46, 42, 4.0, 5.6);
     softClouds(group, rnd, 9, 0xffd9bd, 0.9, 78, 118, 200, 270, 95, 160);
   } else if (surface === 'grass') {
     // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.
     const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
     scene.fog = new THREE.Fog(0x9cc4e8, 58, 225);
     scene.background = new THREE.Color(0x9cc4e8);
-    group.add(groundDisc(0x6f9a55, 440, -0.3));
     group.add(skyDome(0x2f6fc4, 0x7db4e8, 0xb9d8f2));
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2 + 0.1;
@@ -217,11 +262,9 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     }
     addAt(group, hazeCopy(village, 10, 0xfff0d8), 62, 0, -32, 0.5);
     addAt(group, hazeCopy(village, 9, 0xfbebd2), -36, 0, 58, 2.1);
-    const treeBase = hazeCopy(tree, 8, 0xe8f0dc);
-    for (let i = 0; i < 14; i++) {
-      const side = i % 2 ? 1 : -1;
-      addAt(group, treeBase, 4 + rnd() * 40, 0, side * (34 + rnd() * 11), rnd() * 6, 0.8 + rnd() * 0.3, 0.8 + rnd() * 0.25, 0.8 + rnd() * 0.3);
-    }
+    // Tree belt right behind the stands (inner ring) and a lower sparse outer ring for depth.
+    treeBelt(group, tree, rnd, 38, 0xe8f0dc, 36, 33, 4.8, 7.4);
+    treeBelt(group, tree, rnd, 14, 0xd6e6c6, 46, 42, 4.0, 5.6);
     softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
   } else {
     // Indoor, night: dark blue sky with a moon and a ring of lit city buildings outside the hall windows.
