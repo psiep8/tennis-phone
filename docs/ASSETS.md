@@ -7,11 +7,13 @@ Le dimensioni sono quelle reali dopo la normalizzazione. I file grossi sono stat
 
 | Cosa | File | Come si cambia |
 | --- | --- | --- |
-| Pallina | `balls/ball-grab3d.glb` (10.068 triangoli) | `?palla=mint67`, `3dassets`, `sf-arman` (Sketchfab, 25k), `sf-cecile`, `sf-tentrox`, `sf-simple` |
-| Racchetta giocatore | `rackets/racket-grab3d.glb` (12.888 triangoli) | `?racchetta=<id>` |
-| Racchetta avversaria | `rackets/racket-mint-cartoon.glb` | `?avversaria=<id>` |
+| Pallina | `balls/ball-sf-cecile.glb` (Sketchfab, 11.430 triangoli, feltro giallo-verde) | `?palla=grab3d`, `mint67`, `3dassets`, `sf-arman` (25k), `sf-tentrox`, `sf-simple` |
+| Racchetta giocatore | `rackets/racket-sf-yanez.glb` (Sketchfab, 16.294 triangoli, blu/bianca/nera) | `?racchetta=<id>` |
+| Racchetta avversaria | `rackets/racket-sf-rhcreations.glb` (Sketchfab, 2.881 triangoli, bianca) | `?avversaria=<id>` |
 | Rete | `net/net-3dassets.glb` (12,8 m, con pali) | sostituisce da sola la rete procedurale |
-| Sedia arbitro | `umpire-chair/chair-mint.glb` (20k triangoli) | `?sedia=sketchfab` per la sedia Batrish |
+| Sedia arbitro | `umpire-chair/chair-mint.glb` (20k triangoli) | `?sedia=sketchfab` per la sedia Batrish (vista in anteprima: proporzioni e posizione a posto)
+
+Predefinite scelte guardando i modelli in anteprima (anteprima del 22/12): pallina Cécile Amstad (feltro più ricco e colore vivo), racchetta Yanez Designs per il giocatore (blu/nera, si legge bene dalla telecamera di gioco), racchetta rhcreations bianca per l'avversaria (sta naturale in mano, non copre la faccia).
 
 Esempio: `http://127.0.0.1:5173/?racchetta=sf-olifta&avversaria=sf-zoinks&palla=sf-arman&sedia=sketchfab`
 
@@ -38,3 +40,4 @@ Per una pallina basta un GLB sferico centrato in `public/models/balls/` e una vo
 - `npm test` (51 test) e `npm run typecheck` passano.
 - In anteprima: pallina, rete, sedia e due racchette importate si caricano (HTTP 200) senza errori in console.
 - Controllo numerico: con la racchetta Grab3D il centro della testa cade esattamente sul punto di contatto del colpo (`-11.8, 0.9, 2.0`), l'impugnatura sta nel palmo; rete 12,8 × 1,15 m centrata sul campo; sedia alta 2,35 m a terra vicino al palo; pallina 0,12 m.
+- Controllo visivo in anteprima (22/12): tutte le 7 racchette Sketchfab e le 4 palline Sketchfab guardate da vicino, più le racchette in mano ai due personaggi e la sedia vicino alla rete. Correzioni fatte: `sf-olifta`, `sf-zoinks`, `sf-bull` e `racket-3dassets` erano capovolte (testa in basso) e ora sono ruotate di 180°; `racket-3dassets` era anche spostata e ora parte da terra. Tutte le 13 racchette giocabili hanno impugnatura in basso e testa in alto (controllo automatico su ogni vertice). La sedia Sketchfab è risultata già corretta: alta 2,35 m in gioco, appoggiata a terra vicino al palo rete.

@@ -29,21 +29,22 @@ const query = new URLSearchParams(location.search);
 const court = createCourt();
 stage.scene.add(court);
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
-const racketFor = (id: string | null, color: number): { racket: number; racketUrl?: string } => {
-  const model = RACKETS.find((r) => r.id === id) ?? RACKETS[0];
+// Defaults chosen from the preview: player sf-yanez, opponent sf-rhcreations, ball sf-cecile.
+const racketFor = (id: string | null, color: number, fallback: string): { racket: number; racketUrl?: string } => {
+  const model = RACKETS.find((r) => r.id === id) ?? RACKETS.find((r) => r.id === fallback) ?? RACKETS[0];
   return model.file ? { racket: color, racketUrl: `${base}models/rackets/${model.file}` } : { racket: color };
 };
 const ballModel = {
   mint67: 'ball-mint67.glb', grab3d: 'ball-grab3d.glb', '3dassets': 'ball-3dassets.glb',
   'sf-tentrox': 'ball-sf-tentrox.glb', 'sf-cecile': 'ball-sf-cecile.glb', 'sf-simple': 'ball-sf-simple.glb', 'sf-arman': 'ball-sf-arman.glb',
-}[query.get('palla') ?? ''] ?? 'ball-grab3d.glb';
+}[query.get('palla') ?? ''] ?? 'ball-sf-cecile.glb';
 // Umpire chair: Mint by default, the Sketchfab one with ?sedia=sketchfab.
 const chairFile = query.get('sedia') === 'sketchfab' ? 'umpire-chair/chair-sf.glb' : 'umpire-chair/chair-mint.glb';
 // Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
 const [ballView, playerView, aiView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
-  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, ...racketFor(query.get('racchetta'), 0x1b6fd1) }),
-  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria') ?? 'mint-cartoon', 0xf2c230) }),
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
 ]);
 const keys = createKeyboard();

@@ -13,7 +13,7 @@ Tutti gli asset elencati qui sono rilasciati con licenza **CC0 1.0** (pubblico d
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
 | --- | --- | --- | --- | --- |
-| `public/models/balls/ball-grab3d.glb` | Tennis Ball | Grab3D — https://grab3d.com/models/sports/tennis-ball | CC0 1.0 | Texture 1024 WebP; in gioco viene ricentrata e scalata a 0,12 m. **Predefinita** |
+| `public/models/balls/ball-grab3d.glb` | Tennis Ball | Grab3D — https://grab3d.com/models/sports/tennis-ball | CC0 1.0 | Texture 1024 WebP; in gioco viene ricentrata e scalata a 0,12 m. `?palla=grab3d` |
 | `public/models/balls/ball-mint67.glb` | Tennis ball 67 mm | Mint — https://mint.gg/examples/free-model-options/tennis-ball-67mm.glb | CC0 1.0 | Texture 1024 WebP; ricentrata e scalata a runtime. Attivabile con `?palla=mint67` |
 | `public/models/balls/ball-3dassets.glb` | Tennis Ball (low poly) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-tennis-ball-0f02a733 | CC0 1.0 | Nessuna. Attivabile con `?palla=3dassets` |
 
@@ -23,11 +23,11 @@ Tutte le racchette giocabili sono state normalizzate fuori dal gioco (impugnatur
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Note |
 | --- | --- | --- | --- | --- |
-| `public/models/rackets/racket-grab3d.glb` | Tennis Racket (azzurra, corde gialle) | Grab3D — https://grab3d.com/models/sports/tennis-racket | CC0 1.0 | 12.888 triangoli. **Predefinita del giocatore** (`?racchetta=grab3d`) |
+| `public/models/rackets/racket-grab3d.glb` | Tennis Racket (azzurra, corde gialle) | Grab3D — https://grab3d.com/models/sports/tennis-racket | CC0 1.0 | 12.888 triangoli. `?racchetta=grab3d` |
 | `public/models/rackets/racket-mint.glb` | Tennis Racket (nera/rossa) | Mint — https://mint.gg/free-3d-models/tennis-racket | CC0 1.0 | 19.956 triangoli. `?racchetta=mint` |
-| `public/models/rackets/racket-mint-cartoon.glb` | Cartoon Tennis Racket | Mint — https://mint.gg/free-3d-models/cartoon-tennis-racket | CC0 1.0 | 19.260 triangoli. **Predefinita dell'avversaria** e `?racchetta=mint-cartoon` |
+| `public/models/rackets/racket-mint-cartoon.glb` | Cartoon Tennis Racket | Mint — https://mint.gg/free-3d-models/cartoon-tennis-racket | CC0 1.0 | 19.260 triangoli. `?racchetta=mint-cartoon`, `?avversaria=mint-cartoon` |
 | `public/models/rackets/racket-vinish.glb` | Tennis Racket (nera/lime) | vinish.dev — https://vinish.dev/free-3d-models/tennis-and-racket-sports | **CC BY 4.0** — "Tennis Racket" by vinish.dev | 2.594 triangoli. `?racchetta=vinish` |
-| `public/models/rackets/racket-3dassets.glb` | Tennis Racket (low poly) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-tennis-racket-ba639ca5 | CC0 1.0 | 520 triangoli. `?racchetta=3dassets` |
+| `public/models/rackets/racket-3dassets.glb` | Tennis Racket (low poly) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-tennis-racket-ba639ca5 | CC0 1.0 | 520 triangoli. Ruotata di 180° e riposizionata (era con la testa in basso e spostata). `?racchetta=3dassets` |
 | `public/models/rackets/racket-polypizza.glb` | Tennis racket (arancione) | Poly by Google, via Poly Pizza — https://poly.pizza/m/72XCHXgHlg7 | **CC BY 3.0** — "Tennis racket" by Poly by Google | 3.136 triangoli. `?racchetta=polypizza` |
 | `public/models/rackets/racket-vinish-set.glb` | Tennis Racket and Balls | vinish.dev — https://vinish.dev/free-3d-models/sports (file: https://models.vinish.dev/sports/tennis-set.glb) | **CC BY 4.0** — "Tennis Racket and Balls" by vinish.dev | 14.267 triangoli, racchetta + 2 palline: extra, non usata in partita |
 | `public/models/rackets/racket-in-cover-3dassets.glb` | Tennis racket in cover (custodia) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-tennis-racket-in-cover-1cc8a05c | CC0 1.0 | 644 triangoli: extra, non usata in partita |
@@ -65,26 +65,26 @@ Altre racchette CC BY 4.0 di qualità disponibili su Sketchfab (richiedono un ac
 
 ## Sketchfab (scaricati con il token dell'utente, tutti CC BY 4.0)
 
-La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono usare e modificare citando autore e fonte (basta questa pagina). Tutti i file sono stati ricompressi (texture WebP 1024, mesh semplificate dove indicato); le racchette e la sedia sono state normalizzate (impugnatura/piedi a terra, misure reali).
+La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono usare e modificare citando autore e fonte (basta questa pagina). Tutti i file sono stati ricompressi (texture WebP 1024, mesh semplificate dove indicato); le racchette e la sedia sono state normalizzate (impugnatura/piedi a terra, misure reali). Dopo il controllo visivo in anteprima, tre racchette Sketchfab (olifta, zoinks, bull) sono state ruotate di 180° perché la testa era in basso e l'impugnatura in alto.
 
 ### Palline
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
 | --- | --- | --- | --- | --- |
 | `public/models/balls/ball-sf-arman.glb` | Tennis Ball | Arman.Abgaryan — https://sketchfab.com/3d-models/8f1cbc19dc414ad89097eabe063ada88 | CC BY 4.0 | Da 1.277.630 a 25.295 triangoli, texture 512 WebP. `?palla=sf-arman` |
-| `public/models/balls/ball-sf-cecile.glb` | tennisball | Cécile Amstad — https://sketchfab.com/3d-models/83915826ee2d4fb79a6a28ee8ea4d0dc | CC BY 4.0 | 11.430 triangoli, texture WebP. `?palla=sf-cecile` |
+| `public/models/balls/ball-sf-cecile.glb` | tennisball | Cécile Amstad — https://sketchfab.com/3d-models/83915826ee2d4fb79a6a28ee8ea4d0dc | CC BY 4.0 | 11.430 triangoli, texture WebP. **Predefinita** (`?palla=sf-cecile`) |
 | `public/models/balls/ball-sf-tentrox.glb` | Tennis Ball | Tentrox — https://sketchfab.com/3d-models/edc344dcc65440ea97b5eae84f1957a4 | CC BY 4.0 | 1.520 triangoli, texture WebP. `?palla=sf-tentrox` |
 | `public/models/balls/ball-sf-simple.glb` | Simple Tennis Ball | photogrammetryblender3D — https://sketchfab.com/3d-models/1d1deedefdfe47e9835f0703957e576e | CC BY 4.0 | 1.600 triangoli. `?palla=sf-simple` |
 
 ### Racchette
 | File nel progetto | Modello | Autore / fonte | Licenza | Triangoli / ID |
 | --- | --- | --- | --- | --- |
-| `public/models/rackets/racket-sf-olifta.glb` | Tennis Racket | olifta.animator — https://sketchfab.com/3d-models/edeedfedaabe4ef0b978ec4b319b4fca | CC BY 4.0 | 74.936 → 38.518. `?racchetta=sf-olifta` |
-| `public/models/rackets/racket-sf-yanez.glb` | Tennis Racket | Yanez Designs — https://sketchfab.com/3d-models/c314dcce06ba488ca624957f579b8196 | CC BY 4.0 | 16.294. `?racchetta=sf-yanez` |
-| `public/models/rackets/racket-sf-zoinks.glb` | Tennis Racket | Zoinks360 — https://sketchfab.com/3d-models/0825c82b87644a16a4852a40528b8c01 | CC BY 4.0 | 7.305. `?racchetta=sf-zoinks` |
-| `public/models/rackets/racket-sf-rhcreations.glb` | Tennis Racket | rhcreations — https://sketchfab.com/3d-models/2204bf0424494174be995416891dcd13 | CC BY 4.0 | 2.881. `?racchetta=sf-rhcreations` |
+| `public/models/rackets/racket-sf-olifta.glb` | Tennis Racket | olifta.animator — https://sketchfab.com/3d-models/edeedfedaabe4ef0b978ec4b319b4fca | CC BY 4.0 | 74.936 → 38.518. Ruotata di 180° (testa in basso). `?racchetta=sf-olifta` |
+| `public/models/rackets/racket-sf-yanez.glb` | Tennis Racket | Yanez Designs — https://sketchfab.com/3d-models/c314dcce06ba488ca624957f579b8196 | CC BY 4.0 | 16.294. **Predefinita del giocatore** (`?racchetta=sf-yanez`) |
+| `public/models/rackets/racket-sf-zoinks.glb` | Tennis Racket | Zoinks360 — https://sketchfab.com/3d-models/0825c82b87644a16a4852a40528b8c01 | CC BY 4.0 | 7.305. Ruotata di 180° (testa in basso). `?racchetta=sf-zoinks` |
+| `public/models/rackets/racket-sf-rhcreations.glb` | Tennis Racket | rhcreations — https://sketchfab.com/3d-models/2204bf0424494174be995416891dcd13 | CC BY 4.0 | 2.881. **Predefinita dell'avversaria** (`?racchetta=sf-rhcreations`, `?avversaria=sf-rhcreations`) |
 | `public/models/rackets/racket-sf-jakob.glb` | Tennis Racquet | Jakob Henerey — https://sketchfab.com/3d-models/8145070b505c4d16aff1c46b026c3cd3 | CC BY 4.0 | 3.559. `?racchetta=sf-jakob` |
 | `public/models/rackets/racket-sf-turtlemode.glb` | Tennis racket | turtlemode — https://sketchfab.com/3d-models/a79f01ba56774f61bbe5a3196e2d7cf4 | CC BY 4.0 | 1.932. `?racchetta=sf-turtlemode` |
-| `public/models/rackets/racket-sf-bull.glb` | Racket | Bull — https://sketchfab.com/3d-models/7523bb40c8f04b8a978323e4f1277f39 | CC BY 4.0 | 1.108. `?racchetta=sf-bull` |
+| `public/models/rackets/racket-sf-bull.glb` | Racket | Bull — https://sketchfab.com/3d-models/7523bb40c8f04b8a978323e4f1277f39 | CC BY 4.0 | 1.108. Ruotata di 180° (testa in basso); testa molto grande (41 cm), aspetto da pala. `?racchetta=sf-bull` |
 
 ### Sedia arbitro
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
