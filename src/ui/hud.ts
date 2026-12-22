@@ -1,7 +1,7 @@
-// DOM heads-up display for the match: points, games, sets, server, serve timing bar, ball speed and calls.
+// DOM heads-up display for the match: broadcast scoreboard, server, serve timing bar, ball speed and calls.
 import { SERVE } from '../config.ts';
 import type { MatchEvent, MatchState } from '../sim/match.ts';
-import { pointLabel } from '../sim/scoring.ts';
+import { playerPointLabel, pointLabel } from '../sim/scoring.ts';
 
 export type FeedbackTone = 'perfect' | 'good' | 'weak' | 'bad';
 export type Feedback = { text: string; tone: FeedbackTone };
@@ -58,10 +58,14 @@ export function feedbackForMatchEvent(e: MatchEvent): Feedback | null {
   return null;
 }
 
+type SetColumn = { games: [number, number]; tiebreak: [number, number] | null; live: boolean };
+
 export function createHud(): Hud {
-  const pointsEl = document.querySelector<HTMLElement>('#points')!;
-  const gamesEl = document.querySelector<HTMLElement>('#games')!;
-  const setsEl = document.querySelector<HTMLElement>('#sets')!;
+  const sbEl = document.querySelector<HTMLElement>('#scoreboard')!;
+  const clockEl = document.querySelector<HTMLElement>('#sb-clock')!;
+  const rowEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-row-0')!, document.querySelector<HTMLElement>('#sb-row-1')!];
+  const pointEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-points-0')!, document.querySelector<HTMLElement>('#sb-points-1')!];
+  const setEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-sets-0')!, document.querySelector<HTMLElement>('#sb-sets-1')!];
   const serverEl = document.querySelector<HTMLElement>('#server')!;
   const msgEl = document.querySelector<HTMLElement>('#message')!;
   const speedEl = document.querySelector<HTMLElement>('#speed')!;
@@ -76,9 +80,12 @@ export function createHud(): Hud {
   zoneEl.style.width = `${((halfZone * 2) / total) * 100}%`;
 
   let hideAt = 0;
-  let lastPoints = '';
-  let lastGames = '';
+  let lastClock = '';
+  let lastPoints: [string, string] = ['', ''];
   let lastSets = '';
+  let lastServerRow = -1;
+  let setCount = 0;
+  let clockBase = -1;
   let lastServer = '';
   let lastSpeed = -1;
   let lastBar = -1;
@@ -100,18 +107,51 @@ export function createHud(): Hud {
       }
     },
     update(s) {
-      const t = scoreTexts(s);
-      if (t.points !== lastPoints) {
-        lastPoints = t.points;
-        pointsEl.textContent = t.points;
+      const m = s.score;
+      // Match clock: sim time since the current match started (a new match resets the sets to 0-0).
+      const totalSets = m.sets[0] + m.sets[1];
+      if (clockBase < 0 || totalSets < setCount) clockBase = s.t;
+      setCount = totalSets;
+      const secs = Math.max(0, Math.floor(s.t - clockBase));
+      const clock = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+      if (clock !== lastClock) {
+        lastClock = clock;
+        clockEl.textContent = clock;
       }
-      if (t.games !== lastGames) {
-        lastGames = t.games;
-        gamesEl.textContent = t.games;
+      for (const i of [0, 1] as const) {
+        const p = playerPointLabel(m, i);
+        if (p !== lastPoints[i]) {
+          lastPoints[i] = p;
+          pointEls[i].textContent = p;
+        }
       }
-      if (t.sets !== lastSets) {
-        lastSets = t.sets;
-        setsEl.textContent = t.sets;
+      // Set columns: completed sets plus the live set while the match is running.
+      const cols: SetColumn[] = m.history.map((h) => ({ games: h.games, tiebreak: h.tiebreak, live: false }));
+      if (m.winner === null) cols.push({ games: m.games, tiebreak: null, live: true });
+      const key = cols.map((c) => `${c.games[0]}-${c.games[1]}${c.tiebreak ? `(${c.tiebreak.join('-')})` : ''}${c.live ? '*' : ''}`).join('|');
+      if (key !== lastSets) {
+        lastSets = key;
+        sbEl.style.setProperty('--cols', String(cols.length));
+        for (const i of [0, 1] as const) {
+          setEls[i].replaceChildren(
+            ...cols.map((c) => {
+              const cell = document.createElement('div');
+              cell.className = c.live ? 'sb-set live' : 'sb-set';
+              cell.textContent = String(c.games[i]);
+              if (c.tiebreak) {
+                const sup = document.createElement('sup');
+                sup.textContent = String(c.tiebreak[i]);
+                cell.appendChild(sup);
+              }
+              return cell;
+            }),
+          );
+        }
+      }
+      if (m.server !== lastServerRow) {
+        lastServerRow = m.server;
+        rowEls[0].classList.toggle('serving', m.server === 0);
+        rowEls[1].classList.toggle('serving', m.server === 1);
       }
       const srv = `Servizio: ${s.score.server === 0 ? 'tu' : 'avv.'} · ${s.serveNumber}°`;
       if (srv !== lastServer) {

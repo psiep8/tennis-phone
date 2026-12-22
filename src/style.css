@@ -34,6 +34,7 @@ body {
 #topleft {
   position: absolute;
   top: 2.2vh;
+  max-width: 46vw;
   left: 2.4vw;
   display: flex;
   flex-direction: column;
@@ -42,28 +43,184 @@ body {
   font-size: clamp(20px, 2.4vw, 42px);
 }
 
-#score {
+/* Broadcast-style scoreboard (top left): clock tab, two player rows, points and set columns, caption. */
+#scoreboard {
+  --em: clamp(15px, 1.35vw, 26px);
+  --set-w: calc(var(--em) * 2.85);
+  --cols: 1;
   display: flex;
-  align-items: baseline;
-  gap: 0.6em;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: var(--em);
+  line-height: 1;
+  text-shadow: none;
+  user-select: none;
 }
 
-#score span {
-  opacity: 0.85;
-  font-size: 0.55em;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-#score strong {
-  font-size: 1.5em;
+.sb-clock {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  margin-left: 0.45em;
+  padding: 0.3em 0.7em 0.32em;
+  font-size: 0.8em;
+  font-weight: 800;
+  letter-spacing: 0.09em;
   font-variant-numeric: tabular-nums;
-  min-width: 1.1em;
-  text-align: center;
+  color: #fff;
+  background: linear-gradient(180deg, #ffad33 0%, #ee760a 100%);
+  border-radius: 0.55em 0.55em 0 0;
+  box-shadow: 0 -0.2em 0.7em rgba(0, 0, 0, 0.28);
+  position: relative;
+  z-index: 1;
 }
 
-#score strong + span {
-  margin-left: 0.7em;
+.sb-live {
+  width: 0.45em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0.45em rgba(255, 255, 255, 0.95);
+  animation: sb-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes sb-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.sb-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0.6em;
+  overflow: hidden;
+  box-shadow: 0 0.45em 1.4em rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.sb-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 2.05em;
+}
+
+.sb-row + .sb-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sb-name {
+  flex: 1 1 auto;
+  min-width: 9.4em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0 0.9em 0 1.1em;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  color: #fff;
+  background: linear-gradient(100deg, #1a3690 0%, #10246a 55%, #0b1850 100%);
+  white-space: nowrap;
+}
+
+.sb-serve {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffbd6 0%, #e9f54e 45%, #b4c91e 100%);
+  box-shadow: 0 0 0.5em rgba(233, 245, 78, 0.8);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.sb-row.serving .sb-serve {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Server row: orange accent on the left edge. */
+.sb-row.serving::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0.22em;
+  background: linear-gradient(180deg, #ffb43c 0%, #ee760a 100%);
+  z-index: 2;
+}
+
+.sb-points {
+  flex: 0 0 3.3em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.06em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: linear-gradient(180deg, #ffa72d 0%, #ec7208 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  text-shadow: 0 0.06em 0.12em rgba(110, 45, 0, 0.5);
+}
+
+.sb-sets {
+  flex: none;
+  display: flex;
+  width: calc(var(--cols) * var(--set-w));
+}
+
+.sb-set {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.04em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #0c1c52;
+  background: linear-gradient(180deg, #fbfcff 0%, #dfe4ee 100%);
+  border-left: 1px solid rgba(12, 28, 82, 0.14);
+}
+
+.sb-set.live {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f9 100%);
+  box-shadow: inset 0 0.14em 0 #ffa72d;
+}
+
+.sb-set sup {
+  align-self: flex-start;
+  margin-top: 0.62em;
+  font-size: 0.56em;
+  font-weight: 800;
+  line-height: 1;
+  color: #e06c00;
+}
+
+.sb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  width: calc(100% - var(--cols) * var(--set-w));
+  height: 2.15em;
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #eef1f7;
+  background: linear-gradient(180deg, #2a3040 0%, #141823 100%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sb-ball {
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffbd6 0%, #e9f54e 50%, #a9bf1c 100%);
+  box-shadow: 0 0 0.5em rgba(233, 245, 78, 0.55);
 }
 
 #server {

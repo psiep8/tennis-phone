@@ -213,7 +213,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
     cam: {
       setCamMode, startReplay, stopReplay,

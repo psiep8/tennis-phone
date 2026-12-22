@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_RADIUS, DT, SURFACES, step, bounce, stepWithNet, netHeight, type Ball } from '../src/sim/ball.ts';
-import { newMatch, pointTo, pointLabel, type Match, type Player } from '../src/sim/scoring.ts';
+import { newMatch, pointTo, pointLabel, playerPointLabel, type Match, type Player } from '../src/sim/scoring.ts';
 import { COURT, NET_SPEC } from '../src/config.ts';
 
 const ball = (p: [number, number, number], v: [number, number, number], w: [number, number, number] = [0, 0, 0]): Ball => ({
@@ -78,6 +78,48 @@ test('tie-break serve order and set win', () => {
   assert.deepEqual(order, [first, second, second, first, first, second]);
   m = play(m, 0, 4);
   assert.equal(m.winner, 0);
+});
+
+test('player point labels: 0/15/30/40, deuce 40-40, AD, and raw tie-break points', () => {
+  let m = newMatch();
+  assert.equal(playerPointLabel(m, 0), '0');
+  m = play(m, 0, 1);
+  assert.equal(playerPointLabel(m, 0), '15');
+  m = play(m, 0, 2);
+  assert.equal(playerPointLabel(m, 0), '40');
+  assert.equal(playerPointLabel(m, 1), '0');
+  let d = play(play(newMatch(), 0, 3), 1, 3);
+  assert.equal(playerPointLabel(d, 0), '40');
+  assert.equal(playerPointLabel(d, 1), '40');
+  d = pointTo(d, 1);
+  assert.equal(playerPointLabel(d, 0), '40');
+  assert.equal(playerPointLabel(d, 1), 'AD');
+  let tb = newMatch();
+  for (let g = 0; g < 6; g++) tb = play(play(tb, 0, 4), 1, 4);
+  tb = play(tb, 0, 2);
+  assert.equal(playerPointLabel(tb, 0), '2');
+  assert.equal(playerPointLabel(tb, 1), '0');
+});
+
+test('set history records games and tie-break points of completed sets', () => {
+  const game = (m: Match, p: number) => play(m, p as Player, 4);
+  let m = newMatch(3);
+  assert.deepEqual(m.history, []);
+  m = [0, 1, 0, 1, 0, 1, 0, 1, 0, 0].reduce(game, m); // 6-4
+  assert.deepEqual(m.sets, [1, 0]);
+  assert.deepEqual(m.games, [0, 0]);
+  assert.deepEqual(m.history, [{ games: [6, 4], tiebreak: null }]);
+  m = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1].reduce(game, m); // 6-6
+  assert.ok(m.tiebreak);
+  m = play(m, 1, 3);
+  m = play(m, 0, 7); // tie-break 7-3
+  assert.deepEqual(m.sets, [2, 0]);
+  assert.equal(m.winner, null);
+  assert.deepEqual(m.history, [{ games: [6, 4], tiebreak: null }, { games: [7, 6], tiebreak: [7, 3] }]);
+  assert.deepEqual(m.games, [0, 0]);
+  // A new match starts with an empty history.
+  const fresh = newMatch(3);
+  assert.deepEqual(fresh.history, []);
 });
 
 test('net: a low ball hits the net body and dies on the hitter side', () => {

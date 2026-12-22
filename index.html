@@ -9,10 +9,21 @@
     <canvas id="game" aria-label="Campo da tennis"></canvas>
     <div id="hud">
       <div id="topleft">
-        <div id="score">
-          <span>Punti</span><strong id="points">0-0</strong>
-          <span>Game</span><strong id="games">0-0</strong>
-          <span>Set</span><strong id="sets">0-0</strong>
+        <div id="scoreboard" aria-label="Punteggio">
+          <div class="sb-clock"><span class="sb-live" aria-hidden="true"></span><span id="sb-clock">00:00</span></div>
+          <div class="sb-card">
+            <div class="sb-row serving" id="sb-row-0">
+              <div class="sb-name"><span class="sb-serve" aria-hidden="true"></span>TU</div>
+              <div class="sb-points" id="sb-points-0">0</div>
+              <div class="sb-sets" id="sb-sets-0"></div>
+            </div>
+            <div class="sb-row" id="sb-row-1">
+              <div class="sb-name"><span class="sb-serve" aria-hidden="true"></span>AVVERSARIO</div>
+              <div class="sb-points" id="sb-points-1">0</div>
+              <div class="sb-sets" id="sb-sets-1"></div>
+            </div>
+            <div class="sb-foot"><span class="sb-ball" aria-hidden="true"></span>OPEN TENNIS TOURNAMENT</div>
+          </div>
         </div>
         <div id="server">Servizio: tu · 1°</div>
         <div id="serve" class="hidden" aria-hidden="true"><div id="serve-zone"></div><div id="serve-fill"></div></div>
