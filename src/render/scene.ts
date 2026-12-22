@@ -18,7 +18,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fb8d8);
-  scene.fog = new THREE.Fog(0x8fb8d8, 52, 110);
+  scene.fog = new THREE.Fog(0x8fb8d8, 62, 135);
 
   const camera = new THREE.PerspectiveCamera(RENDER.cameraFov, window.innerWidth / window.innerHeight, 0.1, 140);
   camera.position.set(RENDER.cameraPos.x, RENDER.cameraPos.y, RENDER.cameraPos.z);

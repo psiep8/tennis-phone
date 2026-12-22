@@ -12,6 +12,7 @@ import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
 import { RACKETS } from './render/racket.ts';
 import { dressCourt } from './render/court.ts';
+import { dressStadium, type StadiumView } from './render/stadium.ts';
 import type { Mood } from './render/anim.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
@@ -40,12 +41,16 @@ const ballModel = {
 }[query.get('palla') ?? ''] ?? 'ball-sf-cecile.glb';
 // Umpire chair: Mint by default, the Sketchfab one with ?sedia=sketchfab.
 const chairFile = query.get('sedia') === 'sketchfab' ? 'umpire-chair/chair-sf.glb' : 'umpire-chair/chair-mint.glb';
+// Stadium kit from Sketchfab (CC BY 4.0, see assets/CREDITS.md); ?stadio=0 turns it off.
+const stadiumOn = query.get('stadio') !== '0';
+const stadiumPromise: Promise<StadiumView | null> = stadiumOn ? dressStadium(court, base) : Promise.resolve(null);
 // Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
-const [ballView, playerView, aiView] = await Promise.all([
+const [ballView, playerView, aiView, , stadiumView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
+  stadiumPromise,
 ]);
 const keys = createKeyboard();
 const hud = createHud();
@@ -89,7 +94,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 };
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, views: { player: playerView, ai: aiView }, rackets: RACKETS });
+  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, views: { player: playerView, ai: aiView, stadium: stadiumView }, rackets: RACKETS });
 }
 
 stage.renderer.setAnimationLoop(() => {
@@ -161,6 +166,8 @@ stage.renderer.setAnimationLoop(() => {
     mood: moods.ai,
     moodT,
   });
+
+  stadiumView?.update(frameDt);
 
   hud.onEvents(events);
   hud.update(match);

@@ -15,10 +15,13 @@ Documento di ricerca e piano operativo (dicembre 2026). Tutti i link sono stati 
 | `club-3dassets.glb` + singoli | Club completo 145 mesh (campo, rete, panchine, tabellone, club house) | CC0 1.0 | Arredi: panchine, tabellone, fari |
 | `bleacher-3dassets.glb`, `bench-3dassets.glb`, `scoreboard-3dassets.glb`, `floodlight-3dassets.glb` | Gradinata, panchina, tabellone (animato), faro | CC0 1.0 | Basso numero di triangoli, ideali per lontananza |
 | `stadium-sf-lowpoly.glb` | Stadio tennis low poly completo, 10,5k triangoli | CC BY 4.0 (Sketchfab, AWBMECREATIONS) | Buon punto di partenza per l'involucro |
-| `seats-sf-arena.glb` | Moduli di tribuna/seggette, 3,9k triangoli | CC BY 4.0 (Sketchfab, anDDDres) | Da ripetere attorno al campo |
-| `spectator-sf-girl.glb` | Spettatrice 1,2k triangoli, con scheletro e animazione | CC BY 4.0 (Sketchfab, Ilya.Anchouz.Danilov) | Base per il pubblico vero in `InstancedMesh` (con `SkeletonUtils.clone`) |
+| `seats-sf-arena.glb` | Modulo di fila di seggiolini, 3,9k triangoli | CC BY 4.0 (Sketchfab, anDDDres) | **In gioco**: ripetuto a istanza in 4 file su 3 lati del campo (`src/render/stadium.ts`) |
+| `spectator-sf-girl.glb` | Spettatrice 1,2k triangoli, con scheletro e animazione | CC BY 4.0 (Sketchfab, Ilya.Anchouz.Danilov) | **In gioco**: 72 cloni animati (`SkeletonUtils.clone` + `AnimationMixer`) sulle tribune |
 | `court-sf-yanez.glb`, `court-sf-rs.glb`, `court-sf-clay.glb`, `court-sf-konstantin.glb`, `court-sf-spark.glb`, `court-sf-rohit.glb` | Sei campi completi (hard, terra rossa, con animazione) | CC BY 4.0 (Sketchfab) | Alternative al campo disegnato in codice |
-| `canopy-sf.glb`, `umpire-figure-sf.glb` | Copertura a guscio per campo, figura di arbitro | CC BY 4.0 (Sketchfab) | Dettagli d'ambiente |
+| `canopy-sf.glb`, `umpire-figure-sf.glb` | Campo coperto con tettoia a guscio (42k triangoli); figura di arbitro (2,5k) | CC BY 4.0 (Sketchfab, Jutent Tensile Structure; kurtkz) | **In gioco**: campo coperto dietro la tribuna di fondo; arbitro in piedi accanto alla sedia (braccia abbassate, era in posa a T) |
+
+### Cosa è già montato in campo (dicembre 2026)
+`src/render/stadium.ts` (funzione `dressStadium`, attiva di default, `?stadio=0` la spegne) monta il kit Sketchfab: tribuna di fondo (9 moduli × 4 file) e due tribune laterali (7 moduli × 4 file) fatte con il modulo `seats-sf-arena`; fino a 72 spettatrici animate di `spectator-sf-girl` in piedi sui gradoni davanti ai seggiolini, rivolte al campo; `canopy-sf` come campo coperto (40 m) dietro la tribuna di fondo; `umpire-figure-sf` in piedi accanto alla sedia arbitro. Restano da fare (piano sotto): gradinate procedurali più grandi, pubblico a cartelloni per le tribune lontane, tabellone e torri faro.
 
 Attenzione: `stadium-mint.glb` ha misure in scala ridotta (1,9 m); va riscalato. I modelli "Innerscene" (campi e sedia arbitro realistici) sono stati **scartati**: il link di download diretto restituisce un file segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
 

@@ -95,16 +95,16 @@ La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono
 | File nel progetto | Modello | Autore / fonte | Licenza | Note |
 | --- | --- | --- | --- | --- |
 | `public/models/stadium/stadium-sf-lowpoly.glb` | Lowpoly Tennis Stadium | AWBMECREATIONS — https://sketchfab.com/3d-models/99671e1efa124ad188e7d51440c45500 | CC BY 4.0 | 10.482 triangoli, stadio completo 248 × 204 × 71 unità |
-| `public/models/stadium/seats-sf-arena.glb` | Low poly stadium/sports arena seats | anDDDres — https://sketchfab.com/3d-models/6bbe4c85d2a4489dbe5918831be5d886 | CC BY 4.0 | 3.876 triangoli, moduli di tribuna |
-| `public/models/stadium/spectator-sf-girl.glb` | Spectator Girl Free | Ilya.Anchouz.Danilov — https://sketchfab.com/3d-models/6882f8b3a9f74180bbb3575c0949898e | CC BY 4.0 | 1.194 triangoli, con scheletro e 1 animazione: spettatrice per il pubblico |
+| `public/models/stadium/seats-sf-arena.glb` | Low poly stadium/sports arena seats | anDDDres — https://sketchfab.com/3d-models/6bbe4c85d2a4489dbe5918831be5d886 | CC BY 4.0 | 3.876 triangoli, modulo di fila di seggiolini. **In gioco**: ripetuto a istanza (InstancedMesh) in 4 file e 3 lati del campo, scala reale (fila 3,2 m) |
+| `public/models/stadium/spectator-sf-girl.glb` | Spectator Girl Free | Ilya.Anchouz.Danilov — https://sketchfab.com/3d-models/6882f8b3a9f74180bbb3575c0949898e | CC BY 4.0 | 1.194 triangoli, scheletro e 1 animazione di 3,08 s. **In gioco**: fino a 72 spettatrici animate (cloni con SkeletonUtils, passo e fase casuali) sulle tribune, alte 1,68 m |
 | `public/models/stadium/court-sf-yanez.glb` | Tennis Court (Animation) | Yanez Designs — https://sketchfab.com/3d-models/fab5950b1b6f441da6a73c314f0cd04e | CC BY 4.0 | 39.116 triangoli, 1 animazione, 1,4 MB |
 | `public/models/stadium/court-sf-rs.glb` | Tennis Court 🎾 | RS — https://sketchfab.com/3d-models/02fae7583fb447a484ee5b7c76bef0e6 | CC BY 4.0 | 22.922 triangoli, 1,9 MB |
 | `public/models/stadium/court-sf-clay.glb` | Red clay tennis court | giovax1 — https://sketchfab.com/3d-models/c629d27c111d477f95a56cc41b93c477 | CC BY 4.0 | 77.676 triangoli, 4,7 MB, campo in terra rossa |
 | `public/models/stadium/court-sf-konstantin.glb` | Tennis court | Konstantin — https://sketchfab.com/3d-models/5b03a0fe8c324f35816523b8ac35eae4 | CC BY 4.0 | 2.550 triangoli |
 | `public/models/stadium/court-sf-spark.glb` | Tennis Court | Spark Games — https://sketchfab.com/3d-models/58a30dc8f68843fb9b42e644e040919d | CC BY 4.0 | 1.098 triangoli |
 | `public/models/stadium/court-sf-rohit.glb` | Tennis Court | rohitmalakar — https://sketchfab.com/3d-models/b64072d941ac46afb26cab8274daf5ca | CC BY 4.0 | 7.442 triangoli |
-| `public/models/stadium/canopy-sf.glb` | TC-GA1S Gull-Wing Arched Tennis Court Canopy | Jutent Tensile Structure — https://sketchfab.com/3d-models/b866d88af91a4b5eb0b01f4db6abfde9 | CC BY 4.0 | 42.139 triangoli, 3,4 MB |
-| `public/models/stadium/umpire-figure-sf.glb` | Umpire | kurtkz — https://sketchfab.com/3d-models/6d4a3a0e3f78452dab0cffbff3bc69d9 | CC BY 4.0 | 2.498 triangoli, figura di arbitro |
+| `public/models/stadium/canopy-sf.glb` | TC-GA1S Gull-Wing Arched Tennis Court Canopy | Jutent Tensile Structure — https://sketchfab.com/3d-models/b866d88af91a4b5eb0b01f4db6abfde9 | CC BY 4.0 | 42.139 triangoli, 3,4 MB: campo coperto completo (tettoia a guscio, pali, recinzione, campo blu). **In gioco** come campo coperto dietro la tribuna di fondo, lungo 40 m |
+| `public/models/stadium/umpire-figure-sf.glb` | Umpire | kurtkz — https://sketchfab.com/3d-models/6d4a3a0e3f78452dab0cffbff3bc69d9 | CC BY 4.0 | 2.498 triangoli. **In gioco** in piedi accanto alla sedia arbitro. Modifica: braccia abbassate lungo i fianchi (il modello era in posa a T; vertici delle braccia ruotati attorno alle spalle, normali aggiornate) |
 
 Scaricati e **non** importati perché troppo pesanti anche dopo la compressione: Tennis Bag (nastimafia, 430k triangoli, 11,7 MB), Tennis Ball (amhyde, 10,9 MB), Realistic Tennis Racket and Ball (ronildo.facanha, 36 MB), local.yany, Tennis Arena (xabokhlo), Estadio Parque Roca (A1905).
 
