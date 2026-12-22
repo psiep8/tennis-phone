@@ -1,11 +1,12 @@
-// Character view: owns a rig and feeds the pure animation with sim state. Animation never drives the sim.
-import * as THREE from 'three';
+// Character view: owns a realistic human model and feeds the pure animation with sim state.
+// Animation never drives the sim.
+import type * as THREE from 'three';
 import { PLAYER } from '../config.ts';
 import { HOP_TIME, type Mood } from './anim.ts';
 import { poseFor } from './poses.ts';
-import { createRig, type RigVariant } from './rig.ts';
+import { createHuman } from './human.ts';
 
-export type PlayerViewOptions = { x: number; facing: 1 | -1; variant: RigVariant };
+export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number };
 
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {
@@ -21,9 +22,8 @@ export type PlayerInput = {
 
 export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group };
 
-export function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): PlayerView {
-  const rig = createRig(opts.variant, opts.x, opts.facing);
-  scene.add(rig.root);
+export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
+  const human = await createHuman(scene, opts);
 
   let lastZ = 0;
   let lastT = -1;
@@ -36,7 +36,7 @@ export function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): P
   let serveArmed = false;
 
   return {
-    root: rig.root,
+    root: human.root,
     update(inp) {
       const dt = lastT >= 0 ? Math.min(Math.max(inp.t - lastT, 0), 0.1) : 0;
       if (lastT >= 0 && inp.t > lastT + 1e-4) {
@@ -75,8 +75,8 @@ export function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): P
         mood: inp.mood,
         moodT: inp.moodT,
       });
-      rig.root.position.z = inp.z;
-      rig.apply(pose);
+      human.root.position.z = inp.z;
+      human.apply(pose);
     },
   };
 }

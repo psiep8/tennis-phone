@@ -3,9 +3,10 @@
 import { PLAYER } from '../config.ts';
 
 export type Vec3 = { x: number; y: number; z: number };
-export const BODY = { hipY: 0.94, shoulderUp: 0.46, shoulderZ: 0.2 };
-export const ARM = { upper: 0.29, lower: 0.26, racket: 0.42 }; // elbow to racket sweet spot = lower + racket
-export const LEG = { thigh: 0.44, shin: 0.43, hipZ: 0.1 };
+// Measurements of the realistic 1.80 m human rig (see human.ts), so the IK reaches real joints.
+export const BODY = { hipY: 0.984, shoulderUp: 0.413, shoulderZ: 0.212 };
+export const ARM = { upper: 0.252, lower: 0.256, racket: 0.42 }; // elbow to racket sweet spot = lower + racket
+export const LEG = { thigh: 0.381, shin: 0.392, hipZ: 0.096 };
 export const HOP_TIME = 0.24; // split-step hop (s)
 
 export type ArmPose = { yaw: number; tilt: number; elbow: number };

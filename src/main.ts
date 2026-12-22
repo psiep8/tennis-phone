@@ -11,7 +11,6 @@ import { createCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
 import type { Mood } from './render/anim.ts';
-import type { RigVariant } from './render/rig.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
@@ -25,11 +24,12 @@ if (!canvas) throw new Error('Canvas #game not found');
 const stage = createStage(canvas);
 stage.scene.add(createCourt());
 const ballView = createBallView(stage.scene);
-// Character variants: same rig for everyone, different height, build, skin, hair and kit colours.
-const KIT_PLAYER: RigVariant = { height: 1.8, build: 1.0, skin: 0xe0a983, hair: 0x3a2a1e, shirt: 0xf3f7fb, shorts: 0x1f3f7a, shoes: 0xf5f5f5, band: 0x2f62ab, racket: 0x1b6fd1, hairStyle: 'band' };
-const KIT_AI: RigVariant = { height: 1.86, build: 1.04, skin: 0xb97a52, hair: 0x1a1a1a, shirt: 0xe4572e, shorts: 0x24344d, shoes: 0x222222, band: 0xf2c230, racket: 0xf2c230, hairStyle: 'short' };
-const playerView = createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, variant: KIT_PLAYER });
-const aiView = createPlayerView(stage.scene, { x: AI_X, facing: -1, variant: KIT_AI });
+// Realistic human models (CC0, see assets/CREDITS.md). Same skeleton and poses for both players.
+const base = import.meta.env.BASE_URL;
+const [playerView, aiView] = await Promise.all([
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, racket: 0x1b6fd1 }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, racket: 0xf2c230 }),
+]);
 const keys = createKeyboard();
 const hud = createHud();
 const pairing = createPairing();
@@ -72,7 +72,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 };
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link });
+  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, views: { player: playerView, ai: aiView } });
 }
 
 stage.renderer.setAnimationLoop(() => {
