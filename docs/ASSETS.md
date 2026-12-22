@@ -190,3 +190,16 @@ Richiesta: in terra ed erba il rettangolo del terreno (90 × 56 m) si staccava d
   - Schermate guardate: terra ed erba da lontano, viste di gioco, dall'alto (da −34; 21; 0) e da una quota alta laterale (−30; 16; 18), in pianta: niente più rettangolo staccato, il terreno continua fino all'orizzonte sfumando nella nebbia, gli alberi formano una quinta continua dietro tutti gli spalti senza toccare le tribune (anello a 36 × 33 m, tribune fino a ~32 × 28 m) né le telecamere di gioco. Unico errore di rete: `GET /favicon.ico` 404 (già così prima).
   - Prestazioni misurate (vista di gioco, `renderer.info`): outdoor 142 chiamate / 0,997 M triangoli; terra 108 / 1,074 M; erba 180 / 1,484 M; indoor 122 / 0,950 M.
   - Schermate aggiornate in `docs/screenshots/` (01–16).
+
+## Pubblico su tutti i pezzi di spalti (22/12, ottavo blocco)
+
+Richiesta: aggiungere spettatori anche sui nuovi pezzi di spalti (soccer, Sndoor, Houston, UFC) così nessun lato del campo resta vuoto, controllando che le prestazioni restino buone.
+
+- **Piano pubblico** (`src/render/stadium.ts`): da 32 a **52 persone per venue** (le stesse 15 scansioni: 4 Sophia animate, 3 Nathan, mamme con bimbo, anziani col bastone, signori seduti, coppie, ecc.; le 20 in più sono per lo più statiche, solo 1 Nathan in più).
+- **Distribuzione su ogni pezzo**: `Slot` in `stands.ts` ora porta il campo `piece` (id della tribuna: `soccerBowl`, `sndoorStand`, `houA`, `ufcUpper`, `ufcGrand`, `seatRows`, `ring`, …). `dressAudience` mescola i posti dentro ogni pezzo e li assegna a turno (round-robin) fra tutti i pezzi: ogni pezzo, anche il più piccolo, riceve spettatori; le tribune grandi ne ricevono di più. Prima i 32 prendevano solo i primi posti in ordine di piazzamento, cioè quasi solo le tribune vecchie.
+- **Sedie a bordo campo** (`rocaChairs`): `rows: 0` (nessuno slot): una persona in piedi sarebbe rimasta sospesa sopra la sedia, una seduta troppo in basso. Restano sedie vuote come arredo.
+- **Verifiche** (Playwright headless 1280×720, dev server 127.0.0.1:5173):
+  - `npm test` 58 test passati, `npm run typecheck` e `npm run build` puliti.
+  - Schermate guardate: 4 venue dall'alto, da lontano, in vista Media e primi piani sui pezzi nuovi (terra: `soccerCorner`, `houA`, `ufcUpper`, `ufcGrand`; erba: `ufcUpper`, `soccerCorner`, `sndoorStand`, `houA`/`houB`; indoor: `sndoorStand`, `soccerBowl`, `soccerCorner`, `ufcFloor`; outdoor: anello + `houA` + `ufcGrand`): ogni lato ha spettatori, nessuno sul campo o sospeso in aria. Unico errore di rete: `GET /favicon.ico` 404 (già così prima).
+  - Prestazioni misurate (vista di gioco, `renderer.info`): outdoor 159 chiamate / 1,219 M triangoli (prima 142 / 0,997 M); terra 124 / 1,292 M (108 / 1,074 M); erba 195 / 1,695 M (180 / 1,484 M); indoor 143 / 1,259 M (122 / 0,950 M). Circa +15–30% di triangoli, tutte sotto 200 chiamate di disegno.
+  - Schermate aggiornate in `docs/screenshots/` (01–16).

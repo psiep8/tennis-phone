@@ -44,7 +44,7 @@ const STATIC: Record<StaticKind, { file: string; h: number; drop: number }> = {
   hands: { file: 'models/people/hands.glb', h: 1.82, drop: 0 }, // two men standing together
 };
 
-/** Spectator mix per venue (32 people): mostly adults, old people, a seated gentleman, a mother with a child and a couple. */
+/** Spectator mix per venue (52 people): mostly adults, old people, seated gentlemen, mothers with a child and couples. */
 const PLAN: Kind[] = [
   ...Array<Kind>(4).fill('sophia'),
   ...Array<Kind>(3).fill('nathan'),
@@ -61,6 +61,21 @@ const PLAN: Kind[] = [
   ...Array<Kind>(2).fill('groom'),
   ...Array<Kind>(1).fill('leather'),
   ...Array<Kind>(2).fill('hands'),
+  // Extra 20 spectators so the stand pieces from the other arenas (soccer, Sndoor, Houston, UFC) are not empty.
+  ...Array<Kind>(1).fill('nathan'),
+  ...Array<Kind>(2).fill('cane'),
+  ...Array<Kind>(2).fill('seated'),
+  ...Array<Kind>(2).fill('denim'),
+  ...Array<Kind>(2).fill('casual'),
+  ...Array<Kind>(2).fill('phone'),
+  ...Array<Kind>(1).fill('windowpane'),
+  ...Array<Kind>(2).fill('burgundy'),
+  ...Array<Kind>(1).fill('groom'),
+  ...Array<Kind>(1).fill('leather'),
+  ...Array<Kind>(1).fill('stride'),
+  ...Array<Kind>(1).fill('hands'),
+  ...Array<Kind>(1).fill('fabienne'),
+  ...Array<Kind>(1).fill('dennis'),
 ];
 
 const UMPIRE_HEIGHT = 1.75; // m
@@ -134,9 +149,38 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
     const j = Math.floor(rnd() * (i + 1));
     [PLAN[i], PLAN[j]] = [PLAN[j]!, PLAN[i]!];
   }
+  // Spread the audience over EVERY stand piece: shuffle the slots inside each piece, then hand out slots
+  // round-robin, so even the smallest piece gets spectators and the big stands get the most.
+  const byPiece = new Map<string, Slot[]>();
+  for (const s of slots) {
+    const arr = byPiece.get(s.piece);
+    if (arr) arr.push(s);
+    else byPiece.set(s.piece, [s]);
+  }
+  const pools: Slot[][] = [];
+  for (const arr of byPiece.values()) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [arr[i], arr[j]] = [arr[j]!, arr[i]!];
+    }
+    pools.push(arr.reverse()); // pop() takes from the front of the shuffled list
+  }
+  const chosen: Slot[] = [];
+  let more = true;
+  while (more && chosen.length < PLAN.length) {
+    more = false;
+    for (const pool of pools) {
+      if (chosen.length >= PLAN.length) break;
+      const s = pool.pop();
+      if (s) {
+        chosen.push(s);
+        more = true;
+      }
+    }
+  }
   const byKind: Record<Kind, Slot[]> = {} as Record<Kind, Slot[]>;
   for (const kind of ['sophia', 'nathan', ...staticIds] as Kind[]) byKind[kind] = [];
-  slots.forEach((slot, i) => {
+  chosen.forEach((slot, i) => {
     const kind = PLAN[i];
     if (kind) byKind[kind].push(slot);
   });

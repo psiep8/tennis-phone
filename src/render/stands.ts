@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { SurfaceName } from '../sim/ball.ts';
 
-export type Slot = { x: number; y: number; z: number; face: number };
+export type Slot = { x: number; y: number; z: number; face: number; piece: string }; // piece: stand id the slot belongs to
 export type VenueView = { slots: Slot[] };
 
 type StandId =
@@ -212,6 +212,7 @@ function standSlots(p: Placement, len: number, rnd: () => number, out: Slot[], d
         y,
         z: p.front[1] + back.y * depth + along.y * off,
         face: p.yaw + (rnd() - 0.5) * 0.35,
+        piece: p.id,
       });
     }
   }
@@ -347,6 +348,7 @@ function placeSeatRows(
             y: r * ROW_RISE + 0.44,
             z: row.frontZ + out.z * (r * ROW_BACK + back) + along.z * off + (rnd() - 0.5) * 0.06,
             face: row.yaw + (rnd() - 0.5) * 0.3,
+            piece: 'seatRows',
           });
         }
       }
@@ -416,7 +418,7 @@ function placeRing(court: THREE.Group, gltf: { scene: THREE.Group } | null, slot
   const z0 = 19.2 * RING.sz;
   const add = (x: number, z: number, y: number) => {
     if (rnd() > density) return;
-    slots.push({ x: x + (rnd() - 0.5) * 0.25, y, z, face: Math.atan2(-x, -z) + (rnd() - 0.5) * 0.3 });
+    slots.push({ x: x + (rnd() - 0.5) * 0.25, y, z, face: Math.atan2(-x, -z) + (rnd() - 0.5) * 0.3, piece: 'ring' });
   };
   for (let r = 0; r < 3; r++) {
     const y = 0.36 + r * 0.48;
@@ -527,7 +529,8 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
     placeStand(court, model.ufcGrand ?? null, { id: 'ufcGrand', h: 5.0, front: [-19.4, 0], yaw: Math.PI / 2, frame: 0x39424e, rows: 4, pitch: 0.7, rise: 0.4 }, slots, rnd);
     placeStand(court, model.houA ?? null, { id: 'houA', h: 2.4, front: [16.2, 0], yaw: -Math.PI / 2, seats: 0x2f7fb8, rows: 2, pitch: 0.6, rise: 0.4 }, slots, rnd);
     for (const side of [1, -1]) {
-      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x2b3440, facing: [0, 1], rows: 1, pitch: 0.5, rise: 0.3 }, slots, rnd);
+      // rows: 0 -> no spectator slots: standing scans would float on the chair row, and seated ones sit too low
+      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x2b3440, facing: [0, 1], rows: 0 }, slots, rnd);
     }
     placeScoreboard(court, scoreboard, 21.4, 6.6, 0, -Math.PI / 2, true);
     placeTowers(court, tower, [[-32, -21.5], [-32, 21.5], [30.5, -21.5], [30.5, 21.5]]);
@@ -545,7 +548,7 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
     placeStand(court, model.soccerBowl ?? null, { id: 'soccerBowl', h: 5.6, front: [19.8, 10.6], yaw: Math.PI, seats: 0x2a5aa0, frame: 0x24272e, rail: 0xb8c0cc }, slots, rnd);
     placeStand(court, model.ufcFloor ?? null, { id: 'ufcFloor', h: 0.55, front: [18.5, -10.8], yaw: 0, seats: 0x2a5aa0, rows: 2, pitch: 0.6, rise: 0.35 }, slots, rnd);
     for (const side of [1, -1]) {
-      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x2f3f52, facing: [0, 1], rows: 1, pitch: 0.5, rise: 0.3 }, slots, rnd);
+      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x2f3f52, facing: [0, 1], rows: 0 }, slots, rnd);
     }
     placeScoreboard(court, scoreboard, 30, 6.2, 0, -Math.PI / 2, false); // hung above the studio stand
   } else if (surface === 'clay') {
@@ -570,7 +573,7 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
     placeStand(court, model.ufcGrand ?? null, { id: 'ufcGrand', h: 5.4, front: [-13.6, -13.2], yaw: 0.8, frame: 0x3a3129, rows: 4, pitch: 0.7, rise: 0.4 }, slots, rnd);
     placeStand(court, model.rocaFrame ?? null, { id: 'rocaFrame', h: 2.6, front: [-10.2, 21.0], yaw: Math.PI, frame: 0x3a2a24, rows: 0 }, slots, rnd);
     for (const side of [1, -1]) {
-      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x4a3626, facing: [0, 1], rows: 1, pitch: 0.5, rise: 0.3 }, slots, rnd);
+      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x4a3626, facing: [0, 1], rows: 0 }, slots, rnd);
     }
     placeScoreboard(court, scoreboard, 19.2, 7.3, 0, -Math.PI / 2, true);
     placeTowers(court, tower, [[-25.5, -21.5], [-25.5, 21.5], [25, -21.5], [25, 21.5]]);
