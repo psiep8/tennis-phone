@@ -60,9 +60,26 @@ export function feedbackForMatchEvent(e: MatchEvent): Feedback | null {
 
 type SetColumn = { games: [number, number]; tiebreak: [number, number] | null; live: boolean };
 
+export const DEFAULT_NAMES: [string, string] = ['TU', 'AVVERSARIO'];
+export const NAME_MAX = 16; // longest scoreboard name kept (extra characters are cut)
+const NAME_LONG = 11; // above this length the name is shown in a smaller font
+
+/** Player names from the query string: "?nomi=MURRAY,WANDER" → uppercase, first two entries, defaults for missing ones. */
+export function scoreboardNames(search: string): [string, string] {
+  const raw = new URLSearchParams(search).get('nomi') ?? '';
+  const parts = raw.split(',').map((p) => p.trim().toUpperCase().slice(0, NAME_MAX));
+  return [parts[0] || DEFAULT_NAMES[0], parts[1] || DEFAULT_NAMES[1]];
+}
+
 export function createHud(): Hud {
   const sbEl = document.querySelector<HTMLElement>('#scoreboard')!;
   const clockEl = document.querySelector<HTMLElement>('#sb-clock')!;
+  const nameEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-name-0')!, document.querySelector<HTMLElement>('#sb-name-1')!];
+  const names = scoreboardNames(location.search);
+  for (const i of [0, 1] as const) {
+    nameEls[i].textContent = names[i];
+    nameEls[i].parentElement?.classList.toggle('long', names[i].length > NAME_LONG);
+  }
   const rowEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-row-0')!, document.querySelector<HTMLElement>('#sb-row-1')!];
   const pointEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-points-0')!, document.querySelector<HTMLElement>('#sb-points-1')!];
   const setEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-sets-0')!, document.querySelector<HTMLElement>('#sb-sets-1')!];

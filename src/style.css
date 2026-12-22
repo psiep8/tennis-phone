@@ -111,6 +111,7 @@ body {
 .sb-name {
   flex: 1 1 auto;
   min-width: 9.4em;
+  max-width: 14em;
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -120,6 +121,18 @@ body {
   color: #fff;
   background: linear-gradient(100deg, #1a3690 0%, #10246a 55%, #0b1850 100%);
   white-space: nowrap;
+}
+
+.sb-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Long names (?nomi=...): smaller text so the card stays compact. */
+.sb-name.long .sb-text {
+  font-size: 0.78em;
+  letter-spacing: 0.03em;
 }
 
 .sb-serve {
