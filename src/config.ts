@@ -65,6 +65,42 @@ export const FEED = {
   behind: 1.2, // metres behind the player before the ball is lost
 } as const;
 
+export const NET = {
+  roomPrefix: 'tp', // PeerJS room ids start with this; the phone finds the room in the QR link
+  maxPhones: 2, // one phone = one player slot
+  clockPingMs: 2000, // ping/pong period for clock sync
+  rewindMs: 150, // phone swings are judged at their peak, at most this far back
+  rewindSteps: 48, // history ring at 240 Hz = 200 ms
+  stateMs: 1500, // heartbeat with the game state to the phone
+} as const;
+
+export const SWING = {
+  bufferMs: 500, // detector ring buffer
+  startDegPerSec: 160, // rotation speed that starts a swing
+  endDegPerSec: 55, // rotation speed that ends it
+  minPeak: 220, // slower gestures are not swings
+  maxSwingMs: 450,
+  staleMs: 90, // no samples for this long: the device stopped moving, close the swing
+  cooldownMs: 250,
+  powerRefDegPerSec: 700, // default before calibration; replaced by the user's practice swings
+  calibrationSwings: 3,
+  calibrationScale: 0.9,
+  // shot type thresholds
+  topspinElevation: 0.22,
+  sliceElevation: -0.22,
+  topspinPower: 0.3,
+  lobElevation: 0.15,
+  lobPower: 0.45,
+  dropMaxMs: 150,
+  dropPowerBelow: 0.7,
+  gravityFallback: 9.81, // used when there are too few calm samples before the swing
+  // swipe fallback (screen pixels and milliseconds)
+  swipeMinPx: 24,
+  swipeMinMs: 20,
+  swipeSpeedMax: 1.6,
+  swipeRateForDisplay: 700,
+} as const;
+
 export const RENDER = {
   pixelRatioCap: 1.5,
   ballVisualRadius: 0.06, // slightly larger than the real ball for readability

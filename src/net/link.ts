@@ -1,0 +1,247 @@
+// PC-side phone link: a PeerJS peer with a random room id; phones connect through the QR link.
+// Reliable ordered channel: join, settings, swing events. Unreliable unordered channel: live data.
+import Peer, { type DataConnection } from 'peerjs';
+import { NET } from '../config.ts';
+import { nowMs } from './clock.ts';
+import { parseMessage, type PcToPhone, type StateMessage } from './protocol.ts';
+
+export type LinkState = 'starting' | 'waiting' | 'connected' | 'unavailable';
+
+export type LinkStatus = {
+  state: LinkState;
+  room: string;
+  controllerUrl: string;
+  slot: number | null; // slot of the last phone that joined (0-based)
+  phones: number; // connected phones
+  message: string;
+};
+
+export type LinkHandlers = {
+  /** A swing event from a phone. t = peak time on the PC clock (ms). */
+  onSwing(t: number): void;
+  onStatus(status: LinkStatus): void;
+};
+
+export type PcLink = {
+  status(): LinkStatus;
+  /** Send the game state to every connected phone. */
+  sendState(state: Omit<StateMessage, 'v' | 'type' | 'seq'>): void;
+  dispose(): void;
+};
+
+const ROOM_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+export function randomRoomId(prefix: string = NET.roomPrefix): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let s = '';
+  for (const b of bytes) s += ROOM_ALPHABET[b % ROOM_ALPHABET.length];
+  return `${prefix}-${s}`;
+}
+
+/** Link that the QR code carries: the controller page on the same host, with the room id. */
+export function controllerUrl(room: string, base: string = location.href): string {
+  const url = new URL('controller.html', base);
+  url.searchParams.set('room', room);
+  return url.toString();
+}
+
+type Slot = { cid: string; slot: number; conn: DataConnection };
+
+export function createLink(handlers: LinkHandlers): PcLink {
+  let room = randomRoomId();
+  let peer: Peer | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+  let seq = 1;
+  const slots: Slot[] = [];
+  const live = new Set<DataConnection>();
+  let status: LinkStatus = {
+    state: 'starting',
+    room,
+    controllerUrl: controllerUrl(room),
+    slot: null,
+    phones: 0,
+    message: 'Connessione al server di accoppiamento…',
+  };
+
+  const setStatus = (patch: Partial<LinkStatus>): void => {
+    status = { ...status, ...patch };
+    handlers.onStatus(status);
+  };
+
+  const sendTo = (conn: DataConnection, m: PcToPhone): void => {
+    try {
+      if (conn.open) conn.send(m);
+    } catch {
+      /* a closing channel is cleaned up by its close handler */
+    }
+  };
+
+  const join = (conn: DataConnection, ref: { slot: Slot | null }, cid: string): void => {
+    if (ref.slot) return; // hello twice on the same channel
+    // The same phone (same cid) resumes its slot after a reload, lock or Wi-Fi drop.
+    const old = slots.find((s) => s.cid === cid);
+    if (old) {
+      slots.splice(slots.indexOf(old), 1);
+      try {
+        old.conn.close();
+      } catch {
+        /* already closed */
+      }
+    }
+    let slot = old ? old.slot : -1;
+    if (slot < 0) {
+      const used = new Set(slots.map((s) => s.slot));
+      slot = 0;
+      while (used.has(slot)) slot++;
+    }
+    if (slot >= NET.maxPhones) {
+      sendTo(conn, { v: 1, type: 'reject', seq: seq++, reason: 'full' });
+      setTimeout(() => conn.close(), 250);
+      return;
+    }
+    ref.slot = { cid, slot, conn };
+    slots.push(ref.slot);
+    sendTo(conn, { v: 1, type: 'welcome', seq: seq++, slot });
+    setStatus({
+      state: 'connected',
+      slot,
+      phones: slots.length,
+      message: `Telefono collegato · Posto ${slot + 1}`,
+    });
+  };
+
+  const onEventsData = (conn: DataConnection, ref: { slot: Slot | null }, raw: unknown): void => {
+    const msg = parseMessage(raw);
+    if (!msg) return;
+    if (msg.type === 'hello') join(conn, ref, msg.cid);
+    else if (msg.type === 'ping') sendTo(conn, { v: 1, type: 'pong', seq: msg.seq, t0: msg.t0, t1: nowMs() });
+    else if (msg.type === 'swing' && ref.slot) handlers.onSwing(msg.t);
+    // 'live' and PC-only messages are ignored on this channel.
+  };
+
+  const scheduleRetry = (): void => {
+    if (retryTimer || disposed) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      startPeer(true);
+    }, 5000);
+  };
+
+  const startPeer = (freshRoom: boolean): void => {
+    if (disposed) return;
+    if (peer) {
+      try {
+        peer.destroy();
+      } catch {
+        /* already destroyed */
+      }
+      peer = null;
+    }
+    slots.length = 0;
+    live.clear();
+    if (freshRoom) room = randomRoomId();
+    setStatus({
+      state: 'starting',
+      room,
+      controllerUrl: controllerUrl(room),
+      slot: null,
+      phones: 0,
+      message: 'Connessione al server di accoppiamento…',
+    });
+
+    let p: Peer;
+    try {
+      p = new Peer(room, { debug: 0 });
+    } catch {
+      setStatus({ state: 'unavailable', message: 'Accoppiamento non disponibile. Gioca con la tastiera.' });
+      scheduleRetry();
+      return;
+    }
+    peer = p;
+
+    p.on('open', () => {
+      if (peer !== p) return;
+      setStatus({ state: 'waiting', message: 'Inquadra il QR con la fotocamera del telefono.' });
+    });
+
+    p.on('connection', (conn) => {
+      if (peer !== p) return;
+      const meta = conn.metadata as { kind?: string } | undefined;
+      if (meta?.kind === 'live') {
+        // Unreliable unordered channel for live data. Nothing needs it on the PC yet.
+        live.add(conn);
+        const forget = (): void => void live.delete(conn);
+        conn.on('close', forget);
+        conn.on('error', forget);
+        return;
+      }
+      const ref: { slot: Slot | null } = { slot: null };
+      conn.on('data', (raw) => onEventsData(conn, ref, raw));
+      const onClose = (): void => {
+        if (!ref.slot) return;
+        const i = slots.indexOf(ref.slot);
+        if (i >= 0) slots.splice(i, 1);
+        ref.slot = null;
+        if (peer !== p) return;
+        if (slots.length > 0) {
+          const last = slots[slots.length - 1];
+          setStatus({ phones: slots.length, slot: last.slot, message: `Telefono collegato · Posto ${last.slot + 1}` });
+        } else {
+          setStatus({ state: 'waiting', slot: null, phones: 0, message: 'Telefono scollegato. Inquadra di nuovo il QR.' });
+        }
+      };
+      conn.on('close', onClose);
+      conn.on('error', onClose);
+    });
+
+    p.on('disconnected', () => {
+      if (peer !== p || disposed) return;
+      try {
+        p.reconnect();
+      } catch {
+        startPeer(true);
+      }
+    });
+
+    p.on('error', (err) => {
+      if (peer !== p) return;
+      const type = (err as { type?: string }).type;
+      if (type === 'unavailable-id') {
+        startPeer(true);
+        return;
+      }
+      if (type === 'peer-unavailable') return; // someone tried to connect to a phone id; ignore
+      setStatus({
+        state: 'unavailable',
+        message: 'Server di accoppiamento non raggiungibile. Gioca con la tastiera: riprovo tra poco.',
+      });
+      scheduleRetry();
+    });
+  };
+
+  startPeer(false);
+
+  return {
+    status: () => status,
+    sendState(part) {
+      if (slots.length === 0) return;
+      const m: StateMessage = { v: 1, type: 'state', seq: seq++, ...part };
+      for (const s of slots) sendTo(s.conn, m);
+    },
+    dispose() {
+      disposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+      try {
+        peer?.destroy();
+      } catch {
+        /* already destroyed */
+      }
+      peer = null;
+      slots.length = 0;
+      live.clear();
+    },
+  };
+}

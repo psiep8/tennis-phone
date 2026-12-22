@@ -1,14 +1,19 @@
-// Entry point: collect input, step the sim with a fixed accumulator, then render interpolated.
+// Entry point: collect input (keyboard + phone), step the sim with a fixed accumulator, then render interpolated.
 import * as THREE from 'three';
 import './style.css';
 import { DT } from './sim/ball.ts';
 import { drainEvents, newRally, stepRally, type RallyEvent } from './sim/rally.ts';
+import { RewindBuffer } from './sim/rewind.ts';
 import { createStage } from './render/scene.ts';
 import { createCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
 import { createKeyboard } from './input/keyboard.ts';
-import { createHud } from './ui/hud.ts';
+import { createHud, feedbackForEvent, type FeedbackTone } from './ui/hud.ts';
+import { createPairing } from './ui/pairing.ts';
+import { createLink } from './net/link.ts';
+import { nowMs } from './net/clock.ts';
+import { NET, PLAYER } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -19,33 +24,74 @@ const ballView = createBallView(stage.scene);
 const playerView = createPlayerView(stage.scene);
 const keys = createKeyboard();
 const hud = createHud();
+const pairing = createPairing();
 
 const rally = newRally((Date.now() >>> 0) || 1);
+const rewind = new RewindBuffer();
 const MAX_STEPS = 12;
+
+// Swing peaks from the phone, on the PC clock (ms). They are judged at their peak time below.
+const phonePeaks: number[] = [];
+const link = createLink({
+  onSwing: (t) => phonePeaks.push(t),
+  onStatus: (s) =>
+    pairing.update({
+      state: s.state,
+      room: s.room,
+      controllerUrl: s.controllerUrl,
+      phones: s.phones,
+      slot: s.slot,
+      message: s.message,
+    }),
+});
 
 const timer = new THREE.Timer();
 timer.connect(document);
 let acc = 0;
 let pendingSwing = false;
+let pendingLead = 0;
+let stateSentAt = -Infinity;
+
+const sendFeedback = (text: string | null, tone: FeedbackTone | 'none'): void => {
+  link.sendState({ rally: rally.rally, best: rally.best, speedKmh: rally.lastSpeedKmh, text, tone });
+  stateSentAt = nowMs();
+};
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, rally });
+  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, rally, rewind, link });
 }
 
 stage.renderer.setAnimationLoop(() => {
   timer.update();
   const frameDt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
-  if (keys.consumeSwing()) pendingSwing = true;
-
-  acc += frameDt;
-  let steps = 0;
-  while (acc >= DT && steps < MAX_STEPS) {
-    const swing = pendingSwing;
-    pendingSwing = false;
-    stepRally(rally, { move: keys.move(), swing }, DT);
-    acc -= DT;
-    steps++;
+  const frameWall = nowMs();
+  if (keys.consumeSwing()) {
+    pendingSwing = true;
+    pendingLead = 0;
   }
+
+  // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
+  while (phonePeaks.length > 0) {
+    const peak = phonePeaks.shift()!;
+    const res = rewind.applySwingAt(rally, peak, nowMs(), NET.rewindMs);
+    if (res !== 'applied') {
+      pendingSwing = true;
+      pendingLead = PLAYER.swing.contactSweet;
+    }
+  }
+
+  const accStart = acc + frameDt;
+  let steps = 0;
+  while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
+    const input = { move: keys.move(), swing: pendingSwing, swingLead: pendingLead };
+    pendingSwing = false;
+    pendingLead = 0;
+    stepRally(rally, input, DT);
+    steps++;
+    // Wall time at the end of this step, for the rewind history.
+    rewind.record(frameWall - (accStart - steps * DT) * 1000, input, rally);
+  }
+  acc = accStart - steps * DT;
   if (steps === MAX_STEPS) acc = 0;
 
   // Render between the previous and current sim state.
@@ -58,5 +104,12 @@ stage.renderer.setAnimationLoop(() => {
   const events: RallyEvent[] = drainEvents(rally);
   hud.onEvents(events);
   hud.update(rally);
+
+  // Tell the phone the score and the last feedback (heartbeat has no text, so it never re-triggers feedback).
+  let fb: { text: string; tone: FeedbackTone } | null = null;
+  for (const e of events) fb = feedbackForEvent(e) ?? fb;
+  if (fb) sendFeedback(fb.text, fb.tone);
+  else if (nowMs() - stateSentAt >= NET.stateMs) sendFeedback(null, 'none');
+
   stage.renderer.render(stage.scene, stage.camera);
 });

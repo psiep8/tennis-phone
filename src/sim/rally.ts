@@ -18,7 +18,29 @@ export type RallyEvent =
   | { type: 'out' }
   | { type: 'miss'; reason: 'double' | 'passed' };
 
-export type RallyInput = { move: -1 | 0 | 1; swing: boolean };
+export type RallyInput = {
+  move: -1 | 0 | 1;
+  swing: boolean;
+  /** swingT when the swing starts (seconds). Keyboard: 0. Phone: contactSweet so the peak meets the ball. */
+  swingLead?: number;
+};
+
+export type RallySnapshot = {
+  t: number;
+  rngState: number;
+  phase: Phase;
+  ball: Ball;
+  feedTimer: number;
+  bounces: number;
+  playerZ: number;
+  swingT: number;
+  rally: number;
+  best: number;
+  hits: number;
+  lastLabel: HitLabel | null;
+  lastSpeedKmh: number;
+  eventSeq: number; // total events emitted so far, used to drop duplicates after a rewind
+};
 
 export type RallyState = {
   t: number;
@@ -36,10 +58,20 @@ export type RallyState = {
   lastLabel: HitLabel | null;
   lastSpeedKmh: number;
   events: RallyEvent[];
+  eventSeq: number;
 };
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const cloneBall = (b: Ball): Ball => ({ p: { ...b.p }, v: { ...b.v }, w: { ...b.w } });
+const copyBall = (dst: Ball, src: Ball): void => {
+  dst.p.x = src.p.x; dst.p.y = src.p.y; dst.p.z = src.p.z;
+  dst.v.x = src.v.x; dst.v.y = src.v.y; dst.v.z = src.v.z;
+  dst.w.x = src.w.x; dst.w.y = src.w.y; dst.w.z = src.w.z;
+};
+const emit = (s: RallyState, e: RallyEvent): void => {
+  s.events.push(e);
+  s.eventSeq++;
+};
 
 /** Lines are in: the ball is in if its contact patch touches the line. */
 export function isInSingles(x: number, z: number): boolean {
@@ -64,7 +96,63 @@ export function newRally(seed = 1): RallyState {
     lastLabel: null,
     lastSpeedKmh: 0,
     events: [],
+    eventSeq: 0,
   };
+}
+
+/** Copy the whole simulation state into `out` (or a new snapshot) for rollback. */
+export function saveRally(s: RallyState, out?: RallySnapshot): RallySnapshot {
+  const o: RallySnapshot =
+    out ?? {
+      t: 0,
+      rngState: 0,
+      phase: 'waiting',
+      ball: cloneBall(s.ball),
+      feedTimer: 0,
+      bounces: 0,
+      playerZ: 0,
+      swingT: -1,
+      rally: 0,
+      best: 0,
+      hits: 0,
+      lastLabel: null,
+      lastSpeedKmh: 0,
+      eventSeq: 0,
+    };
+  o.t = s.t;
+  o.rngState = s.rng.state;
+  o.phase = s.phase;
+  copyBall(o.ball, s.ball);
+  o.feedTimer = s.feedTimer;
+  o.bounces = s.bounces;
+  o.playerZ = s.playerZ;
+  o.swingT = s.swingT;
+  o.rally = s.rally;
+  o.best = s.best;
+  o.hits = s.hits;
+  o.lastLabel = s.lastLabel;
+  o.lastSpeedKmh = s.lastSpeedKmh;
+  o.eventSeq = s.eventSeq;
+  return o;
+}
+
+/** Restore a snapshot saved by saveRally. The event queue is left to the caller (see RewindBuffer). */
+export function loadRally(s: RallyState, snap: RallySnapshot): void {
+  s.t = snap.t;
+  s.rng.state = snap.rngState;
+  s.phase = snap.phase;
+  copyBall(s.ball, snap.ball);
+  copyBall(s.prev, snap.ball);
+  s.feedTimer = snap.feedTimer;
+  s.bounces = snap.bounces;
+  s.playerZ = snap.playerZ;
+  s.swingT = snap.swingT;
+  s.rally = snap.rally;
+  s.best = snap.best;
+  s.hits = snap.hits;
+  s.lastLabel = snap.lastLabel;
+  s.lastSpeedKmh = snap.lastSpeedKmh;
+  s.eventSeq = snap.eventSeq;
 }
 
 /** Hand the collected events to the presentation layer and clear the queue. */
@@ -96,7 +184,7 @@ function feed(s: RallyState): void {
   s.phase = 'incoming';
   s.bounces = 0;
   s.rally = 0;
-  s.events.push({ type: 'feed' });
+  emit(s, { type: 'feed' });
 }
 
 function hit(s: RallyState): void {
@@ -131,7 +219,7 @@ function hit(s: RallyState): void {
   s.best = Math.max(s.best, s.rally);
   s.lastLabel = label;
   s.lastSpeedKmh = Math.round(Math.hypot(s.ball.v.x, s.ball.v.z) * 3.6);
-  s.events.push({ type: 'hit', quality: q, label, speedKmh: s.lastSpeedKmh });
+  emit(s, { type: 'hit', quality: q, label, speedKmh: s.lastSpeedKmh });
 }
 
 function endPoint(s: RallyState): void {
@@ -164,8 +252,8 @@ export function stepRally(s: RallyState, input: RallyInput, dt = DT): void {
     if (s.swingT > PLAYER.swing.duration) s.swingT = -1;
   }
   if (input.swing && s.swingT < 0) {
-    s.swingT = 0;
-    s.events.push({ type: 'swing' });
+    s.swingT = input.swingLead ?? 0;
+    emit(s, { type: 'swing' });
   }
   const sw = PLAYER.swing;
   const swinging = s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd;
@@ -184,13 +272,13 @@ export function stepRally(s: RallyState, input: RallyInput, dt = DT): void {
     if (bounced) {
       s.bounces++;
       if (s.bounces >= 2) {
-        s.events.push({ type: 'miss', reason: 'double' });
+        emit(s, { type: 'miss', reason: 'double' });
         endPoint(s);
         return;
       }
     }
     if (b.p.x < PLAYER.x - FEED.behind) {
-      s.events.push({ type: 'miss', reason: 'passed' });
+      emit(s, { type: 'miss', reason: 'passed' });
       endPoint(s);
       return;
     }
@@ -210,8 +298,8 @@ export function stepRally(s: RallyState, input: RallyInput, dt = DT): void {
 
   if (s.phase === 'returned') {
     if (bounced) {
-      if (b.p.x > 0 && isInSingles(b.p.x, b.p.z)) s.events.push({ type: 'in' });
-      else s.events.push({ type: 'out' });
+      if (b.p.x > 0 && isInSingles(b.p.x, b.p.z)) emit(s, { type: 'in' });
+      else emit(s, { type: 'out' });
       endPoint(s);
     }
     return;

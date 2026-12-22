@@ -15,6 +15,21 @@
       <div id="speed"></div>
       <div id="message" data-tone="good" aria-live="polite"></div>
       <div id="hint">← → muoviti · Spazio colpisci poco prima che la palla arrivi</div>
+      <section id="pair" data-state="starting" aria-label="Collegamento telefono">
+        <button id="pair-toggle" type="button" aria-expanded="true">
+          <span id="pair-dot" aria-hidden="true"></span>
+          <span id="pair-title">Telefono</span>
+        </button>
+        <div id="pair-body">
+          <div class="pair-wait">
+            <canvas id="qr" width="200" height="200" aria-label="Codice QR per collegare il telefono"></canvas>
+            <p class="pair-step">Inquadra il QR con la fotocamera del telefono, poi tocca «Attiva i sensori».</p>
+            <p id="pair-code">Codice <strong id="pair-code-value">—</strong></p>
+            <p id="pair-url"></p>
+          </div>
+          <p id="pair-status" aria-live="polite">Avvio…</p>
+        </div>
+      </section>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

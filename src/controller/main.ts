@@ -1,0 +1,345 @@
+// Phone controller page: pair with the PC, calibrate with 3 practice swings, send swing events.
+// Fallback without gyroscope: swipe on the screen. Sensors are optional; the PC always accepts the keyboard.
+import './style.css';
+import { SWING } from '../config.ts';
+import { nowMs } from '../net/clock.ts';
+import type { StateMessage, Tone } from '../net/protocol.ts';
+import { createPhoneLink, type PhoneLink, type PhoneStatus } from '../net/phone.ts';
+import { SwingDetector, swipeSwing, type MotionSample, type SwingEvent } from './swing.ts';
+import { listenMotion, requestMotionPermission, type MotionListener } from './sensors.ts';
+import { beep, unlockSound, vibrate } from './sound.ts';
+
+const $ = <T extends HTMLElement>(sel: string): T => document.querySelector<T>(sel)!;
+
+const connEl = $<HTMLElement>('#conn');
+const feedbackEl = $<HTMLElement>('#feedback');
+const fillEl = $<HTMLElement>('#power-fill');
+const shotEl = $<HTMLElement>('#shot');
+const rallyEl = $<HTMLElement>('#rally');
+const bestEl = $<HTMLElement>('#best');
+const speedEl = $<HTMLElement>('#speed');
+const gestureEl = $<HTMLElement>('#gesture');
+const startBtn = $<HTMLButtonElement>('#start');
+const swipeBtn = $<HTMLButtonElement>('#swipe-mode');
+const hintEl = $<HTMLElement>('#hint');
+const debugInfoEl = $<HTMLElement>('#debug-info');
+const downloadBtn = $<HTMLButtonElement>('#debug-download');
+const clearBtn = $<HTMLButtonElement>('#debug-clear');
+
+const SHOT_NAMES: Record<SwingEvent['shot'], string> = {
+  topspin: 'Topspin',
+  slice: 'Slice',
+  flat: 'Piatto',
+  lob: 'Palloncino',
+  drop: 'Palla corta',
+};
+const TONE_BEEP: Record<Tone, number> = { perfect: 990, good: 740, weak: 520, bad: 260, none: 0 };
+const TONE_VIBE: Record<Tone, number | number[]> = { perfect: [25, 30, 50], good: 35, weak: 25, bad: [50, 40, 50], none: 0 };
+
+type Mode = 'idle' | 'calibrating' | 'playing' | 'swipe';
+
+const room = new URLSearchParams(location.search).get('room') ?? '';
+const detector = new SwingDetector();
+const calibPeaks: number[] = [];
+let mode: Mode = 'idle';
+let calibrated = false;
+let paired = false;
+let link: PhoneLink | null = null;
+let motionListener: MotionListener | null = null;
+let sensorTimer: ReturnType<typeof setInterval> | null = null;
+let watchdog: ReturnType<typeof setTimeout> | null = null;
+let hideTimer: ReturnType<typeof setTimeout> | null = null;
+let motionSamples = 0;
+let liveSentAt = 0;
+let powerHoldUntil = 0;
+let wakeLock: { release(): Promise<void> } | null = null;
+const debugSamples: MotionSample[] = [];
+const debugSwings: (SwingEvent & { pcT: number | null })[] = [];
+
+function getCid(): string {
+  try {
+    const key = 'tp-cid';
+    let v = localStorage.getItem(key);
+    if (!v) {
+      v = Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(key, v);
+    }
+    return v;
+  } catch {
+    return 'c' + Math.random().toString(36).slice(2, 10);
+  }
+}
+
+function setConn(text: string, state: string): void {
+  connEl.textContent = text;
+  connEl.dataset.state = state;
+}
+
+function updateHint(): void {
+  if (!room) {
+    hintEl.textContent = 'Apri il link dal QR mostrato sul PC.';
+    return;
+  }
+  if (mode === 'idle') {
+    hintEl.textContent = paired ? 'Tocca «Attiva i sensori» e fai 3 prove di swing.' : 'Tocca «Attiva i sensori»: intanto cerco il PC.';
+  } else if (mode === 'calibrating') {
+    hintEl.textContent = `Fai ${SWING.calibrationSwings} prove di swing (${calibPeaks.length}/${SWING.calibrationSwings}).`;
+  } else if (mode === 'playing') {
+    hintEl.textContent = paired ? 'Colpisci quando arriva la palla.' : 'Telefono scollegato dal PC: riprovo…';
+  } else {
+    hintEl.textContent = 'Scivola verso l’alto per colpire, verso il basso per lo slice.';
+  }
+}
+
+function setPower(v: number, hold: boolean): void {
+  const t = nowMs();
+  if (!hold && t < powerHoldUntil) return;
+  if (hold) powerHoldUntil = t + 800;
+  const p = Math.max(0, Math.min(1, v));
+  fillEl.style.transform = `scaleX(${p.toFixed(3)})`;
+}
+
+function showFeedback(text: string, tone: Tone): void {
+  feedbackEl.textContent = text;
+  feedbackEl.dataset.tone = tone;
+  feedbackEl.classList.remove('show');
+  void feedbackEl.offsetWidth;
+  feedbackEl.classList.add('show');
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => feedbackEl.classList.remove('show'), 1100);
+  vibrate(TONE_VIBE[tone]);
+  const f = TONE_BEEP[tone];
+  if (f > 0) beep(f, tone === 'perfect' ? 90 : 60, 0.08);
+}
+
+async function acquireWakeLock(): Promise<void> {
+  try {
+    const nav = navigator as Navigator & {
+      wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> };
+    };
+    // Re-request after a screen lock or tab switch: drop the old lock first.
+    if (wakeLock) {
+      await wakeLock.release().catch(() => undefined);
+      wakeLock = null;
+    }
+    wakeLock = (await nav.wakeLock?.request('screen')) ?? null;
+  } catch {
+    wakeLock = null; // not supported or not allowed
+  }
+}
+
+function stopSensors(): void {
+  motionListener?.stop();
+  motionListener = null;
+  if (sensorTimer) clearInterval(sensorTimer);
+  sensorTimer = null;
+  if (watchdog) clearTimeout(watchdog);
+  watchdog = null;
+}
+
+function handleSwing(ev: SwingEvent): void {
+  setPower(ev.power, true);
+  if (mode === 'calibrating') {
+    calibPeaks.push(ev.peakRate);
+    vibrate(15);
+    beep(520, 40);
+    shotEl.textContent = `Prova ${calibPeaks.length}/${SWING.calibrationSwings}`;
+    if (calibPeaks.length >= SWING.calibrationSwings) {
+      const avg = calibPeaks.reduce((a, b) => a + b, 0) / calibPeaks.length;
+      detector.setPowerReference(avg * SWING.calibrationScale);
+      calibrated = true;
+      mode = 'playing';
+      shotEl.textContent = 'Pronto!';
+      vibrate([20, 40, 60]);
+      beep(880, 90);
+    }
+    updateHint();
+    return;
+  }
+  if (mode !== 'playing' && mode !== 'swipe') return;
+  const off = link?.clock.offset() ?? null;
+  link?.sendSwing({
+    tPeak: ev.tPeak,
+    power: ev.power,
+    direction: ev.direction,
+    elevation: ev.elevation,
+    faceRoll: ev.faceRoll,
+    shot: ev.shot,
+  });
+  debugSwings.push({ ...ev, pcT: off === null ? null : ev.tPeak + off });
+  if (debugSwings.length > 20) debugSwings.shift();
+  shotEl.textContent = `${SHOT_NAMES[ev.shot]} · ${Math.round(ev.power * 100)}%`;
+  vibrate(25);
+  beep(320, 35, 0.05);
+}
+
+function startSensors(): void {
+  stopSensors();
+  motionSamples = 0;
+  motionListener = listenMotion((m) => {
+    const sample: MotionSample = { t: nowMs(), ...m };
+    motionSamples++;
+    debugSamples.push(sample);
+    if (debugSamples.length > 240) debugSamples.shift();
+    const ev = detector.push(sample);
+    if (ev) handleSwing(ev);
+    const live = Math.min(1, detector.lastRate / detector.powerReference);
+    setPower(live, false);
+    if (sample.t - liveSentAt >= 50 && link) {
+      liveSentAt = sample.t;
+      link.sendLive(live); // unreliable channel: live power only
+    }
+  });
+  sensorTimer = setInterval(() => {
+    const ev = detector.flush(nowMs());
+    if (ev) handleSwing(ev);
+  }, 40);
+  watchdog = setTimeout(() => {
+    watchdog = null;
+    if (mode !== 'swipe' && motionSamples === 0) {
+      enableSwipe('Non ricevo dati dai sensori: scivola sullo schermo per colpire.', false);
+    }
+  }, 3000);
+}
+
+function enableSwipe(reason: string, canReturn: boolean): void {
+  stopSensors();
+  mode = 'swipe';
+  startBtn.hidden = true;
+  swipeBtn.hidden = !canReturn;
+  swipeBtn.textContent = 'Usa i sensori';
+  shotEl.textContent = '';
+  setPower(0, true);
+  hintEl.textContent = reason;
+  vibrate(15);
+}
+
+async function onStart(): Promise<void> {
+  unlockSound();
+  if (!room || mode === 'playing' || mode === 'calibrating') return;
+  const perm = await requestMotionPermission();
+  if (perm !== 'granted') {
+    startBtn.hidden = true;
+    enableSwipe(perm === 'denied' ? 'Permesso sensori negato: scivola sullo schermo per colpire.' : 'Sensori non disponibili: scivola sullo schermo per colpire.', false);
+    return;
+  }
+  startSensors();
+  void acquireWakeLock();
+  if (!calibrated) calibPeaks.length = 0;
+  mode = calibrated ? 'playing' : 'calibrating';
+  startBtn.hidden = true;
+  swipeBtn.hidden = false;
+  swipeBtn.textContent = 'Usa le scivolate';
+  shotEl.textContent = '';
+  setPower(0, true);
+  beep(520, 60);
+  updateHint();
+}
+
+// --- Swipe fallback (pointer drag on the gesture area) ---
+let drag: { id: number; x: number; y: number; t: number } | null = null;
+gestureEl.addEventListener('pointerdown', (e) => {
+  unlockSound();
+  if (mode !== 'swipe') return;
+  try {
+    gestureEl.setPointerCapture(e.pointerId);
+  } catch {
+    /* pointer already released or synthetic */
+  }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: nowMs() };
+});
+gestureEl.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dist = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+  const dt = Math.max(1, nowMs() - drag.t);
+  setPower(Math.min(1, dist / dt / SWING.swipeSpeedMax), false);
+});
+gestureEl.addEventListener('pointerup', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dt = nowMs() - drag.t;
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  drag = null;
+  const ev = swipeSwing(dx, dy, dt, nowMs());
+  if (ev) handleSwing(ev);
+  else setPower(0, true);
+});
+gestureEl.addEventListener('pointercancel', () => {
+  drag = null;
+});
+
+// --- Buttons and debug tools ---
+startBtn.addEventListener('click', () => void onStart());
+swipeBtn.addEventListener('click', () => {
+  if (mode === 'swipe') void onStart();
+  else enableSwipe('Scivola sullo schermo per colpire.', true);
+});
+window.addEventListener('pointerdown', () => unlockSound(), { passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && mode !== 'idle') void acquireWakeLock();
+});
+downloadBtn.addEventListener('click', () => {
+  const log = {
+    v: 1,
+    at: new Date().toISOString(),
+    ua: navigator.userAgent,
+    room,
+    powerRef: detector.powerReference,
+    swings: debugSwings,
+    samples: debugSamples,
+  };
+  const blob = new Blob([JSON.stringify(log)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `tennis-swing-log-${Date.now()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+clearBtn.addEventListener('click', () => {
+  debugSwings.length = 0;
+  debugSamples.length = 0;
+});
+setInterval(() => {
+  debugInfoEl.textContent = `stato: ${mode} · campioni: ${motionSamples} · rif. potenza: ${Math.round(detector.powerReference)} °/s · swing: ${debugSwings.length} · ora PC: ${link?.clock.offset() === null ? '—' : Math.round(link?.clock.offset() ?? 0)} ms`;
+}, 500);
+
+// --- Pairing with the PC ---
+function onStatus(status: PhoneStatus, detail?: string): void {
+  paired = status === 'paired';
+  if (status === 'paired') {
+    connEl.dataset.state = 'paired';
+  } else if (status === 'connecting') {
+    setConn('Connessione…', 'connecting');
+  } else if (status === 'waiting') {
+    setConn('Cerco il PC…', 'waiting');
+  } else if (status === 'reconnecting') {
+    setConn('Riconnessione…', 'reconnecting');
+  } else {
+    setConn('Già 2 telefoni collegati', 'rejected');
+  }
+  connEl.title = detail ?? '';
+  updateHint();
+}
+
+function onWelcome(slot: number): void {
+  paired = true;
+  setConn(`Posto ${slot + 1} · collegato`, 'paired');
+  updateHint();
+}
+
+function onState(s: StateMessage): void {
+  rallyEl.textContent = String(s.rally);
+  bestEl.textContent = String(s.best);
+  speedEl.textContent = s.speedKmh > 0 ? `${s.speedKmh} km/h` : '';
+  if (s.text !== null && s.tone !== 'none') showFeedback(s.text, s.tone);
+}
+
+if (room) {
+  link = createPhoneLink(room, getCid(), { onStatus, onWelcome, onState });
+  setConn('Connessione…', 'connecting');
+} else {
+  startBtn.disabled = true;
+  swipeBtn.disabled = true;
+  setConn('Senza stanza', 'waiting');
+}
+updateHint();

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0e1420" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Tennis Phone — Telecomando</title>
+  </head>
+  <body class="controller">
+    <main id="ctrl">
+      <header id="ctrl-head">
+        <h1>Telefono</h1>
+        <span id="conn" data-state="connecting">Connessione…</span>
+      </header>
+      <p id="safety">Fai spazio intorno a te e tieni il telefono saldo.</p>
+
+      <section id="gesture" aria-label="Area di gioco">
+        <div id="feedback" data-tone="none" aria-live="polite"></div>
+        <div id="power" aria-hidden="true"><div id="power-fill"></div></div>
+        <p id="shot"></p>
+      </section>
+
+      <section id="score" aria-label="Punteggio">
+        <span>Serie <strong id="rally">0</strong></span>
+        <span>Record <strong id="best">0</strong></span>
+        <span id="speed"></span>
+      </section>
+
+      <div id="actions">
+        <button id="start" type="button">Attiva i sensori</button>
+        <button id="swipe-mode" type="button" class="link">Usa le scivolate</button>
+      </div>
+      <p id="hint" aria-live="polite"></p>
+
+      <details id="debug-box">
+        <summary>Debug</summary>
+        <p id="debug-info"></p>
+        <button id="debug-download" type="button">Scarica log swing</button>
+        <button id="debug-clear" type="button">Azzera log</button>
+      </details>
+    </main>
+    <script type="module" src="/src/controller/main.ts"></script>
+  </body>
+</html>

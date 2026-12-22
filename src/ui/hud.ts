@@ -1,12 +1,15 @@
 // DOM heads-up display: rally streak, best streak, last ball speed and short messages.
 import type { RallyEvent, RallyState } from '../sim/rally.ts';
 
+export type FeedbackTone = 'perfect' | 'good' | 'weak' | 'bad';
+export type Feedback = { text: string; tone: FeedbackTone };
+
 export type Hud = {
   onEvents(events: RallyEvent[]): void;
   update(s: RallyState): void;
 };
 
-const MESSAGES: Record<string, { text: string; tone: string }> = {
+const MESSAGES: Record<string, Feedback> = {
   perfect: { text: 'Perfetto!', tone: 'perfect' },
   good: { text: 'Buono', tone: 'good' },
   weak: { text: 'Debole', tone: 'weak' },
@@ -14,6 +17,15 @@ const MESSAGES: Record<string, { text: string; tone: string }> = {
   out: { text: 'Fuori!', tone: 'bad' },
   miss: { text: 'Mancato', tone: 'bad' },
 };
+
+/** Short text and tone for a game event: shown on the PC HUD and sent to the phone. */
+export function feedbackForEvent(e: RallyEvent): Feedback | null {
+  if (e.type === 'hit') return MESSAGES[e.label] ?? null;
+  if (e.type === 'in') return MESSAGES.in;
+  if (e.type === 'out') return MESSAGES.out;
+  if (e.type === 'miss') return MESSAGES.miss;
+  return null;
+}
 
 export function createHud(): Hud {
   const rallyEl = document.querySelector<HTMLElement>('#rally')!;
@@ -38,10 +50,8 @@ export function createHud(): Hud {
   return {
     onEvents(events) {
       for (const e of events) {
-        if (e.type === 'hit') show(MESSAGES[e.label].text, MESSAGES[e.label].tone);
-        else if (e.type === 'in') show(MESSAGES.in.text, MESSAGES.in.tone);
-        else if (e.type === 'out') show(MESSAGES.out.text, MESSAGES.out.tone);
-        else if (e.type === 'miss') show(MESSAGES.miss.text, MESSAGES.miss.tone);
+        const f = feedbackForEvent(e);
+        if (f) show(f.text, f.tone);
       }
     },
     update(s) {

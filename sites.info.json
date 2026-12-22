@@ -1,0 +1,5 @@
+{
+  "siteId": "ab24c394-cc73-473b-a56a-611aef9797a1",
+  "name": "tennis-phone",
+  "note": "Preview host for the phone controller test. Build first (npm run build), then deploy sites.manifest.json."
+}
