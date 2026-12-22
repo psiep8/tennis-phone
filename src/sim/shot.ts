@@ -1,6 +1,7 @@
 // Solved shots: find a launch velocity that lands the real ball sim on a target spot.
 // Given contact point, target, speed and spin: bisection on elevation, then correct azimuth.
-import { SURFACES, step, type Ball, type Vec3 } from './ball.ts';
+import { SURFACES, stepWithNet, type Ball, type NetSpec, type Vec3 } from './ball.ts';
+import { NET_SPEC } from '../config.ts';
 
 export type SurfaceName = keyof typeof SURFACES;
 
@@ -23,17 +24,20 @@ function launch(azimuth: number, elevation: number, speed: number): Vec3 {
   return { x: h * Math.cos(azimuth), y: Math.sin(elevation) * speed, z: h * Math.sin(azimuth) };
 }
 
-/** First bounce point of the real ball sim for a launch; null if the ball never lands. */
+/** First bounce point of the real ball sim for a launch (net included); null if the ball never lands or the net stops it. */
 export function predictBounce(
   contact: Vec3,
   v: Vec3,
   spin: Vec3,
   surface: SurfaceName,
+  net: NetSpec = NET_SPEC,
 ): { x: number; z: number } | null {
   const b: Ball = { p: { ...contact }, v: { ...v }, w: { ...spin } };
   const s = SURFACES[surface];
   for (let i = 0; i < MAX_STEPS; i++) {
-    if (step(b, s)) return { x: b.p.x, z: b.p.z };
+    const r = stepWithNet(b, s, net);
+    if (r.net === 'net') return null; // the net body stops it: it never lands in
+    if (r.bounced) return { x: b.p.x, z: b.p.z };
     if (Math.abs(b.p.x) > 80 || Math.abs(b.p.z) > 50) return null;
   }
   return null;

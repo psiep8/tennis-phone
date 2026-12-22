@@ -91,3 +91,86 @@ export function step(ball: Ball, surface: Surface, dt = DT): boolean {
   }
   return false;
 }
+
+// --- Net ---
+export type NetSpec = {
+  halfWidth: number;
+  centreHeight: number;
+  postHeight: number;
+  bandHeight: number;
+  cordKeepMin: number;
+  cordKeepMax: number;
+  cordPopMin: number;
+  cordPopMax: number;
+  cordSideMax: number;
+  bodyRebound: number;
+  bodyDamp: number;
+};
+
+export type NetHit = 'none' | 'cord' | 'net';
+
+/** Height of the top of the net (tape included) at lateral position z: parabolic from posts to centre. */
+export function netHeight(z: number, net: NetSpec): number {
+  const u = z / net.halfWidth;
+  return net.centreHeight + (net.postHeight - net.centreHeight) * u * u + net.bandHeight;
+}
+
+/** Ball crossed the plane x = 0 during this step: check the net. rnd is called only on a net cord. */
+function netCrossing(ball: Ball, net: NetSpec, p0x: number, p0y: number, p0z: number, rnd: () => number): NetHit {
+  const dx = ball.p.x - p0x;
+  if (dx === 0) return 'none';
+  const f = -p0x / dx; // fraction of the step where x = 0
+  if (f <= 0 || f > 1) return 'none';
+  const yc = p0y + (ball.p.y - p0y) * f;
+  const zc = p0z + (ball.p.z - p0z) * f;
+  if (Math.abs(zc) > net.halfWidth) return 'none'; // around the post
+  const top = netHeight(zc, net);
+  if (yc > top + BALL_RADIUS) return 'none'; // cleared the net
+  const side = p0x < 0 ? -1 : 1; // side the ball came from
+  if (yc >= top - net.bandHeight) {
+    // Net cord: clip the top tape. Keep 15-35% of the speed, small seeded pop and deflection.
+    const keep = net.cordKeepMin + (net.cordKeepMax - net.cordKeepMin) * rnd();
+    const pop = net.cordPopMin + (net.cordPopMax - net.cordPopMin) * rnd();
+    const kick = (rnd() * 2 - 1) * net.cordSideMax;
+    ball.v.x *= keep;
+    ball.v.y = Math.max(ball.v.y * keep, 0) + pop;
+    ball.v.z = ball.v.z * keep + kick;
+    ball.w.x *= keep;
+    ball.w.y *= keep;
+    ball.w.z *= keep;
+    ball.p.x = -side * (BALL_RADIUS + 0.002); // just past the net
+    ball.p.y = Math.max(yc, BALL_RADIUS);
+    ball.p.z = zc;
+    return 'cord';
+  }
+  // Net body: the ball dies on the hitter's side.
+  ball.v.x = side * Math.abs(ball.v.x) * net.bodyRebound;
+  ball.v.y *= net.bodyDamp;
+  ball.v.z *= net.bodyDamp;
+  ball.w.x *= net.bodyDamp;
+  ball.w.y *= net.bodyDamp;
+  ball.w.z *= net.bodyDamp;
+  ball.p.x = side * (BALL_RADIUS + 0.002);
+  ball.p.y = Math.max(yc, BALL_RADIUS);
+  ball.p.z = zc;
+  return 'net';
+}
+
+/** Advance one fixed step with the net in the middle (swept test from the previous position). */
+export function stepWithNet(
+  ball: Ball,
+  surface: Surface,
+  net: NetSpec,
+  rnd: () => number = () => 0.5,
+  dt = DT,
+): { bounced: boolean; net: NetHit } {
+  const p0x = ball.p.x;
+  const p0y = ball.p.y;
+  const p0z = ball.p.z;
+  const bounced = step(ball, surface, dt);
+  let netHit: NetHit = 'none';
+  if ((p0x < 0 && ball.p.x >= 0) || (p0x > 0 && ball.p.x <= 0)) {
+    netHit = netCrossing(ball, net, p0x, p0y, p0z, rnd);
+  }
+  return { bounced, net: netHit };
+}

@@ -31,19 +31,26 @@ body {
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
-#score {
+#topleft {
   position: absolute;
   top: 2.2vh;
   left: 2.4vw;
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(6px, 1.1vh, 12px);
+  font-size: clamp(20px, 2.4vw, 42px);
+}
+
+#score {
+  display: flex;
   align-items: baseline;
   gap: 0.6em;
-  font-size: clamp(22px, 2.4vw, 42px);
 }
 
 #score span {
   opacity: 0.85;
-  font-size: 0.6em;
+  font-size: 0.55em;
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -57,6 +64,47 @@ body {
 
 #score strong + span {
   margin-left: 0.7em;
+}
+
+#server {
+  font-size: 0.55em;
+  line-height: 1;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+/* Serve timing bar: the needle sweeps toward the green zone at the sweet spot. */
+#serve {
+  position: relative;
+  width: clamp(180px, 22vw, 400px);
+  height: clamp(10px, 0.8vw, 16px);
+  border-radius: 999px;
+  background: rgba(8, 14, 24, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+#serve.hidden {
+  display: none;
+}
+
+#serve-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(88, 214, 141, 0.75);
+}
+
+#serve-fill {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: 0;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
 }
 
 #speed {

@@ -65,6 +65,70 @@ export const FEED = {
   behind: 1.2, // metres behind the player before the ball is lost
 } as const;
 
+// Net collision (physics) and match flow constants.
+export const NET_SPEC = {
+  halfWidth: COURT.doublesWidth / 2 + COURT.netPostOffset, // posts at z = +/-6.399
+  centreHeight: COURT.netCentre,
+  postHeight: COURT.netPost,
+  bandHeight: 0.055, // white top tape above the cord height
+  cordKeepMin: 0.15, // a net cord keeps 15-35% of the speed
+  cordKeepMax: 0.35,
+  cordPopMin: 0.4, // upward pop after clipping the tape (m/s)
+  cordPopMax: 1.2,
+  cordSideMax: 0.45, // seeded sideways deflection (m/s)
+  bodyRebound: 0.12, // fraction of speed sent back by the net body
+  bodyDamp: 0.2, // vertical and sideways speed kept after the net body
+} as const;
+
+export const SERVE = {
+  hitHeight: 2.3, // contact height of the serve (m)
+  z: 1.6, // server's lateral offset from the centre line (m)
+  receiveZ: 1.3, // receiver's starting lateral offset (m)
+  sweet: 0.85, // ideal swing time after the serve is ready (s)
+  window: 0.6, // timing score falls to zero this far from sweet (s)
+  speedMin: 17, // m/s at quality 0 (the solver needs a lofted arc from the 2.3 m contact)
+  speedMax: 23.5, // m/s at quality 1
+  topspin: 70, // rad/s
+  sidespin: 25,
+  targetXMin: 2.6, // aim inside the service box (box ends at 6.4 m)
+  targetXMax: 5.6,
+  aimZ: 1.9, // aim centre inside the correct half box
+  aimZSpread: 0.9,
+  errorX: 1.7, // metres of depth error at quality 0
+  errorZ: 1.35,
+  secondSafety: 0.35, // fraction of error removed on a second serve
+} as const;
+
+export const MATCH = {
+  pointPause: 1.7, // seconds the ball is dead between points
+  faultPause: 1.3,
+  gamePause: 2.2,
+  setPause: 2.8,
+  overPause: 6, // restart a new match after this
+} as const;
+
+export const AI = {
+  defaultDifficulty: 'normal',
+  serveSigma: 0.13, // serve quality noise
+  presets: {
+    easy: { speed: 3.8, accel: 7.5, reactionMs: 420, timingSigma: 0.055, aimErrorScale: 1.15, risk: 0.15, serveSkill: 0.55, serveDelay: 1.6 },
+    normal: { speed: 5.0, accel: 11, reactionMs: 300, timingSigma: 0.034, aimErrorScale: 0.85, risk: 0.3, serveSkill: 0.72, serveDelay: 1.3 },
+    hard: { speed: 6.2, accel: 15, reactionMs: 200, timingSigma: 0.022, aimErrorScale: 0.6, risk: 0.45, serveSkill: 0.86, serveDelay: 1.1 },
+  },
+  plan: {
+    depthDeep: 10.4,
+    depthMid: 8.4,
+    depthShort: 6.0,
+    depthSpread: 0.8,
+    crossZ: 2.9,
+    lineZ: 3.0,
+    middleZ: 0.7,
+    zSpread: 0.7,
+    riskZ: 3.9, // aiming close to the singles sideline
+    riskDepth: 11.1, // aiming close to the baseline
+  },
+} as const;
+
 export const NET = {
   roomPrefix: 'tp', // PeerJS room ids start with this; the phone finds the room in the QR link
   maxPhones: 2, // one phone = one player slot

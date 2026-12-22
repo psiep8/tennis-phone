@@ -15,8 +15,9 @@ const connEl = $<HTMLElement>('#conn');
 const feedbackEl = $<HTMLElement>('#feedback');
 const fillEl = $<HTMLElement>('#power-fill');
 const shotEl = $<HTMLElement>('#shot');
-const rallyEl = $<HTMLElement>('#rally');
-const bestEl = $<HTMLElement>('#best');
+const pointsEl = $<HTMLElement>('#points');
+const gamesEl = $<HTMLElement>('#games');
+const setsEl = $<HTMLElement>('#sets');
 const speedEl = $<HTMLElement>('#speed');
 const gestureEl = $<HTMLElement>('#gesture');
 const startBtn = $<HTMLButtonElement>('#start');
@@ -328,8 +329,9 @@ function onWelcome(slot: number): void {
 }
 
 function onState(s: StateMessage): void {
-  rallyEl.textContent = String(s.rally);
-  bestEl.textContent = String(s.best);
+  pointsEl.textContent = s.points;
+  gamesEl.textContent = s.games;
+  setsEl.textContent = s.sets;
   speedEl.textContent = s.speedKmh > 0 ? `${s.speedKmh} km/h` : '';
   if (s.text !== null && s.tone !== 'none') showFeedback(s.text, s.tone);
 }

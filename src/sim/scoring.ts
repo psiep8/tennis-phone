@@ -46,6 +46,17 @@ export function pointTo(m: Match, p: Player): Match {
   return n;
 }
 
+/** Serving side for the next point: 0 = right (deuce) court, 1 = left (ad) court. */
+export function serveSide(m: Match): 0 | 1 {
+  const played = m.points[0] + m.points[1];
+  if (m.tiebreak) {
+    // Tie-break: first point from the right, then two points ad, two deuce, and so on.
+    if (played === 0) return 0;
+    return (Math.floor((played + 1) / 2) % 2) as 0 | 1;
+  }
+  return (played % 2) as 0 | 1;
+}
+
 export function pointLabel(m: Match): string {
   const [a, b] = m.points;
   if (m.tiebreak) return `${a}-${b}`;

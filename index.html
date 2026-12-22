@@ -3,18 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tennis Phone — Allenamento</title>
+    <title>Tennis Phone — Partita</title>
   </head>
   <body>
     <canvas id="game" aria-label="Campo da tennis"></canvas>
     <div id="hud">
-      <div id="score">
-        <span>Serie</span><strong id="rally">0</strong>
-        <span>Record</span><strong id="best">0</strong>
+      <div id="topleft">
+        <div id="score">
+          <span>Punti</span><strong id="points">0-0</strong>
+          <span>Game</span><strong id="games">0-0</strong>
+          <span>Set</span><strong id="sets">0-0</strong>
+        </div>
+        <div id="server">Servizio: tu · 1°</div>
+        <div id="serve" class="hidden" aria-hidden="true"><div id="serve-zone"></div><div id="serve-fill"></div></div>
       </div>
       <div id="speed"></div>
       <div id="message" data-tone="good" aria-live="polite"></div>
-      <div id="hint">← → muoviti · Spazio colpisci poco prima che la palla arrivi</div>
+      <div id="hint">← → muoviti · Spazio per servire e colpire</div>
       <section id="pair" data-state="starting" aria-label="Collegamento telefono">
         <button id="pair-toggle" type="button" aria-expanded="true">
           <span id="pair-dot" aria-hidden="true"></span>

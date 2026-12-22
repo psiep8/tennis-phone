@@ -161,6 +161,16 @@ body.controller {
   font-variant-numeric: tabular-nums;
 }
 
+#score #points {
+  font-size: 1.45em;
+  font-weight: 800;
+  color: #ffe066;
+}
+
+#score span {
+  white-space: nowrap;
+}
+
 #actions {
   display: flex;
   flex-direction: column;

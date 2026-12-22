@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL_RADIUS, DT, SURFACES, step, bounce, type Ball } from '../src/sim/ball.ts';
+import { BALL_RADIUS, DT, SURFACES, step, bounce, stepWithNet, netHeight, type Ball } from '../src/sim/ball.ts';
 import { newMatch, pointTo, pointLabel, type Match, type Player } from '../src/sim/scoring.ts';
+import { COURT, NET_SPEC } from '../src/config.ts';
 
 const ball = (p: [number, number, number], v: [number, number, number], w: [number, number, number] = [0, 0, 0]): Ball => ({
   p: { x: p[0], y: p[1], z: p[2] }, v: { x: v[0], y: v[1], z: v[2] }, w: { x: w[0], y: w[1], z: w[2] },
@@ -68,4 +69,81 @@ test('tie-break serve order and set win', () => {
   assert.deepEqual(order, [first, second, second, first, first, second]);
   m = play(m, 0, 4);
   assert.equal(m.winner, 0);
+});
+
+test('net: a low ball hits the net body and dies on the hitter side', () => {
+  const b = ball([-2, 0.5, 0], [18, 0, 0]);
+  let hit = 'none';
+  for (let i = 0; i < 60 && hit === 'none'; i++) hit = stepWithNet(b, SURFACES.hard, NET_SPEC, () => 0.5).net;
+  assert.equal(hit, 'net');
+  assert.ok(b.p.x < 0, `stays on the hitter side, x=${b.p.x}`);
+  assert.ok(b.v.x < 0 && b.v.x > -18 * 0.2, `lost most of its speed, vx=${b.v.x}`);
+  // It falls and bounces on the hitter's side.
+  let bounced = false;
+  for (let i = 0; i < 240 * 2; i++) {
+    if (stepWithNet(b, SURFACES.hard, NET_SPEC).bounced) bounced = true;
+    assert.ok(b.p.x < 0.05, `never crosses the net, x=${b.p.x}`);
+  }
+  assert.ok(bounced);
+});
+
+test('net: a high ball clears the centre and a ball outside the posts passes', () => {
+  const b = ball([-2, 1.6, 0], [14, 3, 0]);
+  let hit = 'none';
+  for (let i = 0; i < 90; i++) {
+    const r = stepWithNet(b, SURFACES.hard, NET_SPEC);
+    if (r.net !== 'none') hit = r.net;
+  }
+  assert.equal(hit, 'none');
+  assert.ok(b.p.x > 0.5);
+  const c = ball([-2, 0.4, 7.0], [16, 0, 0]);
+  let outside = 'none';
+  for (let i = 0; i < 60; i++) {
+    const r = stepWithNet(c, SURFACES.hard, NET_SPEC);
+    if (r.net !== 'none') outside = r.net;
+  }
+  assert.equal(outside, 'none');
+  assert.ok(c.p.x > 0.5);
+  // Net height: centre and posts include the top tape.
+  assert.ok(Math.abs(netHeight(0, NET_SPEC) - (COURT.netCentre + NET_SPEC.bandHeight)) < 1e-9);
+  assert.ok(Math.abs(netHeight(NET_SPEC.halfWidth, NET_SPEC) - (COURT.netPost + NET_SPEC.bandHeight)) < 1e-9);
+});
+
+test('net cord: keeps 15-35% of the speed, pops up and lands past the net', () => {
+  const b = ball([-1, 1.0, 0], [20, 0, 0]); // flying at the tape of the net centre
+  let hit = 'none';
+  let vxBefore = 20;
+  for (let i = 0; i < 40 && hit === 'none'; i++) {
+    vxBefore = b.v.x;
+    hit = stepWithNet(b, SURFACES.hard, NET_SPEC, () => 0.5).net;
+  }
+  assert.equal(hit, 'cord');
+  const keep = b.v.x / vxBefore;
+  assert.ok(keep > 0.2 && keep < 0.3, `kept ${keep.toFixed(2)} of the speed`);
+  assert.ok(b.p.x > 0, 'placed just past the net');
+  assert.ok(b.v.x > 0 && b.v.y > 0, 'flies on and pops up');
+  let bounced = false;
+  for (let i = 0; i < 240 && !bounced; i++) bounced = stepWithNet(b, SURFACES.hard, NET_SPEC).bounced;
+  assert.ok(bounced && b.p.x > 0 && b.p.x < 7, `landed past the net at x=${b.p.x.toFixed(2)}`);
+});
+
+test('net cord: seeded parameters change keep and side kick, and are deterministic', () => {
+  const run = (r: number[]) => {
+    const b = ball([-1, 1.0, 0], [20, 0, 0]);
+    let i = 0;
+    let hit = 'none';
+    for (let k = 0; k < 40 && hit === 'none'; k++) hit = stepWithNet(b, SURFACES.hard, NET_SPEC, () => r[Math.min(i++, r.length - 1)]).net;
+    return { hit, vx: b.v.x, vz: b.v.z };
+  };
+  assert.deepEqual(run([0, 0, 0]), run([0, 0, 0]));
+  assert.ok(run([1, 0, 0]).vx > run([0, 0, 0]).vx, 'a higher keep value keeps more speed');
+  assert.ok(run([0, 0, 1]).vz > 0.3 && run([0, 0, 0]).vz < -0.3, 'side kick follows the seeded value');
+});
+
+test('net: a ball travelling the other way is sent back to its own side', () => {
+  const b = ball([2, 0.5, 0], [-18, 0, 0]);
+  let hit = 'none';
+  for (let i = 0; i < 60 && hit === 'none'; i++) hit = stepWithNet(b, SURFACES.hard, NET_SPEC, () => 0.5).net;
+  assert.equal(hit, 'net');
+  assert.ok(b.p.x > 0 && b.v.x > 0);
 });

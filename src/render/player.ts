@@ -4,11 +4,19 @@ import { PLAYER } from '../config.ts';
 
 export type PlayerView = { update(playerZ: number, swingT: number): void };
 
-export function createPlayerView(scene: THREE.Scene): PlayerView {
-  const root = new THREE.Group();
-  root.position.set(PLAYER.x, 0, 0);
+export type PlayerViewOptions = {
+  x: number; // baseline position along the court
+  facing?: 1 | -1; // 1 = racket toward +x (near player), -1 = toward -x (far player)
+  shirt?: number;
+  racket?: number;
+};
 
-  const shirt = new THREE.MeshStandardMaterial({ color: 0xf3f7fb, roughness: 0.85 });
+export function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): PlayerView {
+  const root = new THREE.Group();
+  root.position.set(opts.x, 0, 0);
+  root.rotation.y = opts.facing === -1 ? Math.PI : 0;
+
+  const shirt = new THREE.MeshStandardMaterial({ color: opts.shirt ?? 0xf3f7fb, roughness: 0.85 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1f2d45, roughness: 0.85 });
   const skin = new THREE.MeshStandardMaterial({ color: 0xdfa983, roughness: 0.75 });
 
@@ -43,7 +51,7 @@ export function createPlayerView(scene: THREE.Scene): PlayerView {
 
   const frame = new THREE.Mesh(
     new THREE.TorusGeometry(0.17, 0.016, 8, 24),
-    new THREE.MeshStandardMaterial({ color: 0x1b6fd1, roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: opts.racket ?? 0x1b6fd1, roughness: 0.45 }),
   );
   frame.rotation.y = Math.PI / 2;
   frame.position.x = 0.47;

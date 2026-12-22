@@ -32,8 +32,9 @@ export type StateMessage = {
   v: 1;
   type: 'state';
   seq: number;
-  rally: number;
-  best: number;
+  points: string; // e.g. "40-30", "Parità", "Vantaggio tu", "Tie-break 3-2"
+  games: string; // e.g. "2-1"
+  sets: string; // e.g. "1-0"
   speedKmh: number;
   text: string | null; // last feedback text, e.g. "Perfetto!"
   tone: Tone;
@@ -109,15 +110,19 @@ export function parseMessage(raw: unknown): NetMessage | null {
       return { v: 1, type: 'reject', seq, reason: 'full' };
     }
     case 'state': {
-      if (!isNum(o.rally) || !isNum(o.best) || !isNum(o.speedKmh)) return null;
+      if (typeof o.points !== 'string' || o.points.length === 0 || o.points.length > 24) return null;
+      if (typeof o.games !== 'string' || !/^\d{1,2}-\d{1,2}$/.test(o.games)) return null;
+      if (typeof o.sets !== 'string' || !/^\d{1,2}-\d{1,2}$/.test(o.sets)) return null;
+      if (!isNum(o.speedKmh)) return null;
       if (o.text !== null && (typeof o.text !== 'string' || o.text.length > 40)) return null;
       if (!isTone(o.tone)) return null;
       return {
         v: 1,
         type: 'state',
         seq,
-        rally: Math.max(0, o.rally),
-        best: Math.max(0, o.best),
+        points: o.points,
+        games: o.games,
+        sets: o.sets,
         speedKmh: Math.max(0, o.speedKmh),
         text: o.text,
         tone: o.tone,

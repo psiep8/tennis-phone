@@ -51,9 +51,13 @@ test('protocol: messages round-trip and bad messages are rejected', () => {
   assert.equal(clamped.elevation, 1);
   assert.equal(clamped.faceRoll, -1);
 
-  const state: NetMessage = { v: 1, type: 'state', seq: 3, rally: 2, best: 4, speedKmh: 92, text: 'Perfetto!', tone: 'perfect' };
+  const state: NetMessage = { v: 1, type: 'state', seq: 3, points: '40-30', games: '2-1', sets: '1-0', speedKmh: 92, text: 'Perfetto!', tone: 'perfect' };
   assert.deepEqual(parseMessage(encodeMessage(state)), state);
   assert.equal(parseMessage({ ...state, tone: 'loud' }), null);
+  assert.equal(parseMessage({ ...state, points: '' }), null);
+  assert.equal(parseMessage({ ...state, games: 'due-uno' }), null);
+  assert.equal(parseMessage({ ...state, sets: '1' }), null);
+  assert.equal(parseMessage({ ...state, text: 'x'.repeat(41) }), null);
   assert.deepEqual(parseMessage({ v: 1, type: 'pong', seq: 1, t0: 10, t1: 20 }), { v: 1, type: 'pong', seq: 1, t0: 10, t1: 20 });
   assert.deepEqual(parseMessage({ v: 1, type: 'welcome', seq: 0, slot: 1 }), { v: 1, type: 'welcome', seq: 0, slot: 1 });
   assert.equal(parseMessage({ v: 1, type: 'hello', seq: 0, cid: '' }), null);
