@@ -12,8 +12,9 @@ Le dimensioni sono quelle reali dopo la normalizzazione. I file grossi sono stat
 | Racchetta avversaria | `rackets/racket-sf-rhcreations.glb` (Sketchfab, 2.881 triangoli, bianca) | `?avversaria=<id>` |
 | Rete | `net/net-3dassets.glb` (12,8 m, con pali) | sostituisce da sola la rete procedurale |
 | Sedia arbitro | `umpire-chair/chair-mint.glb` (20k triangoli) | `?sedia=sketchfab` per la sedia Batrish (vista in anteprima: proporzioni e posizione a posto) |
-| Tribune (Sketchfab) | `stands/*.glb` (6 modelli) + `arena/arena-stands.glb` + `stadium/seats-sf-arena.glb`: una venue diversa per ogni superficie, solo attorno al campo | vedi sotto, "Quattro venue" |
-| Pubblico (Sketchfab) | `people/sophia.glb`, `nathan.glb`, `mei.glb`, `dennis.glb`, `fabienne.glb`, `elderly.glb`: 32 persone realistiche per venue (bimbi in braccio e anziani compresi) | incluso nel kit stadio |
+| Tribune (Sketchfab) | `stands/*.glb` (14 modelli: 6 vecchi + 7 iyaroslavm + 1 liftybones) + `arena/arena-stands.glb` + `stadium/seats-sf-arena.glb`: una venue diversa per ogni superficie, solo attorno al campo, ogni tribuna rivolta verso il campo | vedi sotto, "Quattro venue" e "Quarto blocco" |
+| Pubblico (Sketchfab) | `people/sophia.glb`, `nathan.glb`, `dennis.glb`, `fabienne.glb` + 11 scansioni fotogrammetriche restore50 (`cane`, `seated`, `burgundy`, `denim`, `windowpane`, `casual`, `phone`, `stride`, `groom`, `leather`, `hands`): 32 persone realistiche e colorate per venue | incluso nel kit stadio |
+| Viste e replay | `src/render/cameras.ts`: 4 viste (Lontana, Media, Vicina, POV occhi del giocatore) + replay slow motion ×0,35 con 4 inquadrature (venue dall'alto, campo dal lato rete, bassa dietro il giocatore, dagli spalti) | tasti `1`–`4`, `C`, `R`, pulsanti a schermo, `?vista=lontana|media|vicina|pov` |
 | Arbitro (Sketchfab) | `stadium/umpire-figure-sf.glb`: figura in piedi accanto alla sedia arbitro, braccia abbassate | incluso nel kit stadio |
 
 Predefinite scelte guardando i modelli in anteprima (anteprima del 22/12): pallina Cécile Amstad (feltro più ricco e colore vivo), racchetta Yanez Designs per il giocatore (blu/nera, si legge bene dalla telecamera di gioco), racchetta rhcreations bianca per l'avversaria (sta naturale in mano, non copre la faccia).
@@ -93,7 +94,7 @@ Effetti e luci:
 | Terra | terrazza `red` bassa (3 m) | gradinata bianca `white` (5,4 m) | tribuna coperta `racetrack` (5 m) | tribuna in legno `oak` (5 m) | 4 torri faro, tabellone sopra la terrazza |
 | Erba | gradinata bianca `white` (5,4 m) | 3 file di seggiolini colorati (5 moduli) davanti a `oak` (5 m) | sedie blu `chairs` (4,4 m) | tribuna coperta `racetrack` (6 m) | 4 torri faro, tabellone sopra la gradinata bianca |
 
-- **Modelli ruotati**: `white` e `racetrack` hanno le sedute verso −z, quindi in `placeStand` sono girati di 180° (`FLIPPED`) così il fronte guarda sempre il campo. `placeStand` clona la scena prima di misurarla: lo stesso modello può essere usato su due lati (indoor).
+- **Modelli ruotati** (superato dal quarto blocco, sotto): `white` e `racetrack` hanno le sedute verso −z, quindi in `placeStand` erano girati di 180° (`FLIPPED`) così il fronte guarda sempre il campo. `placeStand` clona la scena prima di misurarla: lo stesso modello può essere usato su due lati (indoor).
 - **Rimosso**: `src/render/bleachers.ts`, `canopy-sf.glb` (campo coperto), `crowd.glb` (manichini low-poly).
 - **Pubblico** (`src/render/stadium.ts`, riscritto; `dressAudience`): 32 persone realistiche per venue, 6 tipi mescolati con seme fisso: 6 donne Sophia (animate, `mixer.update`), 5 Nathan (fermi in punti diversi del passo), 4 Mei, 4 Dennis, 3 mamme con bimbo in braccio Fabienne & Percy, 10 anziani (BELAZ, `InstancedMesh` per mesh). Tutte ai piedi degli slot calcolati sulle tribune e guardano il campo; l'arbitro resta a (0,9; 0; 8,9).
 - **Rotondo bianco sotto la rete**: erano le due istanze di pallini/segni della rete (`pMesh`, `mMesh` in `src/render/effects.ts`) non inizializzate: matrice identità, cioè dischi bianchi all'origine (0,0,0), sotto la rete. Ora partono con scala 0.
@@ -107,3 +108,36 @@ Effetti e luci:
   - in `src/sim/match.ts`: un nastro che finisce fuori è `out` come prima; `cord` in battuta dentro il box resta `let`.
 - **Test**: `tests/sim.test.ts` (+4: nastro parte bassa, palo, palla sopra il nastro, determinismo e uso del seme) e `tests/match.test.ts` (+1: battuta sulla parte bassa del nastro = fallo, non let). `npm test`: 58 test, tutti passati.
 - **Verifiche in anteprima** (viste di gioco e dall'alto): cemento outdoor 133 chiamate / 0,97 M triangoli; erba 121 / 1,01 M; terra 70 / 0,87 M; indoor 74 / 0,76 M. Nessun rotondo bianco sotto la rete; ogni tribuna dentro il terreno e rivolta al campo.
+
+## Spalti rivolti al campo, persone restaurate, viste e replay slow motion (22/12, quarto blocco)
+
+### Spalti: orientamento automatico
+- **Bug trovato e corretto**: `placeStand` misurava la tribuna come se il fronte fosse sempre lungo il lato corto in z, ma 6 modelli su 7 hanno la profondità lungo **x** locale (verificato con una mappa di altezza dei vertici): le tribune risultavano ruotate di 90° (di lato). In più `white` e `racetrack` guardano verso −x e gli altri verso +x, quindi il vecchio elenco `FLIPPED` (basato su −z) era sbagliato.
+- **Soluzione** (`src/render/stands.ts`): `detectFacing` costruisce una griglia 28 × 28 della quota massima dei vertici e calcola con i minimi quadrati la pendenza di `y` lungo x e z: il lato basso (il fronte con i sedili) è l'opposto della salita. `phi = atan2(fx, fz)` è la direzione locale dei sedili, la rotazione è `yaw − phi`, la lunghezza è la dimensione perpendicolare al fronte e la profondità quella lungo il fronte. `placeStand` non usa più nessuna tabella di inversioni.
+- **Risultati di `detectFacing` sui modelli** (direzione locale del fronte): white +x, racetrack −x, red +x, oak −x, chairs +x, studio +x, lifty +x, iyaroslavm (tutte) +z.
+- **Nuovi modelli** (tutti Sketchfab CC BY 4.0, vedi `assets/CREDITS.md`): da iyaroslavm `rows2`, `rows2roof`, `rows3`, `rows3roof`, `rows4`, `rows4roof`, `rows5roof` (da 193k–1,06 M a 4,9k–6,8k triangoli, texture RAL rimosse, una sola texture base color non serve: materiali a tinta unita); da liftybones `stands-lifty.glb` (Tribune, 1.545 triangoli).
+- **Ricolorazione** (`recolor` in `stands.ts`): clona i materiali e dà un colore alle venue: seggiolini (`PlasticRAL3018`) e telaio (`MetalPaint…` e `riffl`, togliendo la texture RAL fotografica che moltiplicava il colore). Erba: seggiolini verdi (`rows2`), crema (`rows4roof`), blu (`rows3roof`) con telai bianchi; terra: crema (`rows3`), verde acqua (`rows5roof`), arancioni (`rows4`), telai bronzo scuro; indoor: blu e antracite (`rows2roof`).
+- **Proporzioni**: `rows2`, `rows3` e `rows4` senza tettoia hanno seggiolini enormi (5–6 sedili su 8–13 m): sono usati piccoli e in moduli affiancati (1,5–2,4 m di altezza) come piccole gradinate a bordo campo, con `rows`/`pitch`/`rise` per gli slot del pubblico.
+
+| Superficie | Fondo (+x) | Lato +z | Lato −z | Dietro (−x) | Altro |
+| --- | --- | --- | --- | --- | --- |
+| Cemento outdoor | anello `arena-stands` (apertura 53 × 24 m, h 5 m) | 3 file di seggiolini colorati (6 moduli) | 3 file di seggiolini colorati (6 moduli) | anello | 4 torri faro, tabellone |
+| Cemento indoor | `studio` (4,8 m) | `chairs` (4,4 m) | `lifty` (4,8 m) + `rows2roof` blu/antracite a x 9,5 (4,4 m) | `oak` (4,8 m) | sala 76 × 60 × 11 m, tabellone sopra lo studio |
+| Terra | `red` Fridqeir (3,2 m) | `white` (5 m) + 2 moduli `rows3` crema (2,4 m) a z 20,5 | `racetrack` (5 m) + `rows5roof` verde acqua (4,8 m) a z −16,6 | 2 moduli `rows4` arancioni (2,4 m) a x −28,5 | 4 torri faro, tabellone a x 19,2 |
+| Erba | `white` (5 m) | 3 file di seggiolini colorati (5 moduli) + `oak` (5 m) a z 13,4 | 3 moduli `rows2` verdi/bianchi (1,5 m) a z −10,4 + `rows4roof` crema/bianco (4,8 m) a z −13,2 | `rows3roof` blu/bianco (4,8 m) a x −25,5 | 4 torri faro, tabellone a x 19,2 |
+
+### Pubblico: solo persone vere e colorate
+- **Rimosse** `mei.glb` (unlit) e `elderly.glb` (senza texture): erano le due che apparivano bianche. Il problema della texture bianca sulle scansioni restore50 è stato trovato in fase di ottimizzazione: `emissiveFactor [1,1,1]` senza `emissiveTexture` aggiungeva bianco puro a ogni frame → ora il bagliore è spento e resta la foto del colore di base.
+- **Pubblico** (`src/render/stadium.ts`): 32 persone per venue, 15 tipi mescolati con seme fisso: 4 Sophia (animate), 3 Nathan (fermi nel passo), 2 Fabienne con bimbo, 2 Dennis, 3 `cane` (anziano col bastone), 3 `seated` (seduto), 2 `burgundy`, 2 `denim`, 1 `windowpane` (seduto), 2 `casual`, 2 `phone` (seduto), 1 `stride`, 2 `groom`, 1 `leather` (seduto), 2 `hands` (coppia). Le scansioni sono normalizzate a 1,9 m (2,0 la coppia) e scalate all'altezza voluta; le pose sedute affondano di 0,44 m così il busto cade sul seggiolino. Tinta di variazione ridotta (0,92–1,06) per non alterare pelle e vestiti.
+- **File rimossi** da `public/models/people/`: `mei.glb`, `elderly.glb`.
+
+### Viste e replay slow motion
+- **`src/render/cameras.ts`** (nuovo): `applyCamera` con 4 viste: `lontana` (telecamera di sempre, fov 52), `media` (−18,4; 4,2; z del giocatore × 0,15, fov 38), `vicina` (dietro e di fianco al giocatore, fov 40), `pov` (occhi del giocatore: `PLAYER.x + 0,27`, 1,62 m, fov 62, guarda la pallina e il campo avversario). `applyReplayCamera` con 4 inquadrature: `venue` (gru che orbita a 12,5 m sopra gli spalti), `court` (bassa accanto al palo rete lato −z, segue la pallina), `spalla` (bassa dietro la spalla del giocatore), `gradoni` (davanti alle prime file lato +z, carrellata lenta).
+- **`src/main.ts`**: anello di storia da 1200 passi (5 s a 240 Hz), finestra di replay 440 passi (~1,8 s); ogni punto (`evento point`) avvia da solo il replay in slow motion (**×0,35**); un colpo (tastiera o telefono) lo interrompe; altrimenti finisce da solo. Tasti `1`–`4` vista, `C` cicla le viste, `R` replay on/off; `?vista=lontana|media|vicina|pov`; in sviluppo `window.cam` (`setCamMode`, `startReplay`, `stopReplay`, `mode`, `replay`, `hist`).
+- **`index.html` / `src/style.css`**: barra `#views` (Lontana, Media, Vicina, POV occhi, Replay) e banner `#replay-banner` («REPLAY ×0,35 · inquadratura»).
+- **Verifiche** (Playwright headless su Chromium, schermo 1280×720, dev server 127.0.0.1:5173):
+  - 4 venue: screenshot `lontana`, vista dall'alto da (−34; 21; 0) e pianta da 30 m; controllati a vista uno per uno: ogni tribuna mostra i sedili verso il campo, nessuna sovrapposizione, pubblico colorato su tutte.
+  - Viste: `lontana`, `media`, `vicina`, `pov` catturate e guardate; `pov` mostra la racchetta del giocatore in basso a destra.
+  - Replay: `startReplay('venue'|'court'|'spalla'|'gradoni')` → `cursor` che avanza (8,4 passi a fotogramma a ×0,35), banner `show` con etichetta giusta, pulsante Replay acceso; dopo un punto vero (battuta ace e punto dell'avversario con tasto Spazio) il replay parte da solo; un colpo durante il replay lo ferma (`replay:false`, banner vuoto).
+  - Corretta dopo il controllo visivo l'inquadratura `court` (era dentro la sedia arbitro) e `gradoni` (era dentro la tribuna bianca).
+  - Unico errore di rete: `GET /favicon.ico` 404 (il progetto non ha favicon, già così prima).

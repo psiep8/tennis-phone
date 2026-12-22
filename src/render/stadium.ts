@@ -1,6 +1,8 @@
 // Real spectators on the stands (see assets/CREDITS.md): scanned Renderpeople people
-// (idle woman, walking man, business woman, standing man, mother with child) and a realistic elderly man,
-// so the crowd includes children, adults and old people instead of low-poly mannequins. Also the umpire figure.
+// (idle woman, walking man, business woman, standing man, mother with child) and eleven photo-scanned
+// people by restore50 (CC BY 4.0, Bonku "Body Scans" collection) with their real clothes and skin colours:
+// old man with a cane, seated gentleman, man in a denim jacket, man in a checkered suit, man on the phone,
+// two men together, and so on. Also the umpire figure.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -8,16 +10,57 @@ import type { Slot } from './stands.ts';
 
 export type StadiumView = { update(dt: number): void };
 
-type Kind = 'sophia' | 'nathan' | 'mei' | 'dennis' | 'fabienne' | 'elderly';
+type SkinnedKind = 'sophia' | 'nathan';
+type StaticKind =
+  | 'fabienne'
+  | 'dennis'
+  | 'cane'
+  | 'seated'
+  | 'burgundy'
+  | 'denim'
+  | 'windowpane'
+  | 'casual'
+  | 'phone'
+  | 'stride'
+  | 'groom'
+  | 'leather'
+  | 'hands';
+type Kind = SkinnedKind | StaticKind;
 
-/** Spectator mix per venue (32 people): mostly adults, several elderly people and mothers carrying a child. */
+/** Static scans: file, target bounding-box height (m) and how far the feet drop below the slot (m). */
+const STATIC: Record<StaticKind, { file: string; h: number; drop: number }> = {
+  fabienne: { file: 'models/people/fabienne.glb', h: 1.68, drop: 0 }, // mother carrying a child (scan includes the child)
+  dennis: { file: 'models/people/dennis.glb', h: 1.8, drop: 0 },
+  cane: { file: 'models/people/cane.glb', h: 1.72, drop: 0 }, // elderly man with a white walking cane
+  seated: { file: 'models/people/seated.glb', h: 1.36, drop: 0.44 }, // gentleman in a suede jacket sitting, hands clasped
+  burgundy: { file: 'models/people/burgundy.glb', h: 1.8, drop: 0 }, // hotel staff in a burgundy vest and trousers
+  denim: { file: 'models/people/denim.glb', h: 1.78, drop: 0 }, // man in a denim jacket and plaid shirt
+  windowpane: { file: 'models/people/windowpane.glb', h: 1.36, drop: 0.44 }, // man in a checkered suit sitting with crossed legs
+  casual: { file: 'models/people/casual.glb', h: 1.74, drop: 0 }, // man in a black leather jacket and white tee
+  phone: { file: 'models/people/phone.glb', h: 1.38, drop: 0.44 }, // man sitting with a knee up, looking at his phone
+  stride: { file: 'models/people/stride.glb', h: 1.8, drop: 0 }, // man walking in shorts
+  groom: { file: 'models/people/groom.glb', h: 1.82, drop: 0 }, // man in a grey suit with a boutonniere
+  leather: { file: 'models/people/leather.glb', h: 1.36, drop: 0.44 }, // man in a brown leather jacket sitting with crossed legs
+  hands: { file: 'models/people/hands.glb', h: 1.82, drop: 0 }, // two men standing together
+};
+
+/** Spectator mix per venue (32 people): mostly adults, old people, a seated gentleman, a mother with a child and a couple. */
 const PLAN: Kind[] = [
-  ...Array<Kind>(6).fill('sophia'),
-  ...Array<Kind>(5).fill('nathan'),
-  ...Array<Kind>(4).fill('mei'),
-  ...Array<Kind>(4).fill('dennis'),
-  ...Array<Kind>(3).fill('fabienne'),
-  ...Array<Kind>(10).fill('elderly'),
+  ...Array<Kind>(4).fill('sophia'),
+  ...Array<Kind>(3).fill('nathan'),
+  ...Array<Kind>(2).fill('fabienne'),
+  ...Array<Kind>(2).fill('dennis'),
+  ...Array<Kind>(3).fill('cane'),
+  ...Array<Kind>(3).fill('seated'),
+  ...Array<Kind>(2).fill('burgundy'),
+  ...Array<Kind>(2).fill('denim'),
+  ...Array<Kind>(1).fill('windowpane'),
+  ...Array<Kind>(2).fill('casual'),
+  ...Array<Kind>(2).fill('phone'),
+  ...Array<Kind>(1).fill('stride'),
+  ...Array<Kind>(2).fill('groom'),
+  ...Array<Kind>(1).fill('leather'),
+  ...Array<Kind>(2).fill('hands'),
 ];
 
 const UMPIRE_HEIGHT = 1.75; // m
@@ -56,12 +99,12 @@ function skinnedBox(root: THREE.Object3D): THREE.Box3 {
   return box;
 }
 
-/** Give every clone its own slightly tinted material so identical scans do not look copied. */
+/** Give every clone its own slightly different brightness and tint so identical scans do not look copied. */
 function tintClone(person: THREE.Object3D, rnd: () => number): void {
-  const t = 0.86 + rnd() * 0.2;
-  const r = t * (0.97 + rnd() * 0.06);
-  const g = t * (0.93 + rnd() * 0.09);
-  const b = t * (0.88 + rnd() * 0.14);
+  const t = 0.92 + rnd() * 0.14;
+  const r = t * (0.98 + rnd() * 0.04);
+  const g = t * (0.95 + rnd() * 0.07);
+  const b = t * (0.92 + rnd() * 0.1);
   person.traverse((n) => {
     const m = n as THREE.Mesh;
     if (m.isMesh) {
@@ -75,27 +118,24 @@ function tintClone(person: THREE.Object3D, rnd: () => number): void {
 export async function dressAudience(court: THREE.Group, base: string, slots: Slot[]): Promise<StadiumView> {
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
-  const [sophiaGltf, nathanGltf, meiGltf, dennisGltf, fabienneGltf, elderlyGltf, umpireGltf] = await Promise.all([
+  const staticIds = Object.keys(STATIC) as StaticKind[];
+  const [sophiaGltf, nathanGltf, umpireGltf, ...staticGltfs] = await Promise.all([
     load('models/people/sophia.glb'),
     load('models/people/nathan.glb'),
-    load('models/people/mei.glb'),
-    load('models/people/dennis.glb'),
-    load('models/people/fabienne.glb'),
-    load('models/people/elderly.glb'),
     load('models/stadium/umpire-figure-sf.glb'),
+    ...staticIds.map((id) => load(STATIC[id].file)),
   ]);
   const mixers: { mixer: THREE.AnimationMixer; rate: number }[] = [];
   const rnd = seeded(4411 + slots.length * 17);
   const v3 = new THREE.Vector3();
-  const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
 
   // Shuffle the spectator mix and give out one kind per slot (people left over when slots run out are not placed).
   for (let i = PLAN.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [PLAN[i], PLAN[j]] = [PLAN[j]!, PLAN[i]!];
   }
-  const byKind: Record<Kind, Slot[]> = { sophia: [], nathan: [], mei: [], dennis: [], fabienne: [], elderly: [] };
+  const byKind: Record<Kind, Slot[]> = {} as Record<Kind, Slot[]>;
+  for (const kind of ['sophia', 'nathan', ...staticIds] as Kind[]) byKind[kind] = [];
   slots.forEach((slot, i) => {
     const kind = PLAN[i];
     if (kind) byKind[kind].push(slot);
@@ -143,12 +183,12 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
   skinned(sophiaGltf, 1.66, byKind.sophia, true);
   skinned(nathanGltf, 1.78, byKind.nathan, false);
 
-  // ---- Static scans (baked in a natural standing pose, 1.8 m): plain clones, one draw call per mesh ----
-  const staticClone = (gltf: { scene: THREE.Group } | null, height: number, list: Slot[]): void => {
+  // ---- Static photo scans (normalised to 1.9 m tall, facing +z): plain clones, one draw call per mesh ----
+  const staticClone = (gltf: { scene: THREE.Group } | null, height: number, drop: number, list: Slot[]): void => {
     if (!gltf || list.length === 0) return;
     const raw = gltf.scene;
     raw.updateMatrixWorld(true);
-    // Source scans may use any unit (centimetres or metres): scale by their real height and keep the feet on the slot.
+    // Scale to the target height and keep the feet on the slot (seated scans sink by `drop` so they sit on the row).
     const box = new THREE.Box3().setFromObject(raw);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
@@ -160,41 +200,17 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
     wrap.updateMatrixWorld(true);
     for (const slot of list) {
       const person = wrap.clone(true);
-      person.position.set(slot.x, slot.y, slot.z);
+      person.position.set(slot.x, slot.y - drop, slot.z);
       person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
       tintClone(person, rnd);
       setShadows(person, false, false);
       court.add(person);
     }
   };
-  staticClone(meiGltf, 1.68, byKind.mei);
-  staticClone(dennisGltf, 1.8, byKind.dennis);
-  staticClone(fabienneGltf, 1.68, byKind.fabienne); // mother carrying a child: the child is part of the scan
-
-  // ---- Elderly man: instanced per mesh part, so any number of copies costs a handful of draw calls ----
-  if (elderlyGltf && byKind.elderly.length > 0) {
-    const parts: THREE.Mesh[] = [];
-    elderlyGltf.scene.traverse((n) => {
-      if ((n as THREE.Mesh).isMesh) parts.push(n as THREE.Mesh);
-    });
-    const mats = byKind.elderly.map((slot) => {
-      const s = 1.66 + rnd() * 0.1;
-      return new THREE.Matrix4().compose(
-        new THREE.Vector3(slot.x, slot.y, slot.z),
-        q.setFromAxisAngle(up, slot.face + (rnd() - 0.5) * 0.35),
-        new THREE.Vector3(s, s, s),
-      );
-    });
-    for (const part of parts) {
-      const im = new THREE.InstancedMesh(part.geometry, part.material as THREE.Material, mats.length);
-      mats.forEach((M, i) => im.setMatrixAt(i, M));
-      im.instanceMatrix.needsUpdate = true;
-      im.castShadow = false;
-      im.receiveShadow = false;
-      im.computeBoundingSphere();
-      court.add(im);
-    }
-  }
+  staticIds.forEach((id, i) => {
+    const s = STATIC[id];
+    staticClone(staticGltfs[i] ?? null, s.h, s.drop, byKind[id]);
+  });
 
   // ---- Umpire figure standing beside the umpire chair (chair centre is at z = 7.9). ----
   if (umpireGltf) {

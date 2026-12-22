@@ -19,7 +19,15 @@
       </div>
       <div id="speed"></div>
       <div id="message" data-tone="good" aria-live="polite"></div>
-      <div id="hint">← → muoviti · Spazio per servire e colpire</div>
+      <div id="hint">← → muoviti · Spazio per servire e colpire · 1–4 vista · R replay</div>
+      <div id="views" aria-label="Viste e replay">
+        <button type="button" data-view="lontana" class="on">Lontana</button>
+        <button type="button" data-view="media">Media</button>
+        <button type="button" data-view="vicina">Vicina</button>
+        <button type="button" data-view="pov">POV occhi</button>
+        <button type="button" id="replay-btn" class="replay">Replay</button>
+      </div>
+      <div id="replay-banner" aria-live="off"><span id="replay-dot"></span>REPLAY <b>×0,35</b> · <span id="replay-shot"></span></div>
       <section id="pair" data-state="starting" aria-label="Collegamento telefono">
         <button id="pair-toggle" type="button" aria-expanded="true">
           <span id="pair-dot" aria-hidden="true"></span>

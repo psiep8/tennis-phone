@@ -2,6 +2,8 @@
 // ("circoscritti al campo"): no covered court behind, no extra fields, no far empty ground.
 // Every stand model comes from Sketchfab (CC BY 4.0, see assets/CREDITS.md); the arena ring and the
 // multi-colour seat rows were already in the project. Also places floodlight towers and the scoreboard.
+// The front (low edge with the seats) of every stand is detected from a height map of the model, so each
+// stand is turned to face the court whichever side of the model its seats were modelled on.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { SurfaceName } from '../sim/ball.ts';
@@ -9,7 +11,21 @@ import type { SurfaceName } from '../sim/ball.ts';
 export type Slot = { x: number; y: number; z: number; face: number };
 export type VenueView = { slots: Slot[] };
 
-type StandId = 'racetrack' | 'studio' | 'oak' | 'red' | 'white' | 'chairs';
+type StandId =
+  | 'racetrack'
+  | 'studio'
+  | 'oak'
+  | 'red'
+  | 'white'
+  | 'chairs'
+  | 'lifty'
+  | 'rows2'
+  | 'rows2roof'
+  | 'rows3'
+  | 'rows3roof'
+  | 'rows4'
+  | 'rows4roof'
+  | 'rows5roof';
 const STAND_FILES: Record<StandId, string> = {
   racetrack: 'models/stands/stands-racetrack.glb', // covered stand, blue seats (Race Track/Stadium Viewing Stand, william.p7)
   studio: 'models/stands/stands-studio.glb', // TV studio stand, dark steps with blue seats (Studiobühne Tribüne, Rob_Rott)
@@ -17,6 +33,14 @@ const STAND_FILES: Record<StandId, string> = {
   red: 'models/stands/stands-red.glb', // large grey stand with red seats (Tribune, Fridqeir)
   white: 'models/stands/stands-white.glb', // white stepped stand (tribune, wayress)
   chairs: 'models/stands/stands-chairs.glb', // rows of blue chairs (Studiobühne Tribüne Bestuhlung, Rob_Rott)
+  lifty: 'models/stands/stands-lifty.glb', // roofed stand with railings (Tribune, liftybones)
+  rows2: 'models/stands/stands-rows2.glb', // small bleacher, 2 rows (iyaroslavm)
+  rows2roof: 'models/stands/stands-rows2roof.glb', // small roofed bleacher (iyaroslavm)
+  rows3: 'models/stands/stands-rows3.glb', // bleacher, 3 rows (iyaroslavm)
+  rows3roof: 'models/stands/stands-rows3roof.glb', // roofed bleacher, 3 rows (iyaroslavm)
+  rows4: 'models/stands/stands-rows4.glb', // bleacher, 4 rows (iyaroslavm)
+  rows4roof: 'models/stands/stands-rows4roof.glb', // roofed bleacher, 4 rows (iyaroslavm)
+  rows5roof: 'models/stands/stands-rows5roof.glb', // large roofed bleacher (iyaroslavm)
 };
 const ARENA_RING_FILE = 'models/arena/arena-stands.glb'; // oval bleacher ring, already in the project (Tennis Arena, xabokhlo)
 const SEAT_ROW_FILE = 'models/stadium/seats-sf-arena.glb'; // 7-seat row module, already in the project
@@ -30,16 +54,22 @@ const ROW_RISE = 0.42; // height of one row above the previous
 const ROW_BACK = 0.72; // distance of one row behind the previous
 const ROW_MODULES = 6; // 7-seat modules per row on each side in the arena venue
 
-/** Stand models: the front faces local +z, the length of the front runs along local x (size.x), the rows step back toward local -z (size.z). */
+/**
+ * One stand placed around the court. `front` is the world (x, z) of the middle of the front edge (the low edge
+ * of the seats) and `yaw` is the direction the seats look at (0 = toward +z). Model facing, length and depth are
+ * measured from the loaded model, so only height and position are needed here.
+ */
 type Placement = {
   id: StandId;
   h: number; // stand height in metres
   front: [number, number]; // world (x, z) of the centre of the front edge
   yaw: number; // rotation around y: front faces this way (0 = toward +z)
-  flip?: boolean; // model whose seats face local -z instead of +z (white, racetrack)
+  seats?: number | null; // recolor the seat material (RAL 3018 plastic) to this colour
+  frame?: number | null; // recolor the metal frame material (RAL 5010 paint) to this colour
+  rows?: number; // spectator rows on the first rows of the stand (default 3)
+  pitch?: number; // depth step between rows in metres (default 0.95)
+  rise?: number; // height step between rows in metres (default 0.46)
 };
-/** Stands whose seats face local -z. */
-const FLIPPED: Partial<Record<StandId, boolean>> = { white: true, racetrack: true };
 
 /** Arena ring tuning for the hard-court venue: inner opening 47 x 24 m so it wraps only the court and its stands. */
 const RING = { sx: 53 / 78, sy: 5.0 / 8, sz: 24 / 38.4, cx: -3.8 };
@@ -64,15 +94,91 @@ function setShadows(root: THREE.Object3D, cast: boolean, receive: boolean): void
   });
 }
 
+/**
+ * Local direction the seats of a stand look at, from a height map of its vertices: the tallest step is at the
+ * back, the low edge is at the front, so the least-squares slope of the max height points toward the back.
+ * Returns a unit vector on local x/z (e.g. (+1, 0) when the front faces local +x, (0, +1) when it faces local +z).
+ */
+function detectFacing(o: THREE.Object3D, box: THREE.Box3): { fx: number; fz: number } {
+  const sx = box.max.x - box.min.x;
+  const sz = box.max.z - box.min.z;
+  const cell = Math.max(sx, sz) / 28;
+  const nx = Math.max(1, Math.ceil(sx / cell));
+  const nz = Math.max(1, Math.ceil(sz / cell));
+  const hm = new Float32Array(nx * nz).fill(-Infinity);
+  const v = new THREE.Vector3();
+  o.traverse((n) => {
+    const m = n as THREE.Mesh;
+    if (!m.isMesh) return;
+    const pos = m.geometry.attributes.position as THREE.BufferAttribute | undefined;
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      const ix = Math.min(nx - 1, Math.max(0, Math.floor((v.x - box.min.x) / cell)));
+      const iz = Math.min(nz - 1, Math.max(0, Math.floor((v.z - box.min.z) / cell)));
+      const k = ix * nz + iz;
+      if (v.y > hm[k]!) hm[k] = v.y;
+    }
+  });
+  // Least-squares plane y = a + b*x + c*z through the height-map cells (normal equations, 3x3).
+  let n = 0;
+  let mx = 0;
+  let mz = 0;
+  let my = 0;
+  for (let ix = 0; ix < nx; ix++) {
+    for (let iz = 0; iz < nz; iz++) {
+      const h = hm[ix * nz + iz]!;
+      if (!Number.isFinite(h)) continue;
+      n++;
+      mx += (ix + 0.5) * cell;
+      mz += (iz + 0.5) * cell;
+      my += h;
+    }
+  }
+  if (n < 3) return { fx: 0, fz: 1 };
+  mx /= n;
+  mz /= n;
+  my /= n;
+  let sxx = 0;
+  let sxz = 0;
+  let szz = 0;
+  let sxy = 0;
+  let szy = 0;
+  for (let ix = 0; ix < nx; ix++) {
+    for (let iz = 0; iz < nz; iz++) {
+      const h = hm[ix * nz + iz]!;
+      if (!Number.isFinite(h)) continue;
+      const dx = (ix + 0.5) * cell - mx;
+      const dz = (iz + 0.5) * cell - mz;
+      const dy = h - my;
+      sxx += dx * dx;
+      sxz += dx * dz;
+      szz += dz * dz;
+      sxy += dx * dy;
+      szy += dz * dy;
+    }
+  }
+  const det = sxx * szz - sxz * sxz;
+  if (Math.abs(det) < 1e-9) return { fx: 0, fz: 1 };
+  const bx = (sxy * szz - szy * sxz) / det;
+  const bz = (szy * sxx - sxy * sxz) / det;
+  // Height grows toward the back, so the front looks the opposite way.
+  if (Math.abs(bx) >= Math.abs(bz)) return { fx: bx > 0 ? -1 : 1, fz: 0 };
+  return { fx: 0, fz: bz > 0 ? -1 : 1 };
+}
+
 /** Slots on the first rows of a stand, in world space, facing the court. */
 function standSlots(p: Placement, len: number, rnd: () => number, out: Slot[], density = 0.5): void {
   // Front direction (world), length direction along the front and step-back direction.
   const along = new THREE.Vector2(Math.cos(p.yaw), -Math.sin(p.yaw));
   const back = new THREE.Vector2(-Math.sin(p.yaw), -Math.cos(p.yaw));
   const cols = Math.max(2, Math.floor(len / 1.7));
-  for (let r = 0; r < 3; r++) {
-    const depth = 0.85 + r * 0.95;
-    const y = 0.34 + r * 0.46;
+  const rows = p.rows ?? 3;
+  const pitch = p.pitch ?? 0.95;
+  const rise = p.rise ?? 0.46;
+  for (let r = 0; r < rows; r++) {
+    const depth = (0.85 * pitch) / 0.95 + r * pitch;
+    const y = 0.34 + r * rise;
     for (let c = 0; c < cols; c++) {
       if (rnd() > density) continue;
       const off = ((c + 0.5) / cols - 0.5) * (len - 1.4) + (rnd() - 0.5) * 0.3;
@@ -86,6 +192,26 @@ function standSlots(p: Placement, len: number, rnd: () => number, out: Slot[], d
   }
 }
 
+/** Recolor the seat plastic and the metal frame of a stand copy so the same model family looks different in each venue. */
+function recolor(holder: THREE.Object3D, seats: number | null | undefined, frame: number | null | undefined): void {
+  if (seats == null && frame == null) return;
+  holder.traverse((n) => {
+    const m = n as THREE.Mesh;
+    if (!m.isMesh) return;
+    const src = m.material as THREE.MeshStandardMaterial;
+    if (Array.isArray(src) || !src.isMeshStandardMaterial) return;
+    const name = src.name ?? '';
+    let target: number | null = null;
+    if (seats != null && /3018/i.test(name)) target = seats;
+    else if (frame != null && /MetalPaint|riffl|frame/i.test(name)) target = frame;
+    if (target == null) return;
+    const mat = src.clone();
+    mat.map = null; // drop the baked RAL photo texture so the new paint colour reads clean
+    mat.color.set(target);
+    m.material = mat;
+  });
+}
+
 function placeStand(court: THREE.Group, gltf: { scene: THREE.Group } | null, p: Placement, slots: Slot[], rnd: () => number): number {
   if (!gltf) return 0;
   const o = gltf.scene.clone(true); // clone: the same model can be placed on two sides
@@ -95,17 +221,20 @@ function placeStand(court: THREE.Group, gltf: { scene: THREE.Group } | null, p: 
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const k = p.h / Math.max(0.01, size.y);
-  const len = size.x * k; // length along the front (local x)
-  const depth = size.z * k; // front to back (local z)
+  const { fx, fz } = detectFacing(o, box);
+  const axisX = Math.abs(fx) > 0.5; // seats step back along local x
+  const len = (axisX ? size.z : size.x) * k; // length along the front (perpendicular to the facing)
+  const depth = (axisX ? size.x : size.z) * k; // front to back (along the facing)
   o.position.set(-center.x, -box.min.y, -center.z);
   const holder = new THREE.Group();
   holder.add(o);
   holder.scale.setScalar(k);
-  const flip = p.flip ?? FLIPPED[p.id] ?? false;
-  holder.rotation.y = p.yaw + (flip ? Math.PI : 0); // front always faces `yaw` in world
+  const phi = Math.atan2(fx, fz); // local yaw of the seat direction
+  holder.rotation.y = p.yaw - phi; // local facing now points to `p.yaw` in world
   const back = new THREE.Vector2(-Math.sin(p.yaw), -Math.cos(p.yaw));
   holder.position.set(p.front[0] + back.x * (depth / 2), 0, p.front[1] + back.y * (depth / 2));
   holder.name = `stand-${p.id}`;
+  recolor(holder, p.seats, p.frame);
   setShadows(holder, false, true);
   holder.traverse((n) => {
     const m = n as THREE.Mesh;
@@ -331,10 +460,10 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   const indoor = surface === 'indoor';
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
-  const ids: StandId[] = surface === 'hard' ? ['racetrack', 'studio', 'oak', 'red', 'white', 'chairs'].filter(() => false) as StandId[]
-    : surface === 'indoor' ? ['studio', 'chairs', 'oak']
-    : surface === 'clay' ? ['red', 'white', 'racetrack', 'oak']
-    : ['white', 'oak', 'chairs', 'racetrack'];
+  const ids: StandId[] = surface === 'hard' ? []
+    : surface === 'indoor' ? ['studio', 'chairs', 'lifty', 'rows2roof', 'oak']
+    : surface === 'clay' ? ['red', 'white', 'rows3', 'racetrack', 'rows5roof', 'rows4']
+    : ['white', 'oak', 'rows2', 'rows4roof', 'rows3roof'];
   const [arenaRing, seatRow, scoreboard, tower, ...standGltfs] = await Promise.all([
     surface === 'hard' ? load(ARENA_RING_FILE) : Promise.resolve(null),
     surface === 'hard' || surface === 'grass' ? load(SEAT_ROW_FILE) : Promise.resolve(null),
@@ -364,29 +493,42 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
     placeScoreboard(court, scoreboard, 21.4, 6.6, 0, -Math.PI / 2, true);
     placeTowers(court, tower, [[-32, -21.5], [-32, 21.5], [30.5, -21.5], [30.5, 21.5]]);
   } else if (surface === 'indoor') {
-    // Hall: TV studio stand at the far end, rows of blue chairs on the sides, wooden stand behind the camera.
-    placeStand(court, model.studio ?? null, { id: 'studio', h: 4.6, front: [19.4, 0], yaw: -Math.PI / 2 }, slots, rnd);
+    // Hall: studio stand at the far end, rows of blue chairs on +z, roofed stand and a small roofed bleacher on -z,
+    // wooden stand behind the camera. Steel frames painted dark charcoal.
+    placeStand(court, model.studio ?? null, { id: 'studio', h: 4.8, front: [19.4, 0], yaw: -Math.PI / 2 }, slots, rnd);
+    placeStand(court, model.chairs ?? null, { id: 'chairs', h: 4.4, front: [0, 10.4], yaw: Math.PI }, slots, rnd);
+    placeStand(court, model.lifty ?? null, { id: 'lifty', h: 4.8, front: [-1, -10.4], yaw: 0 }, slots, rnd);
+    placeStand(court, model.rows2roof ?? null, { id: 'rows2roof', h: 4.4, front: [9.5, -10.4], yaw: 0, seats: 0x2a5aa0, frame: 0x24272e }, slots, rnd);
     placeStand(court, model.oak ?? null, { id: 'oak', h: 4.8, front: [-25.5, 0], yaw: Math.PI / 2 }, slots, rnd);
-    placeStand(court, model.chairs ?? null, { id: 'chairs', h: 4.6, front: [0, 10.4], yaw: Math.PI }, slots, rnd);
-    placeStand(court, model.chairs ?? null, { id: 'chairs', h: 4.6, front: [0, -10.4], yaw: 0 }, slots, rnd);
-    placeScoreboard(court, scoreboard, 30, 6.0, 0, -Math.PI / 2, false); // hung above the studio stand
+    placeScoreboard(court, scoreboard, 30, 6.2, 0, -Math.PI / 2, false); // hung above the studio stand
   } else if (surface === 'clay') {
-    // Clay: shallow red-seat terrace behind the far baseline, white stand on the +z side, covered stand on -z, wooden stand behind the camera.
-    placeStand(court, model.red ?? null, { id: 'red', h: 3.0, front: [19.6, 0], yaw: -Math.PI / 2 }, slots, rnd);
-    placeStand(court, model.white ?? null, { id: 'white', h: 5.4, front: [0, 10.6], yaw: Math.PI }, slots, rnd);
+    // Clay: large red-seat stand behind the far baseline (Fridqeir), white stand on +z with two small cream-seat bleachers
+    // behind it, covered stand on -z with a teal roofed bleacher behind it, two orange-seat bleachers behind the camera.
+    placeStand(court, model.red ?? null, { id: 'red', h: 3.2, front: [19.6, 0], yaw: -Math.PI / 2 }, slots, rnd);
+    placeStand(court, model.white ?? null, { id: 'white', h: 5.0, front: [0, 10.6], yaw: Math.PI }, slots, rnd);
+    for (const x of [-3.1, 3.1]) {
+      placeStand(court, model.rows3 ?? null, { id: 'rows3', h: 2.4, front: [x, 20.5], yaw: Math.PI, seats: 0xf3e9d2, frame: 0x3a3129, rows: 3, pitch: 0.7, rise: 0.42 }, slots, rnd);
+    }
     placeStand(court, model.racetrack ?? null, { id: 'racetrack', h: 5.0, front: [0, -10.6], yaw: 0 }, slots, rnd);
-    placeStand(court, model.oak ?? null, { id: 'oak', h: 5.0, front: [-28.5, 0], yaw: Math.PI / 2 }, slots, rnd);
-    placeScoreboard(court, scoreboard, 19.3, 7.3, 0, -Math.PI / 2, true);
+    placeStand(court, model.rows5roof ?? null, { id: 'rows5roof', h: 4.8, front: [0, -16.6], yaw: 0, seats: 0x1f6f8b, frame: 0x3a3129 }, slots, rnd);
+    for (const z of [-3.1, 3.1]) {
+      placeStand(court, model.rows4 ?? null, { id: 'rows4', h: 2.4, front: [-28.5, z], yaw: Math.PI / 2, seats: 0xd9642a, frame: 0x3a3129, rows: 4, pitch: 0.62, rise: 0.42 }, slots, rnd);
+    }
+    placeScoreboard(court, scoreboard, 19.2, 7.3, 0, -Math.PI / 2, true);
     placeTowers(court, tower, [[-25.5, -21.5], [-25.5, 21.5], [25, -21.5], [25, 21.5]]);
   } else {
-    // Grass: white stand behind the far baseline, wooden stand on +z, blue chairs on -z, covered stand behind the camera,
-    // plus three rows of mixed-colour seats on the +z side in front of the wooden stand.
-    placeStand(court, model.white ?? null, { id: 'white', h: 5.4, front: [19.6, 0], yaw: -Math.PI / 2 }, slots, rnd);
-    placeStand(court, model.oak ?? null, { id: 'oak', h: 5.0, front: [-2, 12.6], yaw: Math.PI }, slots, rnd);
-    placeStand(court, model.chairs ?? null, { id: 'chairs', h: 4.4, front: [0, -10.2], yaw: 0 }, slots, rnd);
-    placeStand(court, model.racetrack ?? null, { id: 'racetrack', h: 6.0, front: [-28.5, 0], yaw: Math.PI / 2 }, slots, rnd);
+    // Grass: white stand behind the far baseline, mixed-colour seat rows with the wooden stand behind them on +z,
+    // three small green-seat bleachers with a cream roofed bleacher behind them on -z, blue-grey roofed bleacher behind
+    // the camera. The iyaroslavm bleachers get white frames and green / cream / blue seats, like a classic grass-court arena.
+    placeStand(court, model.white ?? null, { id: 'white', h: 5.0, front: [19.6, 0], yaw: -Math.PI / 2 }, slots, rnd);
     placeSeatRows(court, seatRow, [{ frontX: 0, frontZ: 10.2, yaw: -Math.PI / 2, modules: 5, rows: 3 }], slots, rnd);
-    placeScoreboard(court, scoreboard, 27, 7.4, 0, -Math.PI / 2, true);
+    placeStand(court, model.oak ?? null, { id: 'oak', h: 5.0, front: [0, 13.4], yaw: Math.PI }, slots, rnd);
+    for (const x of [-4.15, 0, 4.15]) {
+      placeStand(court, model.rows2 ?? null, { id: 'rows2', h: 1.5, front: [x, -10.4], yaw: 0, seats: 0x2f6b3c, frame: 0xeef0e8, rows: 2, pitch: 0.62, rise: 0.42 }, slots, rnd);
+    }
+    placeStand(court, model.rows4roof ?? null, { id: 'rows4roof', h: 4.8, front: [0, -13.2], yaw: 0, seats: 0xf0ead2, frame: 0xeef0e8 }, slots, rnd);
+    placeStand(court, model.rows3roof ?? null, { id: 'rows3roof', h: 4.8, front: [-25.5, 0], yaw: Math.PI / 2, seats: 0x35598c, frame: 0xeef0e8 }, slots, rnd);
+    placeScoreboard(court, scoreboard, 19.2, 7.2, 0, -Math.PI / 2, true);
     placeTowers(court, tower, [[-25.5, -21], [-25.5, 20], [26, -20], [26, 20]]);
   }
 

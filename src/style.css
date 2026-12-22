@@ -272,3 +272,90 @@ body {
 #pair-status {
   font-weight: 600;
 }
+
+/* View buttons (far / medium / close / POV) and the slow-motion replay banner. */
+#views {
+  position: absolute;
+  left: 2.4vw;
+  bottom: 2.6vh;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: auto;
+  max-width: 34vw;
+}
+
+#views button {
+  font: inherit;
+  font-size: clamp(12px, 1vw, 17px);
+  font-weight: 600;
+  color: #fff;
+  background: rgba(8, 14, 24, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 0.42em 0.85em;
+  cursor: pointer;
+  text-shadow: none;
+  backdrop-filter: blur(5px);
+}
+
+#views button:hover {
+  background: rgba(28, 44, 68, 0.82);
+}
+
+#views button.on {
+  background: #2f8f5b;
+  border-color: #6fe0a2;
+}
+
+#views button.replay {
+  border-color: rgba(255, 176, 96, 0.7);
+}
+
+#views button.replay.on {
+  background: #c8641c;
+  border-color: #ffc489;
+}
+
+#replay-banner {
+  position: absolute;
+  top: 2.4vh;
+  left: 50%;
+  transform: translateX(-50%) translateY(-12px);
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: clamp(15px, 1.3vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(8, 14, 24, 0.72);
+  border: 1px solid rgba(255, 176, 96, 0.55);
+  border-radius: 999px;
+  padding: 0.4em 1em;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  white-space: nowrap;
+}
+
+#replay-banner.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#replay-banner b {
+  color: #ffb060;
+}
+
+#replay-dot {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: #ff4d4d;
+  box-shadow: 0 0 8px #ff4d4d;
+  animation: replay-pulse 1s infinite alternate;
+}
+
+@keyframes replay-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}

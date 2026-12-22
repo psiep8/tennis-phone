@@ -17,6 +17,15 @@ import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
 import { applyVenue } from './render/venue.ts';
 import { createEffects } from './render/effects.ts';
+import {
+  applyCamera,
+  applyReplayCamera,
+  CAMERA_MODES,
+  REPLAY_SHOTS,
+  REPLAY_LABEL,
+  type CameraMode,
+  type ReplayShot,
+} from './render/cameras.ts';
 import type { Mood } from './render/anim.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
@@ -74,6 +83,80 @@ const keys = createKeyboard();
 const hud = createHud();
 const pairing = createPairing();
 
+// ---- Camera views (far / medium / close / POV) and slow-motion replays ----
+const REPLAY_SPEED = 0.35; // slow motion: recorded time advances at 35%
+const REC_N = 1200; // history ring: 5 s at 240 Hz
+const REC_WINDOW = 440; // replay window: about 1.8 s of play
+/** One recorded sim step (everything the views need to show it again). */
+type Rec = {
+  bx: number; by: number; bz: number; bvx: number; bvy: number; bvz: number;
+  pz: number; az: number; pSw: number; aSw: number; pSv: number; aSv: number; hitBy: number; inPlay: number; t: number;
+};
+const hist: Rec[] = Array.from({ length: REC_N }, () => ({
+  bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, pz: 0, az: 0, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
+}));
+let histN = 0;
+const recordStep = (): void => {
+  const r = hist[histN % REC_N];
+  const b = match.ball;
+  const serving = match.phase === 'serve';
+  r.bx = b.p.x; r.by = b.p.y; r.bz = b.p.z;
+  r.bvx = b.v.x; r.bvy = b.v.y; r.bvz = b.v.z;
+  r.pz = match.playerZ;
+  r.az = match.ai.z;
+  r.pSw = match.swingT;
+  r.aSw = match.ai.swingT;
+  r.pSv = serving && match.score.server === 0 ? match.serveT : -1;
+  r.aSv = serving && match.score.server === 1 ? match.ai.serveT : -1;
+  r.hitBy = match.lastHitBy ?? -1;
+  r.inPlay = match.phase === 'serveFlight' || match.phase === 'rally' ? 1 : 0;
+  r.t = match.t;
+  histN++;
+};
+let camMode: CameraMode = 'lontana';
+const viewButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#views button[data-view]'));
+const replayBtn = document.querySelector<HTMLButtonElement>('#replay-btn')!;
+const replayBanner = document.querySelector<HTMLElement>('#replay-banner')!;
+const replayShotEl = document.querySelector<HTMLElement>('#replay-shot')!;
+function setCamMode(m: CameraMode): void {
+  camMode = m;
+  viewButtons.forEach((b) => b.classList.toggle('on', b.dataset.view === m));
+}
+viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
+type ReplayState = { from: number; to: number; cursor: number; shot: ReplayShot };
+let replay: ReplayState | null = null;
+let replayShotIdx = 0;
+function startReplay(shot?: ReplayShot): void {
+  if (histN < 30) return;
+  const to = histN;
+  const from = Math.max(0, to - Math.min(REC_WINDOW, histN));
+  if (to - from < 30) return;
+  const s = shot ?? REPLAY_SHOTS[replayShotIdx % REPLAY_SHOTS.length]!;
+  replayShotIdx++;
+  replay = { from, to, cursor: from, shot: s };
+  replayShotEl.textContent = REPLAY_LABEL[s];
+  replayBanner.classList.add('show');
+  replayBtn.classList.add('on');
+}
+function stopReplay(): void {
+  replay = null;
+  replayBanner.classList.remove('show');
+  replayBtn.classList.remove('on');
+}
+replayBtn.addEventListener('click', () => (replay ? stopReplay() : startReplay()));
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+  if (digit >= 0) setCamMode(CAMERA_MODES[digit]!);
+  else if (e.code === 'KeyC') setCamMode(CAMERA_MODES[(CAMERA_MODES.indexOf(camMode) + 1) % CAMERA_MODES.length]!);
+  else if (e.code === 'KeyR') {
+    if (replay) stopReplay();
+    else startReplay();
+  }
+});
+const vistaParam = (query.get('vista') ?? '').toLowerCase();
+if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as CameraMode);
+
 // Difficulty can be picked with ?difficolta=easy|normal|hard (default from config).
 const diffParam = query.get('difficolta') ?? '';
 const difficulty = isDifficulty(diffParam) ? diffParam : AI.defaultDifficulty;
@@ -112,7 +195,16 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 };
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, views: { player: playerView, ai: aiView, stadium: stadiumView }, rackets: RACKETS });
+  Object.assign(window, {
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx,
+    views: { player: playerView, ai: aiView, stadium: stadiumView }, rackets: RACKETS,
+    cam: {
+      setCamMode, startReplay, stopReplay,
+      get mode() { return camMode; },
+      get replay() { return replay; },
+      hist: () => histN,
+    },
+  });
 }
 
 stage.renderer.setAnimationLoop(() => {
@@ -125,14 +217,17 @@ stage.renderer.setAnimationLoop(() => {
   }
 
   // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
+  let phoneSwung = false;
   while (phonePeaks.length > 0) {
     const peak = phonePeaks.shift()!;
     const res = rewind.applySwingAt(match, peak, nowMs(), NET.rewindMs);
     if (res !== 'applied') {
       pendingSwing = true;
       pendingLead = PLAYER.swing.contactSweet;
-    }
+    } else phoneSwung = true;
   }
+  // A swing request ends the replay at once and gives control back to the live match.
+  if (replay && (pendingSwing || phoneSwung)) stopReplay();
 
   const accStart = acc + frameDt;
   let steps = 0;
@@ -144,52 +239,90 @@ stage.renderer.setAnimationLoop(() => {
     steps++;
     // Wall time at the end of this step, for the rewind history.
     rewind.record(frameWall - (accStart - steps * DT) * 1000, input, match);
+    recordStep();
   }
   acc = accStart - steps * DT;
   if (steps === MAX_STEPS) acc = 0;
 
-  // Render between the previous and current sim state.
-  const alpha = acc / DT;
-  const b = match.ball;
-  const pb = match.prev;
-  const bx = pb.p.x + (b.p.x - pb.p.x) * alpha;
-  const by = pb.p.y + (b.p.y - pb.p.y) * alpha;
-  const bz = pb.p.z + (b.p.z - pb.p.z) * alpha;
-  ballView.update(bx, by, bz);
-  fx.update({ x: bx, y: by, z: bz, vy: b.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(b.v.x, b.v.z), dt: frameDt, camera: stage.camera });
+  // Slow-motion replay clock: recorded time advances at REPLAY_SPEED.
+  if (replay) {
+    replay.cursor += (frameDt * REPLAY_SPEED) / DT;
+    if (replay.cursor >= replay.to - 1) stopReplay();
+  }
+
   const events: MatchEvent[] = drainMatchEvents(match);
+  let autoReplay = false;
   for (const e of events) {
     if (e.type === 'point') {
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
+      autoReplay = true;
     }
   }
+  // Every point is shown again in slow motion; the replay ends on its own or as soon as the player swings again.
+  if (autoReplay && !replay) startReplay();
   // Moods only show while the ball is dead; a new point brings everyone back to ready.
   if (match.phase === 'serve' || match.phase === 'serveFlight' || match.phase === 'rally') moods = { ...moods, player: 'none', ai: 'none' };
   const inPlay = match.phase === 'serveFlight' || match.phase === 'rally';
   const ball = match.ball;
   const moodT = match.t - moods.t;
-  playerView.update({
-    t: match.t,
-    z: match.playerZ,
-    swingT: match.swingT,
-    serveT: match.phase === 'serve' && match.score.server === 0 ? match.serveT : -1,
-    ball: ball.p,
-    incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
-    mood: moods.player,
-    moodT,
-  });
-  aiView.update({
-    t: match.t,
-    z: match.ai.z,
-    swingT: match.ai.swingT,
-    serveT: match.phase === 'serve' && match.score.server === 1 ? match.ai.serveT : -1,
-    ball: ball.p,
-    incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
-    mood: moods.ai,
-    moodT,
-  });
-
   stadiumView?.update(frameDt);
+
+  if (replay) {
+    // ---- Replay frame: interpolate the recorded steps and use a cinematic camera ----
+    const c = Math.min(replay.cursor, replay.to - 1.0001);
+    const i0 = Math.floor(c);
+    const f = c - i0;
+    const r0 = hist[i0 % REC_N];
+    const r1 = hist[Math.min(i0 + 1, replay.to - 1) % REC_N];
+    const L = (a: number, b: number) => a + (b - a) * f;
+    const rbx = L(r0.bx, r1.bx), rby = L(r0.by, r1.by), rbz = L(r0.bz, r1.bz);
+    const rvx = L(r0.bvx, r1.bvx), rvy = L(r0.bvy, r1.bvy), rvz = L(r0.bvz, r1.bvz);
+    const rt = L(r0.t, r1.t);
+    const rBall = { x: rbx, y: rby, z: rbz };
+    const rPlay = r0.inPlay === 1;
+    ballView.update(rbx, rby, rbz);
+    fx.update({ x: rbx, y: rby, z: rbz, vy: rvy, prevVy: r0.bvy, prevY: r0.by, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
+    playerView.update({
+      t: rt, z: L(r0.pz, r1.pz), swingT: r0.pSw,
+      serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0,
+    });
+    aiView.update({
+      t: rt, z: L(r0.az, r1.az), swingT: r0.aSw,
+      serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0,
+    });
+    const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
+    applyReplayCamera(stage.camera, replay.shot, { playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)));
+  } else {
+    // ---- Live frame: render between the previous and current sim state ----
+    const alpha = acc / DT;
+    const pb = match.prev;
+    const bx = pb.p.x + (ball.p.x - pb.p.x) * alpha;
+    const by = pb.p.y + (ball.p.y - pb.p.y) * alpha;
+    const bz = pb.p.z + (ball.p.z - pb.p.z) * alpha;
+    ballView.update(bx, by, bz);
+    fx.update({ x: bx, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
+    playerView.update({
+      t: match.t,
+      z: match.playerZ,
+      swingT: match.swingT,
+      serveT: match.phase === 'serve' && match.score.server === 0 ? match.serveT : -1,
+      ball: ball.p,
+      incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
+      mood: moods.player,
+      moodT,
+    });
+    aiView.update({
+      t: match.t,
+      z: match.ai.z,
+      swingT: match.ai.swingT,
+      serveT: match.phase === 'serve' && match.score.server === 1 ? match.ai.serveT : -1,
+      ball: ball.p,
+      incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
+      mood: moods.ai,
+      moodT,
+    });
+    applyCamera(stage.camera, camMode, { playerZ: match.playerZ, ball: ball.p });
+  }
 
   hud.onEvents(events);
   hud.update(match);
