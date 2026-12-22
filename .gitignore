@@ -1,3 +1,8 @@
 node_modules/
 dist/
 *.log
+
+# Segreti locali (token Sketchfab, credenziali): mai nel repository
+sketchfab-token.txt
+*.token
+.env.local
