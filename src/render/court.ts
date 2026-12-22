@@ -167,10 +167,10 @@ export function createCourt(): THREE.Group {
 const loader = new GLTFLoader();
 
 /** Replace the procedural net with the imported one and put the umpire chair beside the net post. */
-export async function dressCourt(court: THREE.Group, base: string): Promise<void> {
+export async function dressCourt(court: THREE.Group, base: string, chairFile = 'umpire-chair/chair-mint.glb'): Promise<void> {
   const [netGltf, chairGltf] = await Promise.all([
     loader.loadAsync(`${base}models/net/net-3dassets.glb`).catch(() => null),
-    loader.loadAsync(`${base}models/umpire-chair/chair-mint.glb`).catch(() => null),
+    loader.loadAsync(`${base}models/${chairFile}`).catch(() => null),
   ]);
   if (netGltf) {
     const o = netGltf.scene;

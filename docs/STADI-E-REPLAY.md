@@ -14,6 +14,11 @@ Documento di ricerca e piano operativo (dicembre 2026). Tutti i link sono stati 
 | `stadium-mint.glb` | Arena quadrata con tribune, 18,9k triangoli | CC0 1.0 | Prova rapida di atmosfera |
 | `club-3dassets.glb` + singoli | Club completo 145 mesh (campo, rete, panchine, tabellone, club house) | CC0 1.0 | Arredi: panchine, tabellone, fari |
 | `bleacher-3dassets.glb`, `bench-3dassets.glb`, `scoreboard-3dassets.glb`, `floodlight-3dassets.glb` | Gradinata, panchina, tabellone (animato), faro | CC0 1.0 | Basso numero di triangoli, ideali per lontananza |
+| `stadium-sf-lowpoly.glb` | Stadio tennis low poly completo, 10,5k triangoli | CC BY 4.0 (Sketchfab, AWBMECREATIONS) | Buon punto di partenza per l'involucro |
+| `seats-sf-arena.glb` | Moduli di tribuna/seggette, 3,9k triangoli | CC BY 4.0 (Sketchfab, anDDDres) | Da ripetere attorno al campo |
+| `spectator-sf-girl.glb` | Spettatrice 1,2k triangoli, con scheletro e animazione | CC BY 4.0 (Sketchfab, Ilya.Anchouz.Danilov) | Base per il pubblico vero in `InstancedMesh` (con `SkeletonUtils.clone`) |
+| `court-sf-yanez.glb`, `court-sf-rs.glb`, `court-sf-clay.glb`, `court-sf-konstantin.glb`, `court-sf-spark.glb`, `court-sf-rohit.glb` | Sei campi completi (hard, terra rossa, con animazione) | CC BY 4.0 (Sketchfab) | Alternative al campo disegnato in codice |
+| `canopy-sf.glb`, `umpire-figure-sf.glb` | Copertura a guscio per campo, figura di arbitro | CC BY 4.0 (Sketchfab) | Dettagli d'ambiente |
 
 Attenzione: `stadium-mint.glb` ha misure in scala ridotta (1,9 m); va riscalato. I modelli "Innerscene" (campi e sedia arbitro realistici) sono stati **scartati**: il link di download diretto restituisce un file segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
 
@@ -89,4 +94,4 @@ Tool per la creazione custom: non esiste un generatore di pubblico gratuito pron
 - Fix Your Timestep (passo fisso + accumulatore): https://www.gafferongames.com/post/fix_your_timestep/
 - Replay da stato disegnato: https://gamecrew.ai/techniques/three/drawn-state-instant-replay
 - MediaRecorder: https://developer.mozilla.org/en-US/docs/Web/API/MediaStream_Recording_API · `captureStream`: https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream · WebCodecs: https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API
-- Racchette CC BY su Sketchfab (servono account): https://sketchfab.com/3d-models/tennis-racket-edeedfedaabe4ef0b978ec4b319b4fca · https://sketchfab.com/3d-models/tennis-racket-2204bf0424494174be995416891dcd13 · https://sketchfab.com/3d-models/tennis-racket-33e73a81382a419fa50d1ef7cc82e41e · https://sketchfab.com/3d-models/tennis-racket-ball-578410b9289f493cb634903cb5207a33
+- Modelli Sketchfab scaricati con il token dell'utente (tutti CC BY 4.0, elenco completo in `assets/CREDITS.md`): palline (Arman.Abgaryan, Cécile Amstad, Tentrox, photogrammetryblender3D), 7 racchette (olifta.animator, Yanez Designs, Zoinks360, rhcreations, Jakob Henerey, turtlemode, Bull), sedia arbitro (Batrish), stadio e tribune low poly, spettatrice animata, sei campi, copertura e figura di arbitro. Per scaricarne altri: token API da https://sketchfab.com/settings/password salvato in `sketchfab-token.txt` nella cartella del progetto (file ignorato da Git) e script `/tmp/tennis-char/sfdl.mjs`.

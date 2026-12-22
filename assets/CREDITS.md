@@ -63,6 +63,51 @@ Altre racchette CC BY 4.0 di qualità disponibili su Sketchfab (richiedono un ac
 | `public/models/stadium/stand-vinish-stadium-floodlight-tower.glb` | Stadium Floodlight Tower | vinish.dev — https://vinish.dev/free-3d-models/stadiums-and-arenas | **CC BY 4.0** — "Stadium Floodlight Tower" by vinish.dev | 8.149 triangoli, 45,8 m |
 | `public/models/stadium/stand-vinish-football-stadium.glb` | Football Stadium | vinish.dev — https://vinish.dev/free-3d-models/stadiums-and-arenas | **CC BY 4.0** — "Football Stadium" by vinish.dev | 53.960 triangoli, 182 × 29,5 × 144 m |
 
+## Sketchfab (scaricati con il token dell'utente, tutti CC BY 4.0)
+
+La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono usare e modificare citando autore e fonte (basta questa pagina). Tutti i file sono stati ricompressi (texture WebP 1024, mesh semplificate dove indicato); le racchette e la sedia sono state normalizzate (impugnatura/piedi a terra, misure reali).
+
+### Palline
+| File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
+| --- | --- | --- | --- | --- |
+| `public/models/balls/ball-sf-arman.glb` | Tennis Ball | Arman.Abgaryan — https://sketchfab.com/3d-models/8f1cbc19dc414ad89097eabe063ada88 | CC BY 4.0 | Da 1.277.630 a 25.295 triangoli, texture 512 WebP. `?palla=sf-arman` |
+| `public/models/balls/ball-sf-cecile.glb` | tennisball | Cécile Amstad — https://sketchfab.com/3d-models/83915826ee2d4fb79a6a28ee8ea4d0dc | CC BY 4.0 | 11.430 triangoli, texture WebP. `?palla=sf-cecile` |
+| `public/models/balls/ball-sf-tentrox.glb` | Tennis Ball | Tentrox — https://sketchfab.com/3d-models/edc344dcc65440ea97b5eae84f1957a4 | CC BY 4.0 | 1.520 triangoli, texture WebP. `?palla=sf-tentrox` |
+| `public/models/balls/ball-sf-simple.glb` | Simple Tennis Ball | photogrammetryblender3D — https://sketchfab.com/3d-models/1d1deedefdfe47e9835f0703957e576e | CC BY 4.0 | 1.600 triangoli. `?palla=sf-simple` |
+
+### Racchette
+| File nel progetto | Modello | Autore / fonte | Licenza | Triangoli / ID |
+| --- | --- | --- | --- | --- |
+| `public/models/rackets/racket-sf-olifta.glb` | Tennis Racket | olifta.animator — https://sketchfab.com/3d-models/edeedfedaabe4ef0b978ec4b319b4fca | CC BY 4.0 | 74.936 → 38.518. `?racchetta=sf-olifta` |
+| `public/models/rackets/racket-sf-yanez.glb` | Tennis Racket | Yanez Designs — https://sketchfab.com/3d-models/c314dcce06ba488ca624957f579b8196 | CC BY 4.0 | 16.294. `?racchetta=sf-yanez` |
+| `public/models/rackets/racket-sf-zoinks.glb` | Tennis Racket | Zoinks360 — https://sketchfab.com/3d-models/0825c82b87644a16a4852a40528b8c01 | CC BY 4.0 | 7.305. `?racchetta=sf-zoinks` |
+| `public/models/rackets/racket-sf-rhcreations.glb` | Tennis Racket | rhcreations — https://sketchfab.com/3d-models/2204bf0424494174be995416891dcd13 | CC BY 4.0 | 2.881. `?racchetta=sf-rhcreations` |
+| `public/models/rackets/racket-sf-jakob.glb` | Tennis Racquet | Jakob Henerey — https://sketchfab.com/3d-models/8145070b505c4d16aff1c46b026c3cd3 | CC BY 4.0 | 3.559. `?racchetta=sf-jakob` |
+| `public/models/rackets/racket-sf-turtlemode.glb` | Tennis racket | turtlemode — https://sketchfab.com/3d-models/a79f01ba56774f61bbe5a3196e2d7cf4 | CC BY 4.0 | 1.932. `?racchetta=sf-turtlemode` |
+| `public/models/rackets/racket-sf-bull.glb` | Racket | Bull — https://sketchfab.com/3d-models/7523bb40c8f04b8a978323e4f1277f39 | CC BY 4.0 | 1.108. `?racchetta=sf-bull` |
+
+### Sedia arbitro
+| File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
+| --- | --- | --- | --- | --- |
+| `public/models/umpire-chair/chair-sf.glb` | umpire chair | Batrish — https://sketchfab.com/3d-models/e5b3666377ad45f4b45bf18ec2874e76 | CC BY 4.0 | 536 triangoli, texture WebP; normalizzata a 2,48 m con i piedi a terra. In gioco con `?sedia=sketchfab` |
+
+### Kit stadi, campi e pubblico
+| File nel progetto | Modello | Autore / fonte | Licenza | Note |
+| --- | --- | --- | --- | --- |
+| `public/models/stadium/stadium-sf-lowpoly.glb` | Lowpoly Tennis Stadium | AWBMECREATIONS — https://sketchfab.com/3d-models/99671e1efa124ad188e7d51440c45500 | CC BY 4.0 | 10.482 triangoli, stadio completo 248 × 204 × 71 unità |
+| `public/models/stadium/seats-sf-arena.glb` | Low poly stadium/sports arena seats | anDDDres — https://sketchfab.com/3d-models/6bbe4c85d2a4489dbe5918831be5d886 | CC BY 4.0 | 3.876 triangoli, moduli di tribuna |
+| `public/models/stadium/spectator-sf-girl.glb` | Spectator Girl Free | Ilya.Anchouz.Danilov — https://sketchfab.com/3d-models/6882f8b3a9f74180bbb3575c0949898e | CC BY 4.0 | 1.194 triangoli, con scheletro e 1 animazione: spettatrice per il pubblico |
+| `public/models/stadium/court-sf-yanez.glb` | Tennis Court (Animation) | Yanez Designs — https://sketchfab.com/3d-models/fab5950b1b6f441da6a73c314f0cd04e | CC BY 4.0 | 39.116 triangoli, 1 animazione, 1,4 MB |
+| `public/models/stadium/court-sf-rs.glb` | Tennis Court 🎾 | RS — https://sketchfab.com/3d-models/02fae7583fb447a484ee5b7c76bef0e6 | CC BY 4.0 | 22.922 triangoli, 1,9 MB |
+| `public/models/stadium/court-sf-clay.glb` | Red clay tennis court | giovax1 — https://sketchfab.com/3d-models/c629d27c111d477f95a56cc41b93c477 | CC BY 4.0 | 77.676 triangoli, 4,7 MB, campo in terra rossa |
+| `public/models/stadium/court-sf-konstantin.glb` | Tennis court | Konstantin — https://sketchfab.com/3d-models/5b03a0fe8c324f35816523b8ac35eae4 | CC BY 4.0 | 2.550 triangoli |
+| `public/models/stadium/court-sf-spark.glb` | Tennis Court | Spark Games — https://sketchfab.com/3d-models/58a30dc8f68843fb9b42e644e040919d | CC BY 4.0 | 1.098 triangoli |
+| `public/models/stadium/court-sf-rohit.glb` | Tennis Court | rohitmalakar — https://sketchfab.com/3d-models/b64072d941ac46afb26cab8274daf5ca | CC BY 4.0 | 7.442 triangoli |
+| `public/models/stadium/canopy-sf.glb` | TC-GA1S Gull-Wing Arched Tennis Court Canopy | Jutent Tensile Structure — https://sketchfab.com/3d-models/b866d88af91a4b5eb0b01f4db6abfde9 | CC BY 4.0 | 42.139 triangoli, 3,4 MB |
+| `public/models/stadium/umpire-figure-sf.glb` | Umpire | kurtkz — https://sketchfab.com/3d-models/6d4a3a0e3f78452dab0cffbff3bc69d9 | CC BY 4.0 | 2.498 triangoli, figura di arbitro |
+
+Scaricati e **non** importati perché troppo pesanti anche dopo la compressione: Tennis Bag (nastimafia, 430k triangoli, 11,7 MB), Tennis Ball (amhyde, 10,9 MB), Realistic Tennis Racket and Ball (ronildo.facanha, 36 MB), local.yany, Tennis Arena (xabokhlo), Estadio Parque Roca (A1905).
+
 ## Libreria condivisa
 
 `three.js` (MIT) e i suoi addon (`GLTFLoader`). Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".

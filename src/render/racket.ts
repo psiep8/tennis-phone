@@ -11,6 +11,13 @@ export const RACKETS: RacketModel[] = [
   { id: 'vinish', name: 'vinish.dev – Tennis Racket', file: 'racket-vinish.glb' },
   { id: '3dassets', name: '3dassets – Tennis Racket', file: 'racket-3dassets.glb' },
   { id: 'polypizza', name: 'Poly Pizza – Tennis racket', file: 'racket-polypizza.glb' },
+  { id: 'sf-olifta', name: 'Sketchfab – Tennis Racket (olifta.animator)', file: 'racket-sf-olifta.glb' },
+  { id: 'sf-yanez', name: 'Sketchfab – Tennis Racket (Yanez Designs)', file: 'racket-sf-yanez.glb' },
+  { id: 'sf-zoinks', name: 'Sketchfab – Tennis Racket (Zoinks360)', file: 'racket-sf-zoinks.glb' },
+  { id: 'sf-rhcreations', name: 'Sketchfab – Tennis Racket (rhcreations)', file: 'racket-sf-rhcreations.glb' },
+  { id: 'sf-jakob', name: 'Sketchfab – Tennis Racquet (Jakob Henerey)', file: 'racket-sf-jakob.glb' },
+  { id: 'sf-turtlemode', name: 'Sketchfab – Tennis racket (turtlemode)', file: 'racket-sf-turtlemode.glb' },
+  { id: 'sf-bull', name: 'Sketchfab – Racket (Bull)', file: 'racket-sf-bull.glb' },
   { id: 'procedurale', name: 'Rachetta procedurale', file: '' },
 ];
 

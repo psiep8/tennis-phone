@@ -7,23 +7,23 @@ Le dimensioni sono quelle reali dopo la normalizzazione. I file grossi sono stat
 
 | Cosa | File | Come si cambia |
 | --- | --- | --- |
-| Pallina | `balls/ball-grab3d.glb` (10.068 triangoli) | `?palla=mint67` oppure `?palla=3dassets` |
+| Pallina | `balls/ball-grab3d.glb` (10.068 triangoli) | `?palla=mint67`, `3dassets`, `sf-arman` (Sketchfab, 25k), `sf-cecile`, `sf-tentrox`, `sf-simple` |
 | Racchetta giocatore | `rackets/racket-grab3d.glb` (12.888 triangoli) | `?racchetta=<id>` |
 | Racchetta avversaria | `rackets/racket-mint-cartoon.glb` | `?avversaria=<id>` |
 | Rete | `net/net-3dassets.glb` (12,8 m, con pali) | sostituisce da sola la rete procedurale |
-| Sedia arbitro | `umpire-chair/chair-mint.glb` | aggiunta di fianco al palo rete |
+| Sedia arbitro | `umpire-chair/chair-mint.glb` (20k triangoli) | `?sedia=sketchfab` per la sedia Batrish |
 
-Esempio: `http://127.0.0.1:5173/?racchetta=vinish&avversaria=mint&palla=mint67`
+Esempio: `http://127.0.0.1:5173/?racchetta=sf-olifta&avversaria=sf-zoinks&palla=sf-arman&sedia=sketchfab`
 
-ID delle racchette giocabili: `grab3d`, `mint`, `mint-cartoon`, `vinish`, `3dassets`, `polypizza`, `procedurale` (quella fatta in codice).
+ID delle racchette giocabili (13): `grab3d`, `mint`, `mint-cartoon`, `vinish`, `3dassets`, `polypizza`, `sf-olifta` (Sketchfab, 38,5k triangoli), `sf-yanez`, `sf-zoinks`, `sf-rhcreations`, `sf-jakob`, `sf-turtlemode`, `sf-bull`, più `procedurale` (quella fatta in codice).
 Se un file non si carica, il gioco usa automaticamente la racchetta o la pallina procedurale.
 
 ## File importati e non ancora usati in partita
 
 - `rackets/racket-vinish-set.glb`: racchetta con due palline; `rackets/racket-in-cover-3dassets.glb`: racchetta nella custodia.
 - `net/net-mint.glb`: sezione di rete da 1,9 m (bella ma troppo corta per il campo intero).
-- `umpire-chair/chair-3dassets.glb`: sedia arbitro low poly.
-- `stadium/`: kit di partenza per lo stadio (vedi `docs/STADI-E-REPLAY.md`): arena Mint, tribune e gradinata vinish.dev, tribuna coperta, torre faro, pallone da stadio, bleacher/panchina/tabellone/faro/club 3dassets.
+- `umpire-chair/chair-3dassets.glb`: sedia arbitro low poly; `umpire-chair/chair-sf.glb`: sedia Sketchfab di Batrish.
+- `stadium/`: kit di partenza per lo stadio (vedi `docs/STADI-E-REPLAY.md`): arena Mint, tribune e gradinata vinish.dev, tribuna coperta, torre faro, pallone da stadio, bleacher/panchina/tabellone/faro/club 3dassets; da Sketchfab: stadio low poly, moduli di tribuna, spettatrice animata, 5 campi (Yanez con animazione, RS, terra rossa, Konstantin, Spark, rohit), copertura per campo e figura di arbitro.
 
 ## Come aggiungere una racchetta
 
