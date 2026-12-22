@@ -150,6 +150,114 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * Transparent overlay for the photo-based clay and grass grounds (see `nature.ts`): mowing stripes or raked clay
+ * streaks, worn patches and the white court lines. The base colour comes from photographed PBR ground textures,
+ * so this canvas only adds the markings on top (alpha 0 = the photo below shows through).
+ */
+export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = TEXTURE_W;
+  canvas.height = TEXTURE_H;
+  const g = canvas.getContext('2d')!;
+  const m = TEXTURE_W / worldW; // pixels per metre (same on both axes)
+  const px = (x: number) => (x + worldW / 2) * m;
+  const py = (z: number) => (z + worldD / 2) * m;
+  const rnd = seeded(surface === 'clay' ? 7719 : 8831);
+  const half = COURT.length / 2;
+  const sw = COURT.singlesWidth / 2;
+  const dw = COURT.doublesWidth / 2;
+  const sl = COURT.serviceLine;
+
+  if (surface === 'grass') {
+    // Mown stripes across the whole lawn (16 bands along z), roughly 2.3 m each.
+    const bands = 16;
+    const bh = TEXTURE_H / bands;
+    for (let i = 0; i < bands; i++) {
+      g.fillStyle = i % 2 === 0 ? 'rgba(236,255,214,0.07)' : 'rgba(10,30,8,0.075)';
+      g.fillRect(0, i * bh, TEXTURE_W, bh);
+      // soft seam between two bands (the mower roll line)
+      g.fillStyle = 'rgba(0,0,0,0.05)';
+      g.fillRect(0, i * bh - 1, TEXTURE_W, 2);
+    }
+    // Worn grass: dusty tan patches where the players slide and serve (both baselines), lighter at the centre.
+    for (const bx of [-half, half]) {
+      for (const [bz, k] of [[0, 1], [-2.5, 0.56], [2.5, 0.56]] as [number, number][]) {
+        const r = 1.95 * m * k;
+        const cx = px(bx);
+        const cy = py(bz);
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        grad.addColorStop(0, 'rgba(150,124,70,0.5)');
+        grad.addColorStop(0.45, 'rgba(134,118,68,0.3)');
+        grad.addColorStop(1, 'rgba(120,110,70,0)');
+        g.fillStyle = grad;
+        g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+    }
+    // Dry / thin specks all over, mostly outside the lines.
+    for (let i = 0; i < 2600; i++) {
+      const x = rnd() * TEXTURE_W;
+      const y = rnd() * TEXTURE_H;
+      const r = (0.12 + rnd() * 0.35) * m * 0.1;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(165,140,78,0.14)' : 'rgba(30,60,20,0.12)';
+      g.beginPath();
+      g.ellipse(x, y, r, r * (0.5 + rnd() * 0.6), rnd() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else {
+    // Raked clay: long thin brushing lines along the court (x), lighter and darker, spread over the whole field.
+    for (let i = 0; i < 340; i++) {
+      const z = (rnd() * 2 - 1) * (worldD / 2);
+      const y = py(z);
+      const x0 = rnd() * TEXTURE_W * 0.5;
+      const w = TEXTURE_W * (0.25 + rnd() * 0.75);
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,214,176,0.07)' : 'rgba(66,22,10,0.07)';
+      g.fillRect(x0, y, w, (0.5 + rnd() * 2.4) * (m / 44));
+    }
+    // Scuffed, paler zones near both baselines where the clay is drier and thinner.
+    for (const bx of [-half, half]) {
+      for (const [bz, k] of [[0, 1], [-2.7, 0.5], [2.7, 0.5]] as [number, number][]) {
+        const r = 2.5 * m * k;
+        const cx = px(bx);
+        const cy = py(bz);
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        grad.addColorStop(0, 'rgba(255,206,168,0.2)');
+        grad.addColorStop(0.5, 'rgba(250,196,156,0.1)');
+        grad.addColorStop(1, 'rgba(250,190,150,0)');
+        g.fillStyle = grad;
+        g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+    }
+    // Grain speckles (crushed brick light and dark grains) over the whole field.
+    for (let i = 0; i < 14000; i++) {
+      const x = rnd() * TEXTURE_W;
+      const y = rnd() * TEXTURE_H;
+      const s = 1 + rnd() * 3;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,214,184,0.11)' : 'rgba(58,18,8,0.11)';
+      g.fillRect(x, y, s, s);
+    }
+  }
+
+  // White lines, centred on their nominal position.
+  g.fillStyle = surface === 'clay' ? '#f7efe3' : '#f5f7f2';
+  const W = COURT.lineWidth;
+  const line = (x: number, z: number, w: number, d: number) => {
+    g.fillRect(px(x - w / 2), py(z - d / 2), w * m, d * m);
+  };
+  line(-half, 0, W, COURT.doublesWidth + W); // baselines
+  line(half, 0, W, COURT.doublesWidth + W);
+  line(0, -sw, COURT.length + W, W); // singles sidelines
+  line(0, sw, COURT.length + W, W);
+  line(0, -dw, COURT.length + W, W); // doubles sidelines
+  line(0, dw, COURT.length + W, W);
+  line(-sl, 0, W, COURT.singlesWidth + W); // service lines
+  line(sl, 0, W, COURT.singlesWidth + W);
+  line(0, 0, 2 * sl, W); // centre service line
+  line(-half + COURT.centreMark / 2, 0, COURT.centreMark, W); // centre marks
+  line(half - COURT.centreMark / 2, 0, COURT.centreMark, W);
+  return canvas;
+}
+
 function netTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
@@ -248,6 +356,7 @@ export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
+  floor.userData.groundLayer = true; // hidden when a photographed ground takes over (clay, grass: see nature.ts)
   group.add(floor);
 
   // Dark ground beyond the surround, just wide enough for the venue ring of stands (no empty far spaces).
@@ -258,6 +367,7 @@ export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   ground.receiveShadow = true;
+  ground.userData.groundLayer = true;
   group.add(ground);
 
   const net = createNet();

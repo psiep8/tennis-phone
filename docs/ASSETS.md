@@ -73,8 +73,7 @@ Effetti e luci:
 - **Seggiolini**: il colore del guscio cambia per modulo (rosso originale 50%, blu, arancione, verde acqua) e ogni modulo ha una piccola variazione di luminosità: le tribune non sono più tutte uguali.
 - **Tabellone segnapunti** (`scoreboard-3dassets.glb`, 3 m): su un palo dietro la tribuna di fondo (outdoor, si vede sopra il pubblico dalla telecamera di gioco) o fissato alla parete di fondo della sala (indoor).
 - **Torri faro** (`stand-vinish-stadium-floodlight-tower.glb`): 4 torri alte 27 m agli angoli dello stadio, lampade rivolte al campo, a istanza (solo outdoor). In indoor restano le strisce di luce sul soffitto.
-- **Erba reale** (`src/render/nature.ts`, solo `?superficie=erba`): 404 patch di ciuffi fotografati (alpha): 210 bassi e 110 alti sul bordo, 84 corti sul campo lungo le righe e vicino alle basi consumate; più 170 ventagli di fili d'erba piccoli; tinte verdi/giallastre varie.
-- **Terriccio reale** (solo `?superficie=terra`): 56 dischi di terra fotografica (crepe, sassolini, pagliuzze) da `clay-soil.glb` sparsi su campo e bordo, con bordo sfumato che si fonde col campo; la grana e le strisce rastrellate del campo disegnato restano sotto.
+- ~~**Erba reale**~~ / ~~**Terriccio reale**~~ (prima versione: 404 patch di ciuffi e 56 dischi di terra `clay-soil.glb`): **superati** dal quinto blocco, sotto. I dischi di terra sembravano buchi e l'erba restava piatta con ciuffi solo ai lati.
 - **Prestazioni misurate in sviluppo** (finestra 947×934, scheda visibile, fotogrammi al secondo limitati a circa 120 dallo schermo): outdoor 143 chiamate di disegno / 1,02 milioni di triangoli / 119 fps; erba 148 / 1,14 M / 120 fps; terra 145 / 1,17 M / 117 fps; indoor 136 / 0,95 M. Prima di questo lavoro: 133 chiamate, 0,80 M, 121 fps. Tutto verificato in anteprima dalla telecamera di gioco e da vicino.
 
 ## Rete da "Tennis Arena" e anello di spalti (22/12, secondo blocco)
@@ -141,3 +140,21 @@ Effetti e luci:
   - Replay: `startReplay('venue'|'court'|'spalla'|'gradoni')` → `cursor` che avanza (8,4 passi a fotogramma a ×0,35), banner `show` con etichetta giusta, pulsante Replay acceso; dopo un punto vero (battuta ace e punto dell'avversario con tasto Spazio) il replay parte da solo; un colpo durante il replay lo ferma (`replay:false`, banner vuoto).
   - Corretta dopo il controllo visivo l'inquadratura `court` (era dentro la sedia arbitro) e `gradoni` (era dentro la tribuna bianca).
   - Unico errore di rete: `GET /favicon.ico` 404 (il progetto non ha favicon, già così prima).
+
+## Terreno in terra e in erba da GLB Poly Haven (22/12, quinto blocco)
+
+Richiesta: basta dischi di terra che sembrano buchi e basta prato piatto con l'erba solo ai lati; servono GLB gratuiti che diano un effetto terra e erba il più reale possibile. Scelta: i photoscans PBR **Poly Haven** (tutti CC0 1.0, nativi GLB, nessun marchio), gli unici trovati con terra rossa granulosa e prato vero fotografato; i 4 campi restano diversi tra loro (i seggiolini dell'utente ora hanno colori diversi anche tra cemento ed erba).
+
+| Cosa | File (tutti in `public/models/nature/`) | Come funziona |
+| --- | --- | --- |
+| Terra (`?superficie=terra`) | `ground-clay.glb` (Red Dirt Mud 01, 1,5 m) | Piano fotografico PBR (base color 2048, normal 1024, arm 1024, WebP, 2,1 MB) ripetuto con UV in metri ogni 1,5 m su tre piani: prato esterno 90 × 56 m (scuro), bordo 36,57 × 18,29 m (medio) e area di gioco 23,77 × 10,97 m (spazzata, più chiara e rossa). Sopra, overlay trasparente 4096 px con 340 strisce rastrellate, zone consumate alle basi, 14.000 granelli e le righe bianche. 560 granelli di terra 3D (icosaedri schiacciati, flat shading, `InstancedMesh`) tra righe e basi per l'effetto di vicino |
+| Erba (`?superficie=erba`) | `ground-lawn.glb` (Leafy Gras, 2 m) + `grass-tufts.glb` | Piano fotografico PBR del prato (base color 2048, normal 1024, arm 1024, WebP, 2,1 MB) ripetuto ogni 2 m, tinto verde tagliato sul campo e verde scuro sul prato esterno. Overlay trasparente con 16 strisce di taglio chiare/scure, zone consumate giallo-terra attorno alle basi (dove i giocatori scivolano), 2.600 macchiette secche e righe bianche. Sopra, ~15.000 ciuffi d'erba veri a croce (4 piani × 2 facce, 16 triangoli, normali verso l'alto, alpha test 0,36): 4 ciuffi ritagliati dall'atlante fotografico di Grass Medium 01, RGB riempito sotto il trasparente e schiarito (altrimenti a distanza i mipmap annerivano le schede). Ciuffi corti sul campo (diradati nelle zone consumate), lungo le righe, più alti sul bordo, fili lunghi sul prato esterno |
+
+- **Codice**: `src/render/nature.ts` riscritto (`dressNature(court, base, surface)` → `dressClay` / `dressGrass`, con `dispose`); `src/render/court.ts` aggiunge `drawMarkings('clay' | 'grass')` (overlay trasparente) e marca il pavimento e il terreno disegnati con `userData.groundLayer`, nascosti quando entra il terreno fotografico (se un GLB non si carica resta il campo disegnato). Hard e indoor invariati.
+- **File rimossi** da `public/models/nature/`: `clay-soil.glb`, `grass-pack.glb`, `grass-tuft.glb`.
+- **Seat rows**: `placeSeatRows` in `src/render/stands.ts` accetta la tavolozza dei gusci; cemento: rosso originale 50% + blu, arancione, verde acqua (come prima); erba: verde, crema, arancione, verde acqua (niente rosso).
+- **Verifiche** (Playwright headless 1280×720, dev server 127.0.0.1:5173):
+  - `npm test` 58 test passati, `npm run typecheck` e `npm run build` puliti.
+  - Schermate guardate: terra e erba da lontano, dall'alto e in pianta; terra in vista Media, Vicina e POV; primi piani a 1,2 m e a 0,35 m dal suolo per terra e erba; replay venue. La terra mostra la grana rossa con sassolini, il rettangolo spazzato più chiaro e i granelli 3D; l'erba mostra prato fotografato, strisce di taglio, zone consumate e ciuffi su tutto il campo. Unico errore di rete: `GET /favicon.ico` 404 (già così prima).
+  - Prestazioni misurate (vista di gioco, renderer.info): outdoor 138 chiamate / 0,96 M triangoli; terra 91 / 0,96 M; erba 170 / 1,36 M; indoor 89 / 1,01 M.
+  - Schermate aggiornate in `docs/screenshots/` (01–16).

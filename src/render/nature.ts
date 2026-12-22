@@ -1,11 +1,15 @@
-// Real ground detail for grass and clay courts (models CC BY 4.0, see assets/CREDITS.md):
-// grass: photographed tuft cards (grass pack) and small grass-blade fans scattered around and on the court;
-// clay: photographic discs of dry clay soil laid over the drawn court with soft edges ("terriccio").
+// Photographed clay and grass grounds, built only from free CC0 GLB assets (Poly Haven, see assets/CREDITS.md):
+// - ground-clay.glb: crushed-brick clay photo texture with normal and roughness maps (tiled every 1.5 m);
+// - ground-lawn.glb / ground-worn.glb: real lawn photo texture and a worn mossy lawn for the outer ground;
+// - grass-tufts.glb: four crossed-card grass tufts cut from "Grass Medium 01" (1.1 million blades photo atlas),
+//   scattered by the thousand on the court and around it so the lawn is never a flat green plane;
+// - drawMarkings() from court.ts adds mowing stripes, raked clay streaks, worn baseline patches and the lines.
+// Small 3D clay crumbs (flat-shaded pebbles) add relief to the clay near the camera.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COURT } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
+import { drawMarkings } from './court.ts';
 
 export type NatureView = { dispose(): void };
 
@@ -17,335 +21,326 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** Strip a baked geometry to position + uv (non-indexed) so different clumps can be merged; normals point up like the ground. */
-function cleanGeo(geo: THREE.BufferGeometry): THREE.BufferGeometry {
-  const src = geo.index ? geo.toNonIndexed() : geo;
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', src.attributes.position!.clone());
-  if (src.attributes.uv) out.setAttribute('uv', src.attributes.uv.clone());
-  // Grass cards and flat ground patches must take the light from above, not from their edge-on faces.
-  const upNormals = new Float32Array(src.attributes.position!.count * 3);
-  for (let i = 1; i < upNormals.length; i += 3) upNormals[i] = 1;
-  out.setAttribute('normal', new THREE.BufferAttribute(upNormals, 3));
-  return out;
-}
-
-/** Centre a baked geometry on x/z and put its lowest point at y = 0. */
-function groundGeo(geo: THREE.BufferGeometry): { geo: THREE.BufferGeometry; w: number; h: number } {
-  geo.computeBoundingBox();
-  const b = geo.boundingBox!;
-  const cx = (b.min.x + b.max.x) / 2;
-  const cz = (b.min.z + b.max.z) / 2;
-  geo.translate(-cx, -b.min.y, -cz);
-  return { geo, w: b.max.x - b.min.x, h: b.max.y - b.min.y };
-}
-
-/** Cluster several clump geometries into one small patch geometry. */
-function makePatch(clumps: THREE.BufferGeometry[], cols: number, spacing: number, rnd: () => number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  clumps.forEach((src, i) => {
-    const g = src.clone();
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    const M = new THREE.Matrix4().compose(
-      new THREE.Vector3((col - (cols - 1) / 2) * spacing + (rnd() - 0.5) * spacing * 0.6, 0, (row - 0.5) * spacing + (rnd() - 0.5) * spacing * 0.6),
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * Math.PI * 2),
-      new THREE.Vector3(0.72 + rnd() * 0.3, 0.8 + rnd() * 0.3, 0.72 + rnd() * 0.3),
-    );
-    g.applyMatrix4(M);
-    parts.push(g);
-  });
-  const merged = mergeGeometries(parts) ?? parts[0]!;
-  merged.computeBoundingBox();
-  return merged;
-}
-
-function radialFadeTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.52, '#ffffff');
-  grad.addColorStop(0.8, '#8a8a8a');
-  grad.addColorStop(1, '#000000');
-  g.fillStyle = '#000000';
-  g.fillRect(0, 0, 128, 128);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-}
-
 // Court half sizes (physical coordinates).
 const HALF_L = COURT.length / 2;
 const HALF_D = COURT.doublesWidth / 2;
 const HALF_S = COURT.singlesWidth / 2;
+const WORLD_W = COURT.length + 2 * COURT.runBack;
+const WORLD_D = COURT.doublesWidth + 2 * COURT.runSide;
 
-/** A random point in the grass surround ring around the court. */
-function ringPoint(rnd: () => number, innerZ: number, outerZ: number, innerX: number, outerX: number): [number, number] {
-  if (rnd() < 0.58) {
-    // along the two sidelines
-    const side = rnd() < 0.5 ? 1 : -1;
-    return [(rnd() * 2 - 1) * outerX, side * (innerZ + rnd() * (outerZ - innerZ))];
+/** Load a ground GLB and return its PBR material (base colour + normal + roughness photo maps, tiling). */
+async function loadGround(loader: GLTFLoader, base: string, file: string): Promise<THREE.MeshStandardMaterial | null> {
+  const gltf = await loader.loadAsync(`${base}models/nature/${file}`).catch(() => null);
+  if (!gltf) return null;
+  let found: THREE.MeshStandardMaterial | null = null;
+  gltf.scene.traverse((n) => {
+    const m = n as THREE.Mesh;
+    if (!found && m.isMesh && (m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) found = m.material as THREE.MeshStandardMaterial;
+  });
+  if (!found) return null;
+  const mat = (found as THREE.MeshStandardMaterial).clone();
+  for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap]) {
+    if (t) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   }
-  const side = rnd() < 0.5 ? 1 : -1;
-  return [side * (innerX + rnd() * (outerX - innerX)), (rnd() * 2 - 1) * outerZ];
+  if (mat.map) mat.map.anisotropy = 8;
+  mat.metalness = 0;
+  mat.roughness = 1;
+  mat.side = THREE.FrontSide;
+  mat.transparent = false;
+  return mat;
 }
 
-/** A point on the court near a line or a worn baseline area (keeps the middle of the court clear). */
-function courtEdgePoint(rnd: () => number): [number, number] {
-  const r = rnd();
-  if (r < 0.45) {
-    // stripes between the singles and doubles sidelines and just inside them
-    const side = rnd() < 0.5 ? 1 : -1;
-    return [(rnd() * 2 - 1) * (HALF_L - 0.4), side * (HALF_S - 0.15 - rnd() * 1.75)];
-  }
-  if (r < 0.8) {
-    // strips inside the baselines
-    const side = rnd() < 0.5 ? 1 : -1;
-    return [side * (HALF_L - 0.1 - rnd() * 1.8), (rnd() * 2 - 1) * (HALF_D - 0.15)];
-  }
-  // worn zones around the baseline centres
-  const side = rnd() < 0.5 ? 1 : -1;
-  const a = rnd() * Math.PI * 2;
-  const rad = rnd() * 1.5;
-  return [side * (HALF_L - 1.0) + Math.cos(a) * rad * 0.7, Math.sin(a) * rad];
+/** Hide the drawn placeholder floor and ground (court.ts) when a photographed ground takes over. */
+function hideDrawnGround(court: THREE.Group): void {
+  court.traverse((o) => {
+    if (o.userData.groundLayer) o.visible = false;
+  });
 }
 
-async function dressGrass(court: THREE.Group, base: string): Promise<NatureView> {
-  const loader = new GLTFLoader();
-  const [packGltf, tuftGltf] = await Promise.all([
-    loader.loadAsync(`${base}models/nature/grass-pack.glb`).catch(() => null),
-    loader.loadAsync(`${base}models/nature/grass-tuft.glb`).catch(() => null),
-  ]);
-  const rnd = seeded(77003);
-  const M = new THREE.Matrix4();
-  const Q = new THREE.Quaternion();
-  const S = new THREE.Vector3();
-  const P = new THREE.Vector3();
-  const Y = new THREE.Vector3(0, 1, 0);
-  const C = new THREE.Color();
-  const added: THREE.InstancedMesh[] = [];
+/**
+ * A ground plane centered on the origin whose UVs are world metres / tile size, so every plane (outer ground,
+ * surround, court) tiles the same photo continuously, whatever its size.
+ */
+function addPlane(court: THREE.Group, added: THREE.Mesh[], w: number, d: number, tile: number, y: number, mat: THREE.Material, uvShift = 0): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(w, d);
+  const pos = geo.attributes.position!;
+  const uv = geo.attributes.uv!;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / tile + uvShift, pos.getY(i) / tile + uvShift * 0.7);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y;
+  mesh.receiveShadow = true;
+  court.add(mesh);
+  added.push(mesh);
+  return mesh;
+}
 
-  const scatter = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, place: (i: number) => { p: [number, number]; yaw: number; s: number; sy?: number; rgb: [number, number, number] }) => {
-    if (count <= 0) return;
-    const im = new THREE.InstancedMesh(geo, mat, count);
-    for (let i = 0; i < count; i++) {
-      const t = place(i);
-      Q.setFromAxisAngle(Y, t.yaw);
-      S.set(t.s, t.sy ?? t.s, t.s);
-      M.compose(P.set(t.p[0], 0.004 + rnd() * 0.006, t.p[1]), Q, S);
-      im.setMatrixAt(i, M);
-      im.setColorAt(i, C.setRGB(t.rgb[0], t.rgb[1], t.rgb[2]));
-    }
-    im.instanceMatrix.needsUpdate = true;
-    if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.castShadow = false;
-    im.receiveShadow = false;
-    im.computeBoundingSphere();
-    court.add(im);
-    added.push(im);
-  };
-  const tint = (dry: number): [number, number, number] => {
-    const v = 0.8 + rnd() * 0.2;
-    return [v * (0.9 + dry * 0.1), v * (0.97 + rnd() * 0.06), v * (0.72 + dry * 0.16 + rnd() * 0.08)];
-  };
-
-  // ---- Photographed grass clumps from the pack (cards with alpha cut-out). ----
-  if (packGltf) {
-    const o = packGltf.scene;
-    o.updateMatrixWorld(true);
-    const mainClumps: THREE.BufferGeometry[] = [];
-    const tallClumps: THREE.BufferGeometry[] = [];
-    let mainMat: THREE.Material | null = null;
-    let tallMat: THREE.Material | null = null;
-    o.traverse((n) => {
-      const m = n as THREE.Mesh;
-      if (!m.isMesh) return;
-      const mat = m.material as THREE.MeshStandardMaterial;
-      // GLTFLoader turns spaces in node names into underscores, so match the material name first.
-      const isMain = mat.name === 'Grass_Mat' || /^Grass[_ ]main/.test(m.name);
-      const isTall = mat.name === 'Tall_grass_Mat' || /^Grass[_ ]tall/.test(m.name);
-      if (!isMain && !isTall) return; // skip checker ground and reference mannequin
-      mat.transparent = false;
-      mat.alphaTest = 0.4;
-      mat.depthWrite = true;
-      mat.side = THREE.DoubleSide;
-      mat.roughness = 0.9;
-      mat.metalness = 0;
-      if (isMain) mainMat = mat;
-      else tallMat = mat;
-      const baked = cleanGeo(m.geometry.clone().applyMatrix4(m.matrixWorld));
-      (isMain ? mainClumps : tallClumps).push(groundGeo(baked).geo);
-    });
-    const parts: THREE.BufferGeometry[] = [];
-    if (mainClumps.length > 0 && mainMat) {
-      const patch = makePatch(mainClumps, 3, 0.15, rnd);
-      parts.push(patch);
-      // Surround ring: thicker mown tufts.
-      scatter(patch, mainMat, 210, () => ({
-        p: ringPoint(rnd, HALF_D + 0.45, HALF_D + 3.1, HALF_L + 0.5, HALF_L + 3.3),
-        yaw: rnd() * Math.PI * 2,
-        s: 0.26 + rnd() * 0.24,
-        rgb: tint(rnd() < 0.2 ? 1 : 0),
-      }));
-      // On court: short tufts ("millimetri d'erba") along the lines and around the worn baselines.
-      scatter(patch, mainMat, 84, () => ({
-        p: courtEdgePoint(rnd),
-        yaw: rnd() * Math.PI * 2,
-        s: 0.09 + rnd() * 0.07,
-        rgb: tint(rnd() < 0.35 ? 1 : 0),
-      }));
-    }
-    if (tallClumps.length > 0 && tallMat) {
-      const patch = makePatch(tallClumps, 2, 0.24, rnd);
-      parts.push(patch);
-      scatter(patch, tallMat, 110, () => ({
-        p: ringPoint(rnd, HALF_D + 0.6, HALF_D + 3.2, HALF_L + 0.7, HALF_L + 3.4),
-        yaw: rnd() * Math.PI * 2,
-        s: 0.2 + rnd() * 0.18,
-        rgb: tint(rnd() < 0.45 ? 1 : 0),
-      }));
-    }
-  }
-
-  // ---- Small grass-blade fans (Poly by Google tuft): cheap geometry for hundreds of single tufts. ----
-  if (tuftGltf) {
-    const o = tuftGltf.scene;
-    o.updateMatrixWorld(true);
-    let mesh: THREE.Mesh | null = null;
-    o.traverse((n) => {
-      if (!mesh && (n as THREE.Mesh).isMesh) mesh = n as THREE.Mesh;
-    });
-    if (mesh) {
-      const baked = cleanGeo((mesh as THREE.Mesh).geometry.clone().applyMatrix4((mesh as THREE.Mesh).matrixWorld));
-      const g = groundGeo(baked).geo;
-      g.computeBoundingBox();
-      const h = g.boundingBox!.max.y; // normalise to height 1
-      g.scale(1 / h, 1 / h, 1 / h);
-      const mat = new THREE.MeshStandardMaterial({ color: 0x4f8f45, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-      const fanTint = (): [number, number, number] => {
-        const v = 0.75 + rnd() * 0.3;
-        return [v * (0.9 + rnd() * 0.15), v, v * (0.7 + rnd() * 0.25)];
-      };
-      scatter(g, mat, 120, () => ({
-        p: ringPoint(rnd, HALF_D + 0.4, HALF_D + 3.3, HALF_L + 0.4, HALF_L + 3.5),
-        yaw: rnd() * Math.PI * 2,
-        s: 0.03 + rnd() * 0.022,
-        sy: 0.016 + rnd() * 0.02,
-        rgb: fanTint(),
-      }));
-      scatter(g, mat, 50, () => ({
-        p: courtEdgePoint(rnd),
-        yaw: rnd() * Math.PI * 2,
-        s: 0.018 + rnd() * 0.014,
-        sy: 0.009 + rnd() * 0.011,
-        rgb: fanTint(),
-      }));
-    }
-  }
-
-  return {
-    dispose() {
-      for (const im of added) court.remove(im);
-    },
-  };
+/** Transparent marking layer (stripes / rake streaks, worn patches, white lines) over the photo ground. */
+function addMarkings(court: THREE.Group, added: THREE.Mesh[], surface: 'clay' | 'grass'): THREE.Mesh {
+  const tex = new THREE.CanvasTexture(drawMarkings(surface));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.95,
+    metalness: 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_D), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = surface === 'clay' ? 0.016 : 0.012;
+  mesh.renderOrder = 2;
+  court.add(mesh);
+  added.push(mesh);
+  return mesh;
 }
 
 async function dressClay(court: THREE.Group, base: string): Promise<NatureView> {
   const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync(`${base}models/nature/clay-soil.glb`).catch(() => null);
-  if (!gltf) return { dispose() {} };
-  const o = gltf.scene;
-  o.updateMatrixWorld(true);
-  let mesh: THREE.Mesh | null = null;
-  o.traverse((n) => {
-    if (!mesh && (n as THREE.Mesh).isMesh) mesh = n as THREE.Mesh;
-  });
-  if (!mesh) return { dispose() {} };
-  const src = mesh as THREE.Mesh;
-  const g = cleanGeo(src.geometry.clone().applyMatrix4(src.matrixWorld));
-  g.computeBoundingBox();
-  const b = g.boundingBox!;
-  const cx = (b.min.x + b.max.x) / 2;
-  const cz = (b.min.z + b.max.z) / 2;
-  const diameter = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
-  g.translate(-cx, -b.max.y, -cz); // centre on x/z, top surface at y = 0
-  g.scale(1 / diameter, 1 / diameter, 1 / diameter); // unit-diameter soil disc
-  // The scan is a shallow bowl (rim high, middle low): flatten it so the whole soil photo is at court level.
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) * 0.12);
-  pos.needsUpdate = true;
-  // Fit the UVs to 0..1 so the whole soil photo is used once across the disc (the raw scan UVs go out of range).
-  const uv = g.attributes.uv;
-  if (uv) {
-    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (let i = 0; i < uv.count; i++) {
-      const u = uv.getX(i);
-      const v = uv.getY(i);
-      if (u < u0) u0 = u;
-      if (u > u1) u1 = u;
-      if (v < v0) v0 = v;
-      if (v > v1) v1 = v;
-    }
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - u0) / (u1 - u0), (uv.getY(i) - v0) / (v1 - v0));
-    uv.needsUpdate = true;
-  }
+  const clay = await loadGround(loader, base, 'ground-clay.glb');
+  if (!clay) return { dispose() {} };
+  hideDrawnGround(court);
+  const added: THREE.Mesh[] = [];
+  const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [clay];
 
-  const mat = (src.material as THREE.MeshStandardMaterial).clone();
-  mat.transparent = true;
-  mat.alphaMap = radialFadeTexture(); // soft round edge: no visible disc border
-  mat.depthWrite = false;
-  mat.polygonOffset = true;
-  mat.polygonOffsetFactor = -2;
-  mat.polygonOffsetUnits = -2;
-  mat.color.setRGB(1.0, 0.86, 0.82); // shift the tan scan toward red clay
-  mat.roughness = 1;
-  mat.metalness = 0;
-  if (mat.map) {
-    mat.map.wrapS = THREE.RepeatWrapping;
-    mat.map.wrapT = THREE.RepeatWrapping;
-  }
+  // Tints (linear multipliers over the brownish soil photo): swept playing area is the cleanest and reddest,
+  // the surround slightly darker, the outer ground in the shade.
+  const swept = clay.clone();
+  swept.color.setRGB(2.3, 0.98, 1.12);
+  const surround = clay.clone();
+  surround.color.setRGB(1.9, 0.82, 0.93);
+  const outer = clay.clone();
+  outer.color.setRGB(0.9, 0.44, 0.5);
+  disposed.push(swept, surround, outer);
+  const TILE = 1.5; // metres covered by one 2K tile of clay photo (the scan is 1.5 m wide)
+  addPlane(court, added, 90, 56, TILE * 1.5, -0.02, outer);
+  addPlane(court, added, WORLD_W, WORLD_D, TILE, 0, surround);
+  addPlane(court, added, COURT.length, COURT.doublesWidth, TILE, 0.006, swept, 0.31);
+  addMarkings(court, added, 'clay');
 
+  // ---- Loose clay crumbs: small flat-shaded pebbles catching the low sun (one instanced draw call). ----
   const rnd = seeded(55119);
-  // Stratified scatter over court and surround: 7 x 4 cells, 2 discs each.
-  const cols = 7;
-  const rows = 4;
-  const spots: { x: number; z: number }[] = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      for (let k = 0; k < 2; k++) {
-        const x = -15.4 + ((c + 0.15 + rnd() * 0.7) / cols) * 30.8;
-        const z = -8.7 + ((r + 0.15 + rnd() * 0.7) / rows) * 17.4;
-        spots.push({ x, z });
+  const crumbGeo = new THREE.IcosahedronGeometry(0.5, 0);
+  const crumbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, flatShading: true });
+  disposed.push(crumbGeo, crumbMat);
+  const N = 560;
+  const crumbs = new THREE.InstancedMesh(crumbGeo, crumbMat, N);
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion();
+  const E = new THREE.Euler();
+  const C = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    let x: number;
+    let z: number;
+    if (i % 4 === 0) {
+      // on the playing area, denser near both baselines and along the sidelines
+      const pick = rnd();
+      if (pick < 0.45) {
+        const side = rnd() < 0.5 ? 1 : -1;
+        x = side * (HALF_L - 0.2 - rnd() * 2.6);
+        z = (rnd() * 2 - 1) * (HALF_D - 0.1);
+      } else if (pick < 0.8) {
+        const side = rnd() < 0.5 ? 1 : -1;
+        x = (rnd() * 2 - 1) * (HALF_L - 0.2);
+        z = side * (HALF_S - 0.3 - rnd() * 1.6);
+      } else {
+        x = (rnd() * 2 - 1) * (HALF_L - 0.3);
+        z = (rnd() * 2 - 1) * (HALF_D - 0.3);
+      }
+    } else {
+      // in the surround
+      const pick = rnd();
+      if (pick < 0.6) {
+        const side = rnd() < 0.5 ? 1 : -1;
+        x = (rnd() * 2 - 1) * (WORLD_W / 2 - 0.2);
+        z = side * (HALF_D + 0.15 + rnd() * (WORLD_D / 2 - HALF_D - 0.3));
+      } else {
+        const side = rnd() < 0.5 ? 1 : -1;
+        x = side * (HALF_L + 0.15 + rnd() * (WORLD_W / 2 - HALF_L - 0.3));
+        z = (rnd() * 2 - 1) * (WORLD_D / 2 - 0.2);
+      }
+    }
+    const s = 0.022 + rnd() * 0.05;
+    E.set(rnd() * 0.8, rnd() * Math.PI * 2, rnd() * 0.8);
+    Q.setFromEuler(E);
+    M.compose(new THREE.Vector3(x, 0.004 + rnd() * 0.012, z), Q, new THREE.Vector3(s, s * (0.45 + rnd() * 0.35), s * (0.7 + rnd() * 0.5)));
+    crumbs.setMatrixAt(i, M);
+    const v = 0.82 + rnd() * 0.36;
+    C.setRGB(0.6 * v, 0.29 * v * (0.9 + rnd() * 0.2), 0.19 * v * (0.85 + rnd() * 0.3));
+    crumbs.setColorAt(i, C);
+  }
+  crumbs.instanceMatrix.needsUpdate = true;
+  if (crumbs.instanceColor) crumbs.instanceColor.needsUpdate = true;
+  crumbs.receiveShadow = true;
+  crumbs.castShadow = false;
+  crumbs.computeBoundingSphere();
+  court.add(crumbs);
+
+  const crumbsMesh = crumbs;
+  return {
+    dispose() {
+      for (const m of added) court.remove(m);
+      court.remove(crumbsMesh);
+      crumbsMesh.dispose();
+      for (const d of disposed) d.dispose();
+    },
+  };
+}
+
+async function dressGrass(court: THREE.Group, base: string): Promise<NatureView> {
+  const loader = new GLTFLoader();
+  const [lawn, tuftsGltf] = await Promise.all([
+    loadGround(loader, base, 'ground-lawn.glb'),
+    loader.loadAsync(`${base}models/nature/grass-tufts.glb`).catch(() => null),
+  ]);
+  if (!lawn) return { dispose() {} };
+  hideDrawnGround(court);
+  const added: THREE.Mesh[] = [];
+  const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [lawn];
+
+  // The leafy-grass photo is a sunny yellow-green lawn: push it toward the rich mown green of a grass court.
+  const field = lawn.clone();
+  field.color.setRGB(0.37, 1.02, 0.54);
+  const outer = lawn.clone();
+  outer.color.setRGB(0.22, 0.5, 0.28);
+  disposed.push(field, outer);
+  const TILE = 2.0; // metres covered by one 2K tile of lawn photo
+  addPlane(court, added, 90, 56, TILE * 1.4, -0.02, outer);
+  addPlane(court, added, WORLD_W, WORLD_D, TILE, 0, field);
+  addMarkings(court, added, 'grass');
+
+  // ---- Real grass tufts (crossed alpha cards cut from Poly Haven "Grass Medium 01"), instanced by the thousand. ----
+  const rnd = seeded(77003);
+  const inst: THREE.InstancedMesh[] = [];
+  if (tuftsGltf) {
+    const parts: { key: string; geo: THREE.BufferGeometry }[] = [];
+    let mat: THREE.MeshStandardMaterial | null = null;
+    tuftsGltf.scene.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (!m.isMesh) return;
+      const src = m.material as THREE.MeshStandardMaterial;
+      if (!mat) {
+        mat = src.clone();
+        mat.transparent = false;
+        mat.alphaTest = 0.36;
+        mat.depthWrite = true;
+        mat.side = THREE.FrontSide; // every card has both windings with the up normal, so all faces are lit
+        mat.roughness = 0.95;
+        mat.metalness = 0;
+        mat.normalMap = null;
+        mat.roughnessMap = null;
+        mat.metalnessMap = null;
+        if (mat.map) mat.map.anisotropy = 4;
+      }
+      parts.push({ key: m.name || (n.parent?.name ?? ''), geo: m.geometry });
+    });
+    if (mat && parts.length > 0) {
+      const tuftMat = mat as THREE.MeshStandardMaterial;
+      disposed.push(tuftMat);
+      // Lists of placements per card kind: a, b, c = tufts; d = tall long blades.
+      type Spot = { x: number; z: number; yaw: number; w: number; h: number };
+      const lists: Record<string, Spot[]> = { a: [], b: [], c: [], d: [] };
+      const pickKind = (): 'a' | 'b' | 'c' => {
+        const r = rnd();
+        return r < 0.42 ? 'a' : r < 0.78 ? 'b' : 'c';
+      };
+      const wornAt = (x: number, z: number): boolean => {
+        // dusty worn zones at the baselines: fewer blades there
+        for (const bx of [-HALF_L, HALF_L]) {
+          for (const [bz, rad] of [[0, 1.9], [-2.5, 1.05], [2.5, 1.05]] as [number, number][]) {
+            const dx = x - bx;
+            const dz = z - bz;
+            if (dx * dx + dz * dz < rad * rad) return true;
+          }
+        }
+        return false;
+      };
+      const ring = (): [number, number] => {
+        if (rnd() < 0.6) {
+          const side = rnd() < 0.5 ? 1 : -1;
+          return [(rnd() * 2 - 1) * (WORLD_W / 2 - 0.05), side * (HALF_D + 0.12 + rnd() * (WORLD_D / 2 - HALF_D - 0.2))];
+        }
+        const side = rnd() < 0.5 ? 1 : -1;
+        return [side * (HALF_L + 0.12 + rnd() * (WORLD_W / 2 - HALF_L - 0.2)), (rnd() * 2 - 1) * (WORLD_D / 2 - 0.05)];
+      };
+      // 1) Court: short mown tufts all over (the bulk of the "millimetri d'erba" look), thinner in the worn zones.
+      for (let i = 0; i < 9000; i++) {
+        const x = (rnd() * 2 - 1) * (HALF_L + 0.5);
+        const z = (rnd() * 2 - 1) * (HALF_D + 0.5);
+        if (wornAt(x, z) && rnd() < 0.82) continue;
+        const w = 0.09 + rnd() * 0.1;
+        lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.34 + rnd() * 0.18) });
+      }
+      // 2) Along the lines (sidelines, baselines, service lines): slightly ragged edges where the mower leaves blades.
+      for (let i = 0; i < 1600; i++) {
+        const pick = rnd();
+        let x: number;
+        let z: number;
+        if (pick < 0.4) {
+          const side = rnd() < 0.5 ? 1 : -1;
+          x = (rnd() * 2 - 1) * (HALF_L + 0.3);
+          z = side * (rnd() < 0.5 ? HALF_S : HALF_D) + (rnd() - 0.5) * 0.5;
+        } else if (pick < 0.7) {
+          const side = rnd() < 0.5 ? 1 : -1;
+          x = side * HALF_L + (rnd() - 0.5) * 0.6;
+          z = (rnd() * 2 - 1) * (HALF_D + 0.2);
+        } else {
+          x = (rnd() * 2 - 1) * COURT.serviceLine;
+          z = (rnd() * 2 - 1) * (HALF_D + 0.15);
+        }
+        const w = 0.08 + rnd() * 0.09;
+        lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.36 + rnd() * 0.2) });
+      }
+      // 3) Surround: fuller, slightly taller tufts.
+      for (let i = 0; i < 4200; i++) {
+        const [x, z] = ring();
+        const w = 0.16 + rnd() * 0.18;
+        lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.42 + rnd() * 0.24) });
+      }
+      // 4) Surround: tall long blades (rougher grass outside the court).
+      for (let i = 0; i < 800; i++) {
+        const [x, z] = ring();
+        const w = 0.24 + rnd() * 0.22;
+        lists.d!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.6 + rnd() * 0.3) });
+      }
+      const M = new THREE.Matrix4();
+      const Q = new THREE.Quaternion();
+      const Y = new THREE.Vector3(0, 1, 0);
+      const C = new THREE.Color();
+      for (const part of parts) {
+        const t = /-([abcd])$/.exec(part.key)?.[1] ?? (/tuft_?([abcd])$/i.exec(part.key)?.[1] ?? '').toLowerCase();
+        const spots = lists[t];
+        if (!spots || spots.length === 0) continue;
+        const im = new THREE.InstancedMesh(part.geo, tuftMat, spots.length);
+        spots.forEach((s, i) => {
+          Q.setFromAxisAngle(Y, s.yaw);
+          M.compose(new THREE.Vector3(s.x, 0.003 + rnd() * 0.004, s.z), Q, new THREE.Vector3(s.w, s.h, s.w));
+          im.setMatrixAt(i, M);
+          const v = 0.74 + rnd() * 0.26;
+          C.setRGB(v * (0.86 + rnd() * 0.08), v * (0.97 + rnd() * 0.06), v * (0.7 + rnd() * 0.12));
+          im.setColorAt(i, C);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.castShadow = false;
+        im.receiveShadow = false;
+        im.frustumCulled = true;
+        im.computeBoundingSphere();
+        court.add(im);
+        inst.push(im);
       }
     }
   }
-  const im = new THREE.InstancedMesh(g, mat, spots.length);
-  const M = new THREE.Matrix4();
-  const Q = new THREE.Quaternion();
-  const Y = new THREE.Vector3(0, 1, 0);
-  const C = new THREE.Color();
-  spots.forEach((sp, i) => {
-    const s = 1.8 + rnd() * 1.9;
-    Q.setFromAxisAngle(Y, rnd() * Math.PI * 2);
-    M.compose(new THREE.Vector3(sp.x, 0.012 + rnd() * 0.01, sp.z), Q, new THREE.Vector3(s, s * (0.8 + rnd() * 0.5), s));
-    im.setMatrixAt(i, M);
-    const v = 0.8 + rnd() * 0.22;
-    im.setColorAt(i, C.setRGB(v, v * (0.9 + rnd() * 0.1), v * (0.86 + rnd() * 0.1)));
-  });
-  im.instanceMatrix.needsUpdate = true;
-  if (im.instanceColor) im.instanceColor.needsUpdate = true;
-  im.castShadow = false;
-  im.receiveShadow = true;
-  im.renderOrder = 1;
-  im.computeBoundingSphere();
-  court.add(im);
+
   return {
     dispose() {
-      court.remove(im);
-      mat.dispose();
-      g.dispose();
+      for (const m of added) court.remove(m);
+      for (const im of inst) court.remove(im);
+      for (const d of disposed) d.dispose();
     },
   };
 }

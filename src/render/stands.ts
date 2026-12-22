@@ -256,6 +256,8 @@ function placeSeatRows(
   rows: { frontX: number; frontZ: number; yaw: number; modules: number; rows: number }[],
   slots: Slot[],
   rnd: () => number,
+  // Four shell colours by share (50 / 22 / 15 / 13 %); null keeps the model's own paint.
+  shellColors: (string | number | null)[] = [null, '#2456ad', '#c8611c', '#1f867a'],
 ): void {
   if (!gltf) return;
   const seats = gltf.scene;
@@ -322,7 +324,8 @@ function placeSeatRows(
   }
   if (modM.length === 0) return;
   const shell = parts.find((p) => p.shell);
-  const extra = ['#2456ad', '#c8611c', '#1f867a'].map((c) => {
+  const extra = shellColors.map((c) => {
+    if (c === null) return shell!.mat;
     const m = (shell!.mat as THREE.MeshStandardMaterial).clone();
     m.color.set(c);
     return m;
@@ -343,14 +346,14 @@ function placeSeatRows(
   };
   const palette = modM.map(() => {
     const r = rnd();
-    return r < 0.5 ? -1 : r < 0.72 ? 0 : r < 0.87 ? 1 : 2;
+    return r < 0.5 ? 0 : r < 0.72 ? 1 : r < 0.87 ? 2 : 3;
   });
   const all = modM.map((_, i) => i);
   for (const part of parts) {
     if (part.shell && shell) {
-      for (let p = -1; p < extra.length; p++) {
+      for (let p = 0; p < extra.length; p++) {
         const mine = all.filter((i) => palette[i] === p);
-        if (mine.length > 0) place(new THREE.InstancedMesh(part.geo, p < 0 ? part.mat : extra[p]!, mine.length), mine, part.local, true);
+        if (mine.length > 0) place(new THREE.InstancedMesh(part.geo, extra[p]!, mine.length), mine, part.local, true);
       }
     } else {
       place(new THREE.InstancedMesh(part.geo, part.mat, modM.length), all, part.local, false);
@@ -521,7 +524,7 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
     // three small green-seat bleachers with a cream roofed bleacher behind them on -z, blue-grey roofed bleacher behind
     // the camera. The iyaroslavm bleachers get white frames and green / cream / blue seats, like a classic grass-court arena.
     placeStand(court, model.white ?? null, { id: 'white', h: 5.0, front: [19.6, 0], yaw: -Math.PI / 2 }, slots, rnd);
-    placeSeatRows(court, seatRow, [{ frontX: 0, frontZ: 10.2, yaw: -Math.PI / 2, modules: 5, rows: 3 }], slots, rnd);
+    placeSeatRows(court, seatRow, [{ frontX: 0, frontZ: 10.2, yaw: -Math.PI / 2, modules: 5, rows: 3 }], slots, rnd, [0x2f6b3c, 0xf0ead2, 0xd9772b, 0x1f867a]);
     placeStand(court, model.oak ?? null, { id: 'oak', h: 5.0, front: [0, 13.4], yaw: Math.PI }, slots, rnd);
     for (const x of [-4.15, 0, 4.15]) {
       placeStand(court, model.rows2 ?? null, { id: 'rows2', h: 1.5, front: [x, -10.4], yaw: 0, seats: 0x2f6b3c, frame: 0xeef0e8, rows: 2, pitch: 0.62, rise: 0.42 }, slots, rnd);
