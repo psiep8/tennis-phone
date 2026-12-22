@@ -1,0 +1,197 @@
+// Distant scenery for the three non-cement venues: hills, mountains, a village, trees, clouds and a night city,
+// all from free Sketchfab models (CC BY 4.0, see assets/CREDITS.md), placed far beyond the stands so they show
+// through the fog haze: clay at sunset, grass on a sunny day, indoor at night with the lit city outside the windows.
+// Nothing is placed closer than ~60 m to the court centre, so no backdrop model can cover the stands or the court.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { SurfaceName } from '../sim/ball.ts';
+
+type G = { scene: THREE.Group } | null;
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function boxOf(o: THREE.Object3D): { box: THREE.Box3; size: THREE.Vector3; center: THREE.Vector3 } {
+  o.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(o);
+  return { box, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) };
+}
+
+/** A hazy copy of a background model: normalised to `height` metres, feet at y = 0, centred on x/z, tinted, no emissive glow. */
+function hazeCopy(gltf: G, height: number, color: number, opacity = 1, glow = false): THREE.Group | null {
+  if (!gltf) return null;
+  const o = gltf.scene.clone(true);
+  const { box, size, center } = boxOf(o);
+  const k = height / Math.max(0.001, size.y);
+  const wrap = new THREE.Group();
+  o.position.set(-center.x, -box.min.y, -center.z);
+  wrap.add(o);
+  wrap.scale.setScalar(k);
+  wrap.traverse((n) => {
+    const m = n as THREE.Mesh;
+    if (!m.isMesh) return;
+    const src = m.material as THREE.MeshStandardMaterial;
+    if (!src || !src.isMeshStandardMaterial) return;
+    if (opacity < 1) {
+      // Soft unlit clouds: flat haze colour, no hard lit edges.
+      m.material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: true });
+      m.castShadow = false;
+      m.receiveShadow = false;
+      return;
+    }
+    const mat = src.clone();
+    mat.color.setHex(color);
+    if (glow && mat.emissiveMap) {
+      mat.emissive.setHex(0xffffff); // lit windows of the night city stay on
+      mat.emissiveIntensity = 1.1;
+    } else {
+      mat.emissive.setHex(0x000000);
+      mat.emissiveMap = null;
+      mat.emissiveIntensity = 0;
+    }
+    mat.roughness = 1;
+    mat.metalness = 0;
+    mat.fog = true;
+    m.material = mat;
+    m.castShadow = false;
+    m.receiveShadow = false;
+  });
+  return wrap;
+}
+
+/** Vertex-coloured sky dome (no texture): colour by height from the horizon to the zenith. */
+function skyDome(top: number, mid: number, horizon: number): THREE.Mesh {
+  const geo = new THREE.SphereGeometry(520, 32, 16);
+  const pos = geo.attributes.position!;
+  const col = new Float32Array(pos.count * 3);
+  const cTop = new THREE.Color(top);
+  const cMid = new THREE.Color(mid);
+  const cHor = new THREE.Color(horizon);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const h = Math.max(0, pos.getY(i) / 520); // 0 horizon .. 1 zenith
+    if (h < 0.22) c.copy(cHor).lerp(cMid, h / 0.22);
+    else c.copy(cMid).lerp(cTop, Math.min(1, (h - 0.22) / 0.5));
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  mesh.renderOrder = -10;
+  return mesh;
+}
+
+/** Big flat plain under the far scenery so the ground never ends in a visible edge. */
+function groundDisc(color: number, radius: number, y: number): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = y;
+  m.receiveShadow = false;
+  return m;
+}
+
+function disc(color: number, radius: number, pos: [number, number, number]): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 12), new THREE.MeshBasicMaterial({ color, fog: false }));
+  m.position.set(pos[0], pos[1], pos[2]);
+  return m;
+}
+
+function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: number, z: number, yaw: number, sx = 1, sy = 1, sz = 1): void {
+  if (!o) return;
+  const w = o.clone(true);
+  w.position.set(x, y, z);
+  w.rotation.y = yaw;
+  w.scale.multiply(new THREE.Vector3(sx, sy, sz));
+  parent.add(w);
+}
+
+export async function dressBackdrop(scene: THREE.Scene, base: string, surface: SurfaceName): Promise<void> {
+  if (surface === 'hard') return;
+  const loader = new GLTFLoader();
+  const load = (file: string) => loader.loadAsync(`${base}models/backdrop/${file}`).catch(() => null);
+  const group = new THREE.Group();
+  group.name = 'backdrop';
+  const rnd = seeded(surface === 'clay' ? 4411 : surface === 'grass' ? 5522 : 6633);
+
+  if (surface === 'clay') {
+    // Sunset over the hills: warm hazy ridges all around, big far peaks, a small village and trees,
+    // a few peach clouds and a low sun disc in the +x sky (same side as the key light).
+    const [hills, peaks, village, tree, clouds] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb'), load('clouds.glb')]);
+    scene.fog = new THREE.Fog(0xf0b07c, 58, 215);
+    scene.background = new THREE.Color(0xf0b07c);
+    group.add(groundDisc(0xa5674a, 440, -0.3));
+    group.add(skyDome(0x6f6fa8, 0xd98a76, 0xf6b988));
+    group.add(disc(0xffe6bc, 15, [322, 152, 168]));
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * Math.PI * 2 + 0.15;
+      const r = 118 + rnd() * 20;
+      addAt(group, hazeCopy(hills, 14 + rnd() * 7, 0xbb8f7f, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 0.95 + rnd() * 0.3, 1, 0.95 + rnd() * 0.3);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = 0.25 + (i / 5) * Math.PI * 1.3 - 0.3;
+      const r = 180 + rnd() * 18;
+      addAt(group, hazeCopy(peaks, 42 + rnd() * 16, 0x8a6f86), Math.cos(a) * r, -2, Math.sin(a) * r, rnd() * 6);
+    }
+    addAt(group, hazeCopy(village, 10, 0xffe4c2), 66, 0, 28, -0.4);
+    addAt(group, hazeCopy(village, 9, 0xf3cfa8), -10, 0, 68, 1.1);
+    const treeBase = hazeCopy(tree, 8, 0xd8b89a);
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 ? 1 : -1;
+      addAt(group, treeBase, 2 + rnd() * 42, 0, side * (34 + rnd() * 11), rnd() * 6, 0.8 + rnd() * 0.3, 0.8 + rnd() * 0.25, 0.8 + rnd() * 0.3);
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = 0.15 + rnd() * 1.5;
+      const r = 175 + rnd() * 50;
+      addAt(group, hazeCopy(clouds, 7 + rnd() * 4, 0xffd2b0, 0.8), Math.cos(a) * r, 62 + rnd() * 38, Math.sin(a) * r, rnd() * 6, 1.4 + rnd() * 0.8, 1, 1.4 + rnd() * 0.8);
+    }
+  } else if (surface === 'grass') {
+    // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.
+    const [hills, peaks, village, tree, clouds] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb'), load('clouds.glb')]);
+    scene.fog = new THREE.Fog(0x9cc4e8, 58, 225);
+    scene.background = new THREE.Color(0x9cc4e8);
+    group.add(groundDisc(0x6f9a55, 440, -0.3));
+    group.add(skyDome(0x2f6fc4, 0x7db4e8, 0xb9d8f2));
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.1;
+      const r = 120 + rnd() * 20;
+      addAt(group, hazeCopy(hills, 13 + rnd() * 6, 0xa4cc90, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 0.95 + rnd() * 0.3, 1, 0.95 + rnd() * 0.3);
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = 0.1 + (i / 4) * Math.PI * 1.5 - 0.2;
+      const r = 184 + rnd() * 16;
+      addAt(group, hazeCopy(peaks, 44 + rnd() * 16, 0x8fa6c4), Math.cos(a) * r, -2, Math.sin(a) * r, rnd() * 6);
+    }
+    addAt(group, hazeCopy(village, 10, 0xfff0d8), 62, 0, -32, 0.5);
+    addAt(group, hazeCopy(village, 9, 0xfbebd2), -36, 0, 58, 2.1);
+    const treeBase = hazeCopy(tree, 8, 0xe8f0dc);
+    for (let i = 0; i < 14; i++) {
+      const side = i % 2 ? 1 : -1;
+      addAt(group, treeBase, 4 + rnd() * 40, 0, side * (34 + rnd() * 11), rnd() * 6, 0.8 + rnd() * 0.3, 0.8 + rnd() * 0.25, 0.8 + rnd() * 0.3);
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = rnd() * Math.PI * 2;
+      const r = 180 + rnd() * 60;
+      addAt(group, hazeCopy(clouds, 7 + rnd() * 4, 0xffffff, 0.9), Math.cos(a) * r, 70 + rnd() * 45, Math.sin(a) * r, rnd() * 6, 1.5 + rnd() * 0.9, 1, 1.5 + rnd() * 0.9);
+    }
+  } else {
+    // Indoor, night: dark blue sky with a moon and a ring of lit city buildings outside the hall windows.
+    const [city] = await Promise.all([load('city-night.glb')]);
+    scene.fog = new THREE.Fog(0x0e1526, 36, 135);
+    scene.background = new THREE.Color(0x0a0f1c);
+    group.add(groundDisc(0x0c1220, 320, -0.05));
+    group.add(skyDome(0x04060d, 0x0a1226, 0x1c2848));
+    group.add(disc(0xe8eefc, 9, [-180, 150, -210]));
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.2;
+      const r = 54 + rnd() * 12;
+      addAt(group, hazeCopy(city, 30 + rnd() * 12, 0xd8dcf0, 1, true), Math.cos(a) * r, 0, Math.sin(a) * r, a + Math.PI / 2 + (rnd() - 0.5) * 0.4, 0.5 + rnd() * 0.16, 1, 0.5 + rnd() * 0.16);
+    }
+  }
+  scene.add(group);
+}

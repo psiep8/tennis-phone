@@ -185,7 +185,49 @@ Scartati dopo il controllo visivo: `character boy #1/#2` di BELAZ (stile anime),
 
 Altri tre link forniti lo stesso giorno e non usati: **TennisGameAssets** (TGamesAssets, https://sketchfab.com/3d-models/8d63d3a78d354316bf65ffee4b8eff06) ha licenza "Editorial" e non è scaricabile; **Tennis Props - PolyPack** (alstrainfinite, https://sketchfab.com/3d-models/5ff1ba02828f4ce6b11565881f7eb288) non è scaricabile e non dichiara una licenza; **Tennis Court** (spark-games, https://sketchfab.com/3d-models/58a30dc8f68843fb9b42e644e040919d) era già stato scaricato in precedenza come `court-sf-spark.glb` (archivio, non in gioco).
 
-Scaricati e **non** importati perché troppo pesanti anche dopo la compressione: Tennis Bag (nastimafia, 430k triangoli, 11,7 MB), Tennis Ball (amhyde, 10,9 MB), Realistic Tennis Racket and Ball (ronildo.facanha, 36 MB), local.yany, Tennis Arena (xabokhlo), Estadio Parque Roca (A1905).
+Scaricati e **non** importati perché troppo pesanti anche dopo la compressione: Tennis Bag (nastimafia, 430k triangoli, 11,7 MB), Tennis Ball (amhyde, 10,9 MB), Realistic Tennis Racket and Ball (ronildo.facanha, 36 MB), local.yany, Tennis Arena (xabokhlo). Estadio Parque Roca (A1905), all'inizio scartato, è poi entrato in gioco nel sesto blocco come tralicci e sedie a bordo campo (vedi sotto).
+
+### Spalti deframmentati da 5 stadi Sketchfab (22/12, sesto blocco)
+
+Richiesta: ritagliare dai 5 modelli indicati **solo gli spalti** (seggiolini, gradoni, ringhiere; niente canopia, tetto o pareti), usare pezzi di entrambi gli anelli di tutte le venue per riempire i 4 campi (ogni lato coperto) cambiando i colori, e aggiungere paesaggi lontani offuscati dalla nebbia per i campi non in cemento. Tutti i modelli sono **CC BY 4.0**; nessun logo o marchio, solo geometrie degli spalti. Ritaglio con `cut.mjs`: piano di taglio, weld, semplificazione meshoptimizer, texture WebP 512, ruoli materiale `seats` / `frame` / `rail` (ricolorati in codice).
+
+| Modello sorgente | Autore / fonte | Licenza | Da cosa è stato ricavato (solo spalti) |
+| --- | --- | --- | --- |
+| Estadio Parque Roca (1,33 M triangoli, 78 MB) | A1905 — https://sketchfab.com/3d-models/35eff25bb57f4cf1b8209e6fd2abc164 | CC BY 4.0 | `roca-chairs.glb` (fila di sedie a bordo campo, 616 triangoli) e `roca-frame.glb` (traliccio d'acciaio, 2.244 triangoli). Canopia, travi e campo scartati |
+| UFC MMA Octogon Stadium v.2. model (2,90 M triangoli, 108 MB) | migueltaran — https://sketchfab.com/3d-models/e5760405f04d49008fc99c0eceae7401 | CC BY 4.0 | `ufc-grand.glb` (gradinata ripida d'angolo dell'anello inferiore, 9.897), `ufc-upper.glb` (fila dell'anello superiore, 6.159), `ufc-floor.glb` (sedie a terra, 5.238). Anello inferiore intero e ringhiere scartati |
+| Soccer Stadium (399 k triangoli, 44 MB, unità in cm) | R-LAB — https://sketchfab.com/3d-models/61b7c6e3361b49b1a76c033ff40ea859 | CC BY 4.0 | `soccer-bowl.glb` (tribuna doppio anello visto da dietro con ringhiere, 12.553 + 2.010) e `soccer-corner.glb` (angolo curvo doppio anello, 9.896 + 1.073, materiali `seats` + `Rails`) |
+| Sndoor Stadium (676 k triangoli, 42 MB) | NGUYENNGHIAKK — https://sketchfab.com/3d-models/6b205fde04a3473fa12f9b30be4f1470 | CC BY 4.0 | `sndoor-stand.glb` (blocco tribuna su due livelli con ringhiere: frame 4.925 + seats 7.015 + rail 56). Tetto e pareti esterne esclusi (taglio a `wy < 16`), testata scartata dopo la prova |
+| Houston Rockets Basketball Stadium (143 k triangoli, 9 MB) | alplaleli — https://sketchfab.com/3d-models/b341e223883c43b98d0671bed1dd9670 | CC BY 4.0 | `hou-stand-a.glb` (blocco sedute impilate, 10.344) e `hou-stand-b.glb` (blocco opposto, 9.983) dai 24 blocchi di sedute. Nessun logo |
+
+Pezzi in gioco (tutti in `public/models/pieces/`, 2,5 MB in totale) e dove sono messi (`src/render/stands.ts`):
+
+| File | Pezzo | Triangoli | In gioco |
+| --- | --- | --- | --- |
+| `soccer-bowl.glb` | tribuna doppio anello con ringhiere | 14.563 | terra, lato −x dietro il campo (temp. crema, telaio rosso mattone); indoor, lato +z a destra (blu, telaio antracite) |
+| `soccer-corner.glb` | angolo curvo doppio anello | 10.969 | terra, angolo −x/+z (crema/rosso); indoor, lato +z a sinistra (blu/antracite); erba, angolo −x/−z (verde/bianco) |
+| `ufc-grand.glb` | gradinata ripida d'angolo | 9.897 | outdoor, fondo −x dentro l'anello (grigio ardesia); terra, angolo −x/−z (bronzo scuro) |
+| `ufc-upper.glb` | fila dell'anello superiore | 6.159 | terra, angolo +x/−z (bronzo); erba, fondo −x (telaio bianco, sedili crema) |
+| `ufc-floor.glb` | sedie a terra | 5.238 | indoor, lato −z a destra (blu) |
+| `sndoor-stand.glb` | blocco tribuna due livelli con ringhiere | 12.000 | indoor, lato −z a sinistra (blu/antracite, ringhiere argento); erba, angolo −x/+z (crema/bianco, ringhiere verdi) |
+| `hou-stand-a.glb` | blocco sedute impilate | 10.344 | outdoor, lato +x (azzurro); terra, angolo +x/+z (verde acqua); erba, angolo +x/+z (verde acqua) |
+| `hou-stand-b.glb` | blocco sedute impilate opposto | 9.983 | erba, angolo +x/−z (arancione) |
+| `roca-frame.glb` | traliccio d'acciaio | 2.244 | terra, +z dietro le file (bronzo scuro); erba, +z dietro la quercia (verde scuro) |
+| `roca-chairs.glb` | fila sedie a bordo campo | 616 | outdoor, terra, indoor: lungo i due lati z ±6,55 m |
+
+#### Sfondi lontani per i campi non in cemento (22/12, sesto blocco, `public/models/backdrop/`)
+
+Tutti CC BY 4.0, ottimizzati con `optg.mjs` (texture 1024):
+
+| File in gioco | Modello | Autore / fonte | Licenza | Triangoli | Uso |
+| --- | --- | --- | --- | --- | --- |
+| `mountains.glb` | Mountain Range | MangoBuffalo9682 — https://sketchfab.com/3d-models/e4afc45b55134219811ba1228b39a21d | CC BY 4.0 | 780 | vette lontane (≈180 m) di terra e erba |
+| `hills.glb` | The Hills | mhart — https://sketchfab.com/3d-models/6d7faf10658e44279da7356cbe749d56 | CC BY 4.0 | 8.192 | anello di colli a ≈120 m di terra e erba |
+| `city-night.glb` | Low Poly Night City Building Skyline | 99.Miles — https://sketchfab.com/3d-models/b0035b8713b048bb8ddf311ee67c28c8 | CC BY 4.0 | 6.078 | skyline notturno fuori dalle finestre della sala indoor (finestre emissive accese) |
+| `village.glb` | simple low poly village buildings | jeebs — https://sketchfab.com/3d-models/e38eae59fb714c9fa56e55f24298a566 | CC BY 4.0 | 36.128 | paese dietro gli spalti di terra e erba |
+| `tree.glb` | Cypress Tree - Low Poly | Alan Zimmerman — https://sketchfab.com/3d-models/2c596282c551468ea6c6a129405e6b68 | CC BY 4.0 | 1.594 | alberi dietro gli spalti di terra e erba |
+| `clouds.glb` | Stylized Clouds Pack - Vol 09 | PolyOne Studio — https://sketchfab.com/3d-models/d9c1ff67f80841c6b1d8229dca5495a5 | CC BY 4.0 | 654 | nuvole basse (unlit, tinte pesca o bianche) di terra e erba |
+
+Scaricati e non usati: Terrain Low-poly PBR (MaX3Dd, https://sketchfab.com/3d-models/bd6ba272eb7b446ca103a0915f936d2a) e il pezzo di testata di Sndoor (`sndoor-end`), scartati dopo il controllo delle sovrapposizioni.
 
 ## Libreria condivisa
 

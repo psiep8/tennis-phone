@@ -16,6 +16,7 @@ import { dressAudience, type StadiumView } from './render/stadium.ts';
 import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
 import { applyVenue } from './render/venue.ts';
+import { dressBackdrop } from './render/backdrop.ts';
 import { createEffects } from './render/effects.ts';
 import {
   applyCamera,
@@ -68,14 +69,17 @@ const chairFile = query.get('sedia') === 'sketchfab' ? 'umpire-chair/chair-sf.gl
 const stadiumOn = query.get('stadio') !== '0';
 // Real grass tufts and clay soil models for the grass and clay courts (CC BY 4.0, see assets/CREDITS.md).
 const naturePromise = dressNature(court, base, surface);
+// Distant scenery (hills, mountains, village, night city; CC BY 4.0) so non-cement venues never float in the void.
+const backdropPromise = dressBackdrop(stage.scene, base, surface);
 // Realistic human models (Renderpeople and others, see assets/CREDITS.md). Same skeleton and poses for both players.
-const [ballView, playerView, aiView, , venueView, , ] = await Promise.all([
+const [ballView, playerView, aiView, , venueView, , , ] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [] }),
   naturePromise,
+  backdropPromise,
 ]);
 const stadiumView: StadiumView | null = stadiumOn ? await dressAudience(court, base, venueView.slots) : null;
 void isSurfaceName; // (type guard kept exported by the sim for callers)

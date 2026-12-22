@@ -9,15 +9,50 @@ const HALL = { halfX: 38, halfZ: 30, height: 11 };
 function buildHall(court: THREE.Group): void {
   const hall = new THREE.Group();
   hall.name = 'indoorHall';
-  // Room shell seen from inside (box with back faces), floor is the court itself.
-  const shell = new THREE.Mesh(
-    new THREE.BoxGeometry(HALL.halfX * 2, HALL.height, HALL.halfZ * 2),
-    new THREE.MeshStandardMaterial({ color: 0x252d36, roughness: 1, side: THREE.BackSide }),
-  );
-  shell.position.y = HALL.height / 2 - 0.1;
-  hall.add(shell);
-  // Ceiling light strips (unlit white boxes): rows along the court, two per row.
-  const stripGeo = new THREE.BoxGeometry(0.55, 0.07, 5.6);
+  // Room shell seen from inside (back faces), floor is the court itself. The walls stop at 5.3 m and resume at
+  // 8.3 m: in between a glazed band (mullions + faint glass) shows the lit night city outside (see backdrop.ts).
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0x252d36, roughness: 1, side: THREE.BackSide });
+  const W0 = 4.2; // top of the lower walls
+  const W1 = 9.6; // bottom of the upper walls
+  const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = shellMat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    hall.add(m);
+  };
+  const HX = HALL.halfX;
+  const HZ = HALL.halfZ;
+  const H = HALL.height;
+  for (const s of [-1, 1]) {
+    addBox(0.4, W0, HZ * 2, s * HX, W0 / 2, 0); // lower walls along x
+    addBox(0.4, H - W1, HZ * 2, s * HX, (H + W1) / 2, 0); // upper walls along x
+    addBox(HX * 2, W0, 0.4, 0, W0 / 2, s * HZ); // lower walls along z
+    addBox(HX * 2, H - W1, 0.4, 0, (H + W1) / 2, s * HZ); // upper walls along z
+  }
+  // Ceiling: one plane facing down, so it is opaque from inside the hall and culled from above (overview cameras).
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2), new THREE.MeshStandardMaterial({ color: 0x252d36, roughness: 1 }));
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = H + 0.05;
+  hall.add(ceil);
+  // Glazing band + mullions.
+  const glassMat = new THREE.MeshBasicMaterial({ color: 0x9fb6d6, transparent: true, opacity: 0.1, depthWrite: false });
+  const mullionMat = new THREE.MeshStandardMaterial({ color: 0x161b21, roughness: 1 });
+  const mid = (W0 + W1) / 2;
+  const bandH = W1 - W0;
+  for (const s of [-1, 1]) {
+    const gx = new THREE.Mesh(new THREE.PlaneGeometry(HZ * 2, bandH), glassMat);
+    gx.position.set(s * (HX - 0.02), mid, 0);
+    gx.rotation.y = -s * Math.PI / 2;
+    hall.add(gx);
+    const gz = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, bandH), glassMat);
+    gz.position.set(0, mid, s * (HZ - 0.02));
+    gz.rotation.y = s === 1 ? Math.PI : 0;
+    hall.add(gz);
+    for (let i = 0; i <= 10; i++) addBox(0.5, bandH, 0.24, s * HX, mid, -HZ + (i * HZ) / 5, mullionMat);
+    for (let i = 0; i <= 12; i++) addBox(0.24, bandH, 0.5, -HX + (i * HX) / 6, mid, s * HZ, mullionMat);
+  }
+  // Ceiling light strips (unlit white planes facing down, like the ceiling): rows along the court, two per row.
+  const stripGeo = new THREE.PlaneGeometry(0.55, 5.6);
+  stripGeo.rotateX(Math.PI / 2);
   const stripMat = new THREE.MeshBasicMaterial({ color: 0xfff6e2 });
   for (let i = 0; i < 7; i++) {
     for (const z of [-5.2, 5.2]) {
@@ -26,13 +61,12 @@ function buildHall(court: THREE.Group): void {
       hall.add(strip);
     }
   }
-  // Two dark cross beams to break up the ceiling.
-  const beamMat = new THREE.MeshStandardMaterial({ color: 0x161b21, roughness: 1 });
-  for (const z of [0]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(HALL.halfX * 2, 0.28, 0.4), beamMat);
-    beam.position.set(0, HALL.height - 0.24, z);
-    hall.add(beam);
-  }
+  // One dark cross beam to break up the ceiling (plane facing down, culled from above).
+  const beamGeo = new THREE.PlaneGeometry(HALL.halfX * 2, 0.4);
+  beamGeo.rotateX(Math.PI / 2);
+  const beam = new THREE.Mesh(beamGeo, new THREE.MeshStandardMaterial({ color: 0x161b21, roughness: 1 }));
+  beam.position.set(0, HALL.height - 0.24, 0);
+  hall.add(beam);
   court.add(hall);
 }
 

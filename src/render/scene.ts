@@ -22,7 +22,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   scene.background = new THREE.Color(0x8fb8d8);
   scene.fog = new THREE.Fog(0x8fb8d8, 62, 135);
 
-  const camera = new THREE.PerspectiveCamera(RENDER.cameraFov, window.innerWidth / window.innerHeight, 0.1, 140);
+  const camera = new THREE.PerspectiveCamera(RENDER.cameraFov, window.innerWidth / window.innerHeight, 0.1, 900); // far: the backdrop sky dome sits at 520 m
   camera.position.set(RENDER.cameraPos.x, RENDER.cameraPos.y, RENDER.cameraPos.z);
   camera.lookAt(RENDER.cameraLook.x, RENDER.cameraLook.y, RENDER.cameraLook.z);
 
