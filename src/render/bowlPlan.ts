@@ -1,0 +1,103 @@
+// Plan of the bowl: the closed curve the terraces stand on, as edges around the court.
+// Only 'oval' (cemento, S1 first step) and 'octagon' (the other three venues until their own S1 steps) exist now.
+import type { Plan, SideName } from './venues/types.ts';
+
+// Front wall round the court: just outside the court surround (players reach x = 14.5; the wall stays at 18.5 / 10.05).
+export const INNER = { x: 18.5, z: 10.05 };
+const CHAMFER = 5.4; // corner cut of the octagon
+const OVAL_P = 2.15; // superellipse exponent: 2 = ellipse, higher = boxier oval
+const OVAL_N = 72; // segments round the oval
+export const OVAL_SPLIT = (Math.PI * 2) / 3; // tall rings end exactly on a sampled vertex (+-120 deg)
+
+export type E = {
+  ax: number; az: number; bx: number; bz: number; // start and end of the edge
+  nx: number; nz: number; // outward normal
+  len: number;
+  mx: number; mz: number; // midpoint
+  face: number; // yaw so a seat (local +z) faces the court
+  yaw: number; // yaw so a box's local x runs along the edge
+  side: SideName; // which side of the venue this edge belongs to
+  straight: boolean; // true on the straights and the oval, false on octagon corners
+  at: number; // length of the loop before this edge (m)
+};
+
+/** Point on the oval at offset `off` (m from the wall line) and angle `th`: 0 = far end (+x), PI/2 = left (+z). */
+export function ovalPoint(off: number, th: number): [number, number] {
+  const a = INNER.x + off;
+  const b = INNER.z + off;
+  const c = Math.cos(th);
+  const s = Math.sin(th);
+  return [Math.sign(c) * Math.abs(c) ** (2 / OVAL_P) * a, Math.sign(s) * Math.abs(s) ** (2 / OVAL_P) * b];
+}
+
+// Side of the oval by angle: far end near 0, left long side 0.85..120 deg, right long side -120..-0.85 deg, near end the rest.
+function ovalSide(th: number): SideName {
+  const a = Math.abs(th);
+  if (a < 0.85) return 'far';
+  if (a > OVAL_SPLIT - 1e-6) return 'near';
+  return th > 0 ? 'left' : 'right';
+}
+
+function edge(ax: number, az: number, bx: number, bz: number, nx: number, nz: number, side: SideName, straight: boolean, at: number): E {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  return {
+    ax, az, bx, bz, nx, nz, len,
+    mx: (ax + bx) / 2, mz: (az + bz) / 2,
+    face: Math.atan2(-nx, -nz),
+    yaw: Math.atan2(-dz / len, dx / len),
+    side, straight, at,
+  };
+}
+
+/** Closed loop of edges `off` metres outside the wall line. */
+export function loop(plan: Plan, off: number): E[] {
+  if (plan === 'oval') {
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i < OVAL_N; i++) {
+      const th = -Math.PI + (i / OVAL_N) * Math.PI * 2;
+      const [x, z] = ovalPoint(off, th);
+      pts.push([x, z, th]);
+    }
+    const out: E[] = [];
+    let at = 0;
+    for (let i = 0; i < OVAL_N; i++) {
+      const p = pts[i]!;
+      const q = pts[(i + 1) % OVAL_N]!;
+      let nx = (q[1] - p[1]) / Math.hypot(q[0] - p[0], q[1] - p[1]);
+      let nz = -(q[0] - p[0]) / Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (nx * (p[0] + q[0]) + nz * (p[1] + q[1]) < 0) { nx = -nx; nz = -nz; } // outward from the centre
+      let th = p[2] + Math.PI / OVAL_N;
+      if (th > Math.PI) th -= Math.PI * 2;
+      const e = edge(p[0], p[1], q[0], q[1], nx, nz, ovalSide(th), true, at);
+      at += e.len;
+      out.push(e);
+    }
+    return out;
+  }
+  // Octagon: four straights and four chamfered corners.
+  const hx = INNER.x + off;
+  const hz = INNER.z + off;
+  const c = CHAMFER + (2 - Math.SQRT2) * off;
+  const s = Math.SQRT1_2;
+  const raw: [number, number, number, number, number, number, boolean][] = [
+    [hx, -(hz - c), hx, hz - c, 1, 0, true],
+    [hx, hz - c, hx - c, hz, s, s, false],
+    [hx - c, hz, -(hx - c), hz, 0, 1, true],
+    [-(hx - c), hz, -hx, hz - c, -s, s, false],
+    [-hx, hz - c, -hx, -(hz - c), -1, 0, true],
+    [-hx, -(hz - c), -(hx - c), -hz, -s, -s, false],
+    [-(hx - c), -hz, hx - c, -hz, 0, -1, true],
+    [hx - c, -hz, hx, -(hz - c), s, -s, false],
+  ];
+  const out: E[] = [];
+  let at = 0;
+  for (const [ax, az, bx, bz, nx, nz, straight] of raw) {
+    const side: SideName = Math.abs(nx) >= Math.abs(nz) ? (nx < 0 ? 'near' : 'far') : nz > 0 ? 'left' : 'right';
+    const e = edge(ax, az, bx, bz, nx, nz, side, straight, at);
+    at += e.len;
+    out.push(e);
+  }
+  return out;
+}

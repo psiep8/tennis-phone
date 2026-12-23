@@ -17,6 +17,7 @@ import { RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
 import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
+import { venueFor } from './render/venues/index.ts';
 import { applyVenue } from './render/venue.ts';
 import { dressBackdrop } from './render/backdrop.ts';
 import { dressCourtside } from './render/courtside.ts';
@@ -560,7 +561,7 @@ stage.renderer.setAnimationLoop(() => {
       serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0,
     });
     const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
-    applyReplayCamera(stage.camera, replay.shot, { playerX: L(r0.px, r1.px), playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)));
+    applyReplayCamera(stage.camera, replay.shot, { playerX: L(r0.px, r1.px), playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)), venueFor(surface).overview);
   } else {
     // ---- Live frame: render between the previous and current sim state ----
     const alpha = acc / DT;

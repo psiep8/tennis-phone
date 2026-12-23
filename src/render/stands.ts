@@ -1,9 +1,12 @@
-// Venue dressing around the court: the parametric bowl of stands (bowl.ts) plus the scoreboard and,
-// outdoors, four floodlight towers. The bowl returns the spectator slots for the audience (stadium.ts).
+// Venue dressing around the court: the parametric bowl of stands (bowl.ts, one builder for every venue)
+// plus the landmark pieces the venue description asks for: scoreboard, big screen, floodlight towers.
+// The bowl returns the spectator slots for the audience (stadium.ts).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { SurfaceName } from '../sim/ball.ts';
 import { buildBowl, type Slot } from './bowl.ts';
+import { venueFor } from './venues/index.ts';
+import { addBigScreen } from './screen.ts';
 
 export type { Slot } from './bowl.ts';
 export type VenueView = { slots: Slot[] };
@@ -76,15 +79,21 @@ function placeScoreboard(court: THREE.Group, gltf: { scene: THREE.Group } | null
 
 /** Build the venue of the selected surface and return the spectator slots on its stands. */
 export async function dressVenue(court: THREE.Group, base: string, surface: SurfaceName): Promise<VenueView> {
-  const indoor = surface === 'indoor';
+  const spec = venueFor(surface);
+  const lm = spec.landmarks;
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
-  const [scoreboard, tower] = await Promise.all([load(SCOREBOARD_FILE), indoor ? Promise.resolve(null) : load(TOWER_FILE)]);
+  const [scoreboard, tower] = await Promise.all([
+    lm.includes('scoreboard') ? load(SCOREBOARD_FILE) : Promise.resolve(null),
+    lm.includes('floodlights') ? load(TOWER_FILE) : Promise.resolve(null),
+  ]);
 
-  const bowl = buildBowl(court, surface);
+  const bowl = buildBowl(court, spec);
   // Scoreboard above the far end stand (behind the far baseline), facing the court.
-  placeScoreboard(court, scoreboard, bowl.outer.x + 1.0, bowl.topY + 1.5, 0, -Math.PI / 2, true);
-  // Four floodlight towers just outside the corners of the bowl.
-  if (!indoor) placeTowers(court, tower, [[-33, -23], [-33, 23], [33, -23], [33, 23]]);
+  if (lm.includes('scoreboard')) placeScoreboard(court, scoreboard, bowl.outer.x + 1.0, bowl.topY + 1.5, 0, -Math.PI / 2, true);
+  // Big screen on top of the far end stand of the oval bowl.
+  if (lm.includes('screen') && bowl.screen) addBigScreen(court, bowl.screen.x, bowl.screen.y, bowl.screen.z, bowl.screen.yaw);
+  // Floodlight towers just outside the bowl (spots come from the bowl builder).
+  if (lm.includes('floodlights')) placeTowers(court, tower, bowl.towers);
   return { slots: bowl.slots };
 }

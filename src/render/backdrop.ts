@@ -1,7 +1,7 @@
-// Distant scenery for the three non-cement venues: hills, mountains, a village, trees, clouds and a night city,
-// all from free Sketchfab models (CC BY 4.0, see assets/CREDITS.md), placed far beyond the stands so they show
-// through the fog haze: clay at sunset, grass on a sunny day, indoor at night with the lit city outside the windows.
-// Nothing is placed closer than ~60 m to the court centre, so no backdrop model can cover the stands or the court.
+// Distant scenery for the venues: hills, mountains, a village, trees, clouds and a night city, all from free
+// Sketchfab models (CC BY 4.0, see assets/CREDITS.md), placed far beyond the stands so they show through the fog
+// haze: clay at sunset, grass on a sunny day, indoor at night with the lit city outside the windows, cement at dusk
+// with the city skyline ring beyond the oval bowl. Nothing is placed closer than ~60 m to the court centre.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { SurfaceName } from '../sim/ball.ts';
@@ -216,14 +216,31 @@ function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: numb
 }
 
 export async function dressBackdrop(scene: THREE.Scene, base: string, surface: SurfaceName): Promise<void> {
-  if (surface === 'hard') return;
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}models/backdrop/${file}`).catch(() => null);
   const group = new THREE.Group();
   group.name = 'backdrop';
   const rnd = seeded(surface === 'clay' ? 4411 : surface === 'grass' ? 5522 : 6633);
 
-  if (surface === 'clay') {
+  if (surface === 'hard') {
+    // Evening at the Grande catino: dusk sky with a warm horizon, dark ground and a ring of lit city blocks.
+    const [city] = await Promise.all([load('city-night.glb')]);
+    scene.fog = new THREE.Fog(0x27395e, 80, 230);
+    scene.background = new THREE.Color(0x27395e);
+    group.add(skyDome(0x0b1634, 0x2c406e, 0xe0986a));
+    group.add(groundDisc(0x1e3a32, 420, -0.15));
+    // Footprint of the city block model at 50 m height: the scale keeps every block inside 44 m,
+    // so the ring (r 104..136 m) stays clear of the bowl (back wall ~35 m) and of the replay orbit (r 66 m).
+    const probe = boxOf(hazeCopy(city, 50, 0x7c90bc, 1, true) ?? new THREE.Group()).size;
+    const dim = Math.max(probe.x, probe.z);
+    for (let i = 0; i < 14; i++) {
+      const a = -1.8 + (i / 13) * 3.6 + (rnd() - 0.5) * 0.1; // far half and both long sides
+      const r = 104 + rnd() * 32;
+      const h = 38 + rnd() * 28;
+      const s = Math.min(0.9, 44 / (dim * (h / 50)));
+      addAt(group, hazeCopy(city, h, 0x7c90bc, 1, true), Math.cos(a) * r, 0, Math.sin(a) * r, a + Math.PI / 2 + (rnd() - 0.5) * 0.3, s, 1, s);
+    }
+  } else if (surface === 'clay') {
     // Sunset over the hills: warm hazy ridges all around, big far peaks, a small village and trees,
     // a few peach clouds and a low sun disc in the +x sky (same side as the key light).
     const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);

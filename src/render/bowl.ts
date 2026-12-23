@@ -1,65 +1,29 @@
-// Parametric stadium bowl around the court: one octagonal ring of concrete terraces with plastic seats,
-// crowd slots, front-wall ad boards, railings, back walls and flags. Same builder for all four venues;
-// row counts and palette change per surface. Slots feed the audience (real scans + card crowd).
+// One parametric builder for every stadium (MD 3.2): it reads a VenueSpec (descriptions in venues/) and builds
+// the bowl: terraces per side (rows, tiers, rise), fascia walls, railings, seats, ad boards, flags, the
+// cantilever roof, and reports where the landmark pieces go. Same builder for all four venues.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { SurfaceName } from '../sim/ball.ts';
+import { INNER, OVAL_SPLIT, loop, ovalPoint, type E } from './bowlPlan.ts';
+import { band, box, quad, tread, type Pts } from './bowlSweep.ts';
+import { cantileverRoof, roofMaterial } from './bowlRoof.ts';
+import type { SideName, VenueSpec } from './venues/types.ts';
 
 export type Slot = { x: number; y: number; z: number; face: number; piece: string; taken?: boolean };
-
-type Upper = { rows: number; setback: number; fascia: number };
-type Spec = {
-  rows: number;
-  rise: number;
-  tread: number;
-  wallH: number;
-  concrete: number;
-  wall: number;
-  rail: number;
-  seats: [number, number][]; // colour, weight
-  banners: [string, string][];
-  flags: number[];
-  upper?: Upper;
+export type BowlResult = {
+  slots: Slot[];
+  topY: number; // height of the last row on the far side
+  outer: { x: number; z: number }; // back wall line: far end (x) and long sides (z)
+  towers: [number, number][]; // floodlight tower spots (x, z)
+  screen: { x: number; y: number; z: number; yaw: number } | null; // big screen spot, bottom centre
 };
 
-// Inner opening of the bowl (front wall line): just behind the court surround (18.3 x 9.1 m).
-const HX = 19.0;
-const HZ = 10.1;
-const CHAMFER = 5.4;
+const SIDES: SideName[] = ['near', 'far', 'left', 'right'];
+const TREAD = 0.85; // step depth (m)
 const SEAT_PITCH = 0.52;
 const AISLE_EVERY = 13;
+const WALL_UP = 1.05; // back wall above the last row (m)
 
-const SPECS: Record<SurfaceName, Spec> = {
-  clay: {
-    rows: 11, rise: 0.42, tread: 0.82, wallH: 0.9,
-    concrete: 0xd6c0b0, wall: 0x9a4a31, rail: 0x2e4a3a,
-    seats: [[0xf3e9d2, 0.6], [0xc4593e, 0.25], [0x8f2f24, 0.15]],
-    banners: [['TERRA ROSSA', '#9a4a31'], ['FAIR PLAY', '#f1e5d2'], ['SUNSET CUP', '#2e4a3a'], ['TENNIS', '#b5663f']],
-    flags: [0xf1e5d2, 0xc4593e, 0x2e4a3a, 0xe0b23c],
-  },
-  grass: {
-    rows: 9, rise: 0.42, tread: 0.84, wallH: 0.85,
-    concrete: 0xe1e5da, wall: 0x1f4a32, rail: 0xf2f1e8,
-    seats: [[0x1f5a38, 0.72], [0xf0ead2, 0.28]],
-    banners: [['THE LAWN', '#1f4a32'], ['FAIR PLAY', '#f2f1e8'], ['ERBA', '#2c6a48'], ['TENNIS', '#b58a24']],
-    flags: [0xf2f1e8, 0x1f5a38, 0x2c6a48, 0xe0b23c],
-  },
-  hard: {
-    rows: 12, rise: 0.42, tread: 0.82, wallH: 0.9,
-    concrete: 0xb6c0ca, wall: 0x1f417e, rail: 0xe9eef3,
-    seats: [[0x2f6fc4, 0.5], [0x38a3cf, 0.16], [0xf2c130, 0.14], [0xdfe5ec, 0.2]],
-    banners: [['TENNIS PHONE', '#1f417e'], ['FAIR PLAY', '#2a7f9e'], ['CENTRE COURT', '#d99a1e'], ['MATCH', '#24506b']],
-    flags: [0x2f6fc4, 0xf2c130, 0xdfe5ec, 0x1f417e],
-  },
-  indoor: {
-    rows: 10, rise: 0.42, tread: 0.82, wallH: 0.9,
-    upper: { rows: 7, setback: 2.0, fascia: 1.5 },
-    concrete: 0x39414b, wall: 0x16273f, rail: 0x9fb0c2,
-    seats: [[0x27457e, 0.62], [0x3f7fc4, 0.22], [0xe0b23c, 0.16]],
-    banners: [['INDOOR OPEN', '#16273f'], ['FAIR PLAY', '#2d4d7a'], ['NIGHT SESSION', '#b5892a'], ['TENNIS PHONE', '#16273f']],
-    flags: [],
-  },
-};
+type Tier = { base: number; y: number; rows: number; rise: number; top: number };
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -69,79 +33,49 @@ function seeded(seed: number): () => number {
   };
 }
 
-type Edge = {
-  ax: number; az: number; bx: number; bz: number; // start and end of the edge
-  nx: number; nz: number; // outward normal
-  len: number;
-  mx: number; mz: number; // midpoint
-  face: number; // yaw so a seat (local +z) faces the court
-  boxYaw: number; // yaw so a box's local x runs along the edge
-  straight: boolean;
-};
-
-/** The 8 edges (4 straights + 4 chamfered corners) of the octagon at `offset` metres from the inner opening. */
-function octagon(offset: number): Edge[] {
-  const hx = HX + offset;
-  const hz = HZ + offset;
-  const c = CHAMFER + (2 - Math.SQRT2) * offset;
-  const s = Math.SQRT1_2;
-  const raw: [number, number, number, number, number, number, boolean][] = [
-    [hx, -(hz - c), hx, hz - c, 1, 0, true],
-    [hx, hz - c, hx - c, hz, s, s, false],
-    [hx - c, hz, -(hx - c), hz, 0, 1, true],
-    [-(hx - c), hz, -hx, hz - c, -s, s, false],
-    [-hx, hz - c, -hx, -(hz - c), -1, 0, true],
-    [-hx, -(hz - c), -(hx - c), -hz, -s, -s, false],
-    [-(hx - c), -hz, hx - c, -hz, 0, -1, true],
-    [hx - c, -hz, hx, -(hz - c), s, -s, false],
-  ];
-  return raw.map(([ax, az, bx, bz, nx, nz, straight]) => {
-    const len = Math.hypot(bx - ax, bz - az);
-    return {
-      ax, az, bx, bz, nx, nz, len,
-      mx: (ax + bx) / 2, mz: (az + bz) / 2,
-      face: Math.atan2(-nx, -nz),
-      boxYaw: Math.atan2(-(bz - az) / len, (bx - ax) / len),
-      straight,
-    };
-  });
+function hex(c: number): string {
+  return `#${c.toString(16).padStart(6, '0')}`;
 }
 
-function addBox(list: THREE.BufferGeometry[], w: number, h: number, d: number, x: number, y: number, z: number, yaw = 0): void {
-  const g = new THREE.BoxGeometry(w, h, d);
-  if (yaw !== 0) g.rotateY(yaw);
-  g.translate(x, y, z);
-  list.push(g);
-}
-
-/** One octagonal strip (box per edge) at offset `off` of the bowl. */
-function addRing(list: THREE.BufferGeometry[], off: number, h: number, d: number, y: number, pad: number): void {
-  for (const e of octagon(off)) {
-    addBox(list, e.len + pad, h, d, e.mx, y, e.mz, e.boxYaw);
-  }
-}
-
-/** Solid terraces for one tier: one box per row and edge (their inner faces are the risers). Returns the top y. */
-function addTerraces(steps: THREE.BufferGeometry[], base: number, yBase: number, rows: number, rise: number, tread: number): number {
-  let top = yBase;
-  for (let r = 0; r < rows; r++) {
-    top = yBase + r * rise;
-    const off = base + r * tread + tread / 2;
-    for (const e of octagon(off)) {
-      addBox(steps, e.len + (e.straight ? 0.4 : tread * 0.9), top, tread + 0.02, e.mx, top / 2, e.mz, e.boxYaw);
+function planTiers(spec: VenueSpec, fascia: number, setback: number): Record<SideName, Tier[]> {
+  const out = {} as Record<SideName, Tier[]>;
+  for (const s of SIDES) {
+    const side = spec[s];
+    const list: Tier[] = [];
+    let base = 0;
+    let y = spec.wall.height;
+    for (let t = 0; t < side.tiers; t++) {
+      const rows = t === 0 ? side.rows : side.upperRows ?? side.rows;
+      const top = y + (rows - 1) * side.rise;
+      list.push({ base, y, rows, rise: side.rise, top });
+      base += rows * TREAD + setback;
+      y = top + fascia;
     }
+    out[s] = list;
   }
-  return top;
+  return out;
 }
 
-/** Front-wall ad boards: generic words, repeated along every edge of the front wall. */
-function addBanners(court: THREE.Group, spec: Spec, wallH: number): void {
+function addMesh(court: THREE.Group, pts: Pts, mat: THREE.Material, name: string, receive = true): THREE.Mesh | null {
+  if (pts.length === 0) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat);
+  m.name = name;
+  m.receiveShadow = receive;
+  court.add(m);
+  return m;
+}
+
+/** Front-wall ad boards: one strip round the front wall, generic words repeated along it. */
+function addBanners(court: THREE.Group, spec: VenueSpec, wallH: number): void {
+  const n = spec.style.banners.length;
   const cv = document.createElement('canvas');
   cv.width = 1024;
   cv.height = 128;
   const g = cv.getContext('2d')!;
-  const n = spec.banners.length;
-  spec.banners.forEach(([text, bg], i) => {
+  spec.style.banners.forEach(([text, bg], i) => {
     const w = 1024 / n;
     const light = bg === '#f1e5d2' || bg === '#f2f1e8';
     g.fillStyle = bg;
@@ -157,179 +91,237 @@ function addBanners(court: THREE.Group, spec: Spec, wallH: number): void {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.anisotropy = 4;
-  const panel = 2.5; // metres per panel on the wall
-  for (const e of octagon(-0.03)) {
-    const t = tex.clone();
-    t.needsUpdate = true;
-    t.repeat.set(Math.max(1, Math.round(e.len / (panel * n))) * n, 1);
-    const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0 });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(e.len, wallH - 0.06), mat);
-    plane.position.set(e.mx, (wallH - 0.06) / 2 + 0.03, e.mz);
-    plane.rotation.y = e.face;
-    plane.receiveShadow = true;
-    court.add(plane);
+  const es = loop(spec.plan, -0.03);
+  const total = es.reduce((s, e) => s + e.len, 0);
+  const blocks = Math.max(1, Math.round(total / (2.5 * n)));
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const y0 = 0.03;
+  const y1 = wallH - 0.03;
+  for (const e of es) {
+    // Text must read left to right for a viewer on the court: u grows along the viewer's right.
+    const flip = (e.bz - e.az) * e.nx - (e.bx - e.ax) * e.nz > 0;
+    const uA = (e.at / total) * blocks;
+    const uB = ((e.at + e.len) / total) * blocks;
+    const [u0, u1] = flip ? [uA, uB] : [uB, uA];
+    pos.push(e.ax, y0, e.az, e.bx, y0, e.bz, e.bx, y1, e.bz, e.ax, y0, e.az, e.bx, y1, e.bz, e.ax, y1, e.az);
+    uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
   }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  const strip = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0 }));
+  strip.name = 'bowl-banners';
+  strip.receiveShadow = true;
+  court.add(strip);
 }
 
-/** Small waving flags (two-colour bands, not real flags) on poles along the top of the bowl. */
-function addFlags(court: THREE.Group, spec: Spec, backOff: number, yBase: number, rnd: () => number): void {
-  if (spec.flags.length === 0) return;
-  const poles: THREE.BufferGeometry[] = [];
-  let k = 0;
-  const edges = octagon(backOff + 0.15);
-  // Edges +x, +z and -z: the -x edge sits between the far camera (Lontana) and the court, so no flags there.
-  for (const idx of [0, 2, 6]) {
-    const e = edges[idx]!;
-    const count = Math.max(3, Math.round(e.len / 7));
+/** Small waving flags (two-colour bands, not real flags) on poles along the top of the bowl; one mesh, one atlas. */
+function addFlags(court: THREE.Group, spec: VenueSpec, backOff: number, yBase: number, rnd: () => number): void {
+  const colors = spec.style.flags;
+  if (colors.length === 0) return;
+  const n = colors.length;
+  const cv = document.createElement('canvas');
+  cv.width = 64 * n;
+  cv.height = 40;
+  const g = cv.getContext('2d')!;
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = hex(colors[i]!);
+    g.fillRect(i * 64, 0, 64, 40);
+    g.fillStyle = hex(colors[(i + 1) % n]!);
+    g.fillRect(i * 64, 13, 64, 14);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const es = loop(spec.plan, backOff + 0.15);
+  const spots: { x: number; z: number; tx: number; tz: number }[] = [];
+  const push = (e: E, t: number) => {
     const tx = (e.bx - e.ax) / e.len;
     const tz = (e.bz - e.az) / e.len;
-    for (let i = 0; i < count; i++) {
-      const t = (i + 0.5) / count;
-      const px = e.ax + (e.bx - e.ax) * t;
-      const pz = e.az + (e.bz - e.az) * t;
-      addBox(poles, 0.07, 4.0, 0.07, px, yBase + 2.0, pz);
-      const c1 = spec.flags[k % spec.flags.length]!;
-      const c2 = spec.flags[(k + 1) % spec.flags.length]!;
-      k++;
-      const fw = 1.7;
-      const fh = 1.05;
-      const geo = new THREE.PlaneGeometry(fw, fh, 8, 2);
-      const pos = geo.attributes.position!;
-      const phase = rnd() * 6;
-      for (let j = 0; j < pos.count; j++) {
-        const u = (pos.getX(j) + fw / 2) / fw; // 0 at the pole, 1 at the loose edge
-        pos.setZ(j, Math.sin(u * 5 + phase) * 0.13 * u);
-        pos.setY(j, pos.getY(j) - u * 0.08);
+    spots.push({ x: e.ax + (e.bx - e.ax) * t, z: e.az + (e.bz - e.az) * t, tx, tz });
+  };
+  if (spec.plan === 'oval') {
+    // One pole every ~7.5 m on the tall arc only: none between the cameras and the court.
+    let next = 4.5;
+    for (const e of es) {
+      if (e.side === 'near') {
+        next = Math.max(next, e.at + e.len + 4.5);
+        continue;
       }
-      geo.computeVertexNormals();
-      const cv = document.createElement('canvas');
-      cv.width = 64;
-      cv.height = 40;
-      const g = cv.getContext('2d')!;
-      g.fillStyle = `#${c1.toString(16).padStart(6, '0')}`;
-      g.fillRect(0, 0, 64, 40);
-      g.fillStyle = `#${c2.toString(16).padStart(6, '0')}`;
-      g.fillRect(0, 13, 64, 14);
-      const ft = new THREE.CanvasTexture(cv);
-      ft.colorSpace = THREE.SRGBColorSpace;
-      const flag = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, roughness: 0.85 }));
-      // Hoist edge on the pole (plane centre half a flag along the wall direction).
-      flag.position.set(px + tx * (fw / 2), yBase + 3.15, pz + tz * (fw / 2));
-      flag.rotation.y = Math.atan2(-tz, tx);
-      court.add(flag);
+      while (next < e.at + e.len) {
+        push(e, (next - e.at) / e.len);
+        next += 7.5;
+      }
+    }
+  } else {
+    for (const idx of [0, 2, 6]) {
+      const e = es[idx]!;
+      const count = Math.max(3, Math.round(e.len / 7));
+      for (let i = 0; i < count; i++) push(e, (i + 0.5) / count);
     }
   }
-  const merged = mergeGeometries(poles);
+  const poles: Pts = [];
+  const fw = 1.7;
+  const fh = 1.05;
+  const geos: THREE.BufferGeometry[] = [];
+  spots.forEach((s, k) => {
+    box(poles, 0.07, 4.0, 0.07, s.x, yBase + 2.0, s.z);
+    const geo = new THREE.PlaneGeometry(fw, fh, 8, 2);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    const uv = geo.attributes.uv as THREE.BufferAttribute;
+    const phase = rnd() * 6;
+    const cell = k % n;
+    for (let j = 0; j < pos.count; j++) {
+      const u = (pos.getX(j) + fw / 2) / fw; // 0 at the pole, 1 at the loose edge
+      pos.setZ(j, Math.sin(u * 5 + phase) * 0.13 * u);
+      pos.setY(j, pos.getY(j) - u * 0.08);
+      uv.setX(j, (cell + uv.getX(j)) / n);
+    }
+    geo.computeVertexNormals();
+    geo.rotateY(Math.atan2(-s.tz, s.tx));
+    geo.translate(s.x + s.tx * (fw / 2), yBase + 3.15, s.z + s.tz * (fw / 2));
+    geos.push(geo);
+  });
+  const merged = mergeGeometries(geos);
   if (merged) {
-    court.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.5, metalness: 0.4 })));
-    for (const p of poles) p.dispose();
+    const m = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.85 }));
+    m.name = 'bowl-flags';
+    court.add(m);
+    for (const geo of geos) geo.dispose();
   }
+  addMesh(court, poles, new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.5, metalness: 0.4 }), 'bowl-flagpoles', false);
 }
 
-export type BowlResult = { slots: Slot[]; topY: number; outer: { x: number; z: number } }; // outer: back wall line
-
 /** Build the stands of one venue and return every seat as a spectator slot. */
-export function buildBowl(court: THREE.Group, surface: SurfaceName): BowlResult {
-  const spec = SPECS[surface];
-  const { rows, rise, tread, wallH } = spec;
-  const rnd = seeded(1201 + surface.length * 53);
-  const steps: THREE.BufferGeometry[] = [];
-  const walls: THREE.BufferGeometry[] = [];
-  const rails: THREE.BufferGeometry[] = [];
+export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
+  const st = spec.style;
+  const plan = spec.plan;
+  const fascia = st.fascia ?? 1.6;
+  const setback = st.setback ?? 1.8;
+  const rnd = seeded(1201 + spec.name.length * 53);
+  const tiers = planTiers(spec, fascia, setback);
+  const steps: Pts = [];
+  const walls: Pts = [];
+  const rails: Pts = [];
   const slots: Slot[] = [];
+  const seats: { x: number; y: number; z: number; face: number }[] = [];
 
+  const cache = new Map<string, E[]>();
+  const ring = (off: number): E[] => {
+    const k = off.toFixed(3);
+    let l = cache.get(k);
+    if (!l) {
+      l = loop(plan, off);
+      cache.set(k, l);
+    }
+    return l;
+  };
+  const part = (off: number, side: SideName): E[] => ring(off).filter((e) => e.side === side);
+
+  const totalWeight = st.seats.reduce((s, [, w]) => s + w, 0);
+  const pickSeat = (): number => {
+    let r = rnd() * totalWeight;
+    for (const [c, w] of st.seats) {
+      r -= w;
+      if (r <= 0) return c;
+    }
+    return st.seats[0]![0];
+  };
+
+  const maxTiers = Math.max(...SIDES.map((s) => spec[s].tiers));
+  for (let t = 0; t < maxTiers; t++) {
+    for (const side of SIDES) {
+      const T = tiers[side][t];
+      if (!T) continue;
+      const { base, y, rows, rise } = T;
+      // Front rail of the tier, with posts down to the first step.
+      const railY = y + 0.94;
+      for (const e of part(base + TREAD * 0.22, side)) {
+        box(rails, e.len + 0.04, 0.06, 0.06, e.mx, railY, e.mz, e.yaw);
+        const posts = Math.max(2, Math.round(e.len / 3.2));
+        for (let p = 0; p <= posts; p++) {
+          const u = p / posts;
+          const h = railY - y;
+          box(rails, 0.05, h, 0.05, e.ax + (e.bx - e.ax) * u, y + h / 2, e.az + (e.bz - e.az) * u);
+        }
+      }
+      for (let r = 0; r < rows; r++) {
+        const off = base + r * TREAD;
+        const top = y + r * rise;
+        const low = r === 0 ? (t === 0 ? 0 : y - fascia) : y + (r - 1) * rise;
+        const es = part(off, side);
+        band(steps, es, low, top); // riser
+        tread(steps, es, part(off + TREAD, side), top); // tread
+        // Seats and spectator slots along the row.
+        for (const e of part(off + TREAD * 0.62, side)) {
+          // Piece tag: s = straight, c = corner, b = behind the cameras (seen only in replays).
+          const tag = (e.straight ? 's' : 'c') + (e.side === 'near' && e.straight ? 'b' : '');
+          const piece = (t === 0 ? 'lower' : 'upper') + tag;
+          let cursor = 0.5;
+          let inSection = 0;
+          while (cursor < e.len - 0.45) {
+            const u = cursor / e.len;
+            const x = e.ax + (e.bx - e.ax) * u;
+            const z = e.az + (e.bz - e.az) * u;
+            seats.push({ x, y: top, z, face: e.face + (rnd() - 0.5) * 0.08 });
+            if (rnd() < 0.92) slots.push({ x, y: top, z, face: e.face, piece });
+            cursor += SEAT_PITCH;
+            inSection++;
+            if (inSection === AISLE_EVERY) {
+              cursor += 0.72; // aisle gap
+              inSection = 0;
+            }
+          }
+        }
+      }
+      // Back wall of the tier, and the fascia wall up to the next tier on the same side.
+      const backOff = base + rows * TREAD;
+      band(walls, part(backOff + 0.15, side), 0, T.top + WALL_UP);
+      const next = tiers[side][t + 1];
+      if (next) band(walls, part(backOff + setback * 0.5, side), 0, next.y);
+    }
+  }
+
+  // Oval only: close the ends of the tall rings where they drop to the low ring behind the cameras.
+  if (plan === 'oval') {
+    const lowTop = tiers.near[0]!.top;
+    for (const th of [OVAL_SPLIT, -OVAL_SPLIT]) {
+      const side: SideName = th > 0 ? 'left' : 'right';
+      for (let t = 0; t < tiers[side].length; t++) {
+        const T = tiers[side][t]!;
+        for (let r = 0; r < T.rows; r++) {
+          const top = T.y + r * T.rise;
+          if (top <= lowTop + 0.01) continue; // the lower rows continue into the near ring
+          const A = ovalPoint(T.base + r * TREAD, th);
+          const B = ovalPoint(T.base + (r + 1) * TREAD, th);
+          quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], top, B[1]], [A[0], top, A[1]]);
+        }
+        const next = tiers[side][t + 1];
+        if (next) {
+          const A = ovalPoint(T.base + T.rows * TREAD, th);
+          const B = ovalPoint(next.base, th);
+          quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], T.top, B[1]], [A[0], T.top, A[1]]);
+        }
+        const A = ovalPoint(T.base + T.rows * TREAD, th);
+        const B = ovalPoint(T.base + T.rows * TREAD + 0.3, th);
+        quad(walls, [A[0], T.top, A[1]], [B[0], T.top, B[1]], [B[0], T.top + WALL_UP, B[1]], [A[0], T.top + WALL_UP, A[1]]);
+      }
+    }
+  }
+
+  addMesh(court, steps, new THREE.MeshStandardMaterial({ color: st.concrete, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }), 'bowl-steps');
+  addMesh(court, walls, new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.wall.material), roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), 'bowl-walls');
+  addMesh(court, rails, new THREE.MeshStandardMaterial({ color: st.rail, roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide }), 'bowl-rails', false);
+
+  // Seats: one instanced mesh, colour picked by weight with a small brightness variation.
   const seatGeo = mergeGeometries([
     new THREE.BoxGeometry(0.42, 0.05, 0.38).translate(0, 0.43, 0.03),
     new THREE.BoxGeometry(0.42, 0.36, 0.05).translate(0, 0.62, -0.17),
     new THREE.BoxGeometry(0.07, 0.43, 0.07).translate(0, 0.215, -0.14),
   ])!;
-  const seats: { x: number; y: number; z: number; face: number }[] = [];
-
-  const totalWeight = spec.seats.reduce((s, [, w]) => s + w, 0);
-  const pickSeat = (): number => {
-    let r = rnd() * totalWeight;
-    for (const [c, w] of spec.seats) {
-      r -= w;
-      if (r <= 0) return c;
-    }
-    return spec.seats[0]![0];
-  };
-
-  /** One tier: terraces, back wall, railings, seats and slots. Returns the top step height. */
-  const tier = (base: number, yBase: number, n: number, frontRail: boolean, piece: string): number => {
-    const top = addTerraces(steps, base, yBase, n, rise, tread);
-    const lastTop = yBase + (n - 1) * rise;
-    const backOff = base + n * tread;
-    addRing(walls, backOff + 0.15, lastTop + 1.05, 0.3, (lastTop + 1.05) / 2, 0.34);
-    if (frontRail) {
-      // Front rail on the first row, with posts down to the step.
-      const railY = yBase + 0.94;
-      const line = octagon(base + tread * 0.22);
-      for (const e of line) {
-        addBox(rails, e.len + 0.2, 0.06, 0.06, e.mx, railY, e.mz, e.boxYaw);
-        const posts = Math.max(2, Math.round(e.len / 3.2));
-        for (let p = 0; p <= posts; p++) {
-          const t = p / posts;
-          addBox(rails, 0.05, railY - yBase, 0.05, e.ax + (e.bx - e.ax) * t, yBase + (railY - yBase) / 2, e.az + (e.bz - e.az) * t);
-        }
-      }
-    }
-    // Seats and slots along each row.
-    for (let r = 0; r < n; r++) {
-      const y = yBase + r * rise;
-      const edges = octagon(base + r * tread + tread * 0.62);
-      edges.forEach((e, ei) => {
-        // Piece tag: s = straight, c = corner, b = the -x straight (behind the far camera, seen only in replays).
-        const tag = (e.straight ? 's' : 'c') + (ei === 4 ? 'b' : '');
-        let cursor = 0.5;
-        let inSection = 0;
-        while (cursor < e.len - 0.45) {
-          const t = cursor / e.len;
-          const x = e.ax + (e.bx - e.ax) * t;
-          const z = e.az + (e.bz - e.az) * t;
-          seats.push({ x, y, z, face: e.face + (rnd() - 0.5) * 0.08 });
-          if (rnd() < 0.92) slots.push({ x, y, z, face: e.face, piece: piece + tag });
-          cursor += SEAT_PITCH;
-          inSection++;
-          if (inSection === AISLE_EVERY) {
-            cursor += 0.72; // aisle gap
-            inSection = 0;
-          }
-        }
-      });
-    }
-    return top;
-  };
-
-  const lowerTop = tier(0, wallH, rows, true, 'lower');
-  let topY = lowerTop;
-  let outerOff = rows * tread;
-  if (spec.upper) {
-    const u = spec.upper;
-    const upperBase = rows * tread + u.setback;
-    const yF = lowerTop + u.fascia;
-    // Concourse fascia wall between the two tiers.
-    addRing(walls, rows * tread + u.setback * 0.5, yF, u.setback + 0.4, yF / 2, 0.34);
-    topY = tier(upperBase, yF, u.rows, true, 'upper');
-    outerOff = upperBase + u.rows * tread;
-  }
-
-  // Material meshes (one draw call per material).
-  const concrete = new THREE.Mesh(mergeGeometries(steps)!, new THREE.MeshStandardMaterial({ color: spec.concrete, roughness: 0.94, metalness: 0 }));
-  concrete.receiveShadow = true;
-  concrete.name = 'bowl-steps';
-  court.add(concrete);
-  const wallMesh = new THREE.Mesh(mergeGeometries(walls)!, new THREE.MeshStandardMaterial({ color: spec.wall, roughness: 0.85, metalness: 0.05 }));
-  wallMesh.receiveShadow = true;
-  wallMesh.name = 'bowl-walls';
-  court.add(wallMesh);
-  const railMesh = new THREE.Mesh(mergeGeometries(rails)!, new THREE.MeshStandardMaterial({ color: spec.rail, roughness: 0.45, metalness: 0.35 }));
-  railMesh.name = 'bowl-rails';
-  court.add(railMesh);
-  for (const g of [...steps, ...walls, ...rails]) g.dispose();
-
-  // Seats: one instanced mesh, colour picked by weight with a small brightness variation.
-  const im = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }), seats.length);
+  const im = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }), Math.max(1, seats.length));
+  im.count = seats.length;
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const Y = new THREE.Vector3(0, 1, 0);
@@ -338,8 +330,7 @@ export function buildBowl(court: THREE.Group, surface: SurfaceName): BowlResult 
     Q.setFromAxisAngle(Y, s.face);
     M.compose(new THREE.Vector3(s.x, s.y, s.z), Q, new THREE.Vector3(1, 1, 1));
     im.setMatrixAt(i, M);
-    const v = 0.88 + rnd() * 0.2;
-    im.setColorAt(i, C.setHex(pickSeat()).multiplyScalar(v));
+    im.setColorAt(i, C.setHex(pickSeat()).multiplyScalar(0.88 + rnd() * 0.2));
   });
   im.instanceMatrix.needsUpdate = true;
   if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -349,7 +340,36 @@ export function buildBowl(court: THREE.Group, surface: SurfaceName): BowlResult 
   im.computeBoundingSphere();
   court.add(im);
 
-  addBanners(court, spec, wallH);
-  addFlags(court, spec, outerOff, topY + 1.05, rnd);
-  return { slots, topY, outer: { x: HX + outerOff, z: HZ + outerOff } };
+  const last = (s: SideName): Tier => tiers[s][tiers[s].length - 1]!;
+  const outerFar = last('far').base + last('far').rows * TREAD;
+  const outerZ = Math.max(last('left').base + last('left').rows * TREAD, last('right').base + last('right').rows * TREAD);
+  const topY = last('far').top;
+  const outer = { x: INNER.x + outerFar, z: INNER.z + outerZ };
+
+  // Cantilever roof over one long side of the oval.
+  const roofPts: Pts = [];
+  if (plan === 'oval') {
+    for (const side of SIDES) {
+      if (spec[side].roof !== 'cantilever') continue;
+      const L = last(side);
+      cantileverRoof(roofPts, L.base + L.rows * TREAD, L.top);
+    }
+  }
+  addMesh(court, roofPts, roofMaterial(st.roof ?? 0x9aa7b4), 'bowl-roof', false);
+
+  addBanners(court, spec, spec.wall.height);
+  addFlags(court, spec, Math.max(outerFar, outerZ), topY + WALL_UP, rnd);
+
+  // Landmark spots for stands.ts.
+  const towers: [number, number][] = [];
+  if (spec.landmarks.includes('floodlights')) {
+    if (plan === 'oval') {
+      const off = Math.max(outerFar, outerZ) + 2.6;
+      for (const th of [0.8, -0.8, Math.PI - 0.8, -(Math.PI - 0.8)]) towers.push(ovalPoint(off, th));
+    } else {
+      towers.push([-33, -23], [-33, 23], [33, -23], [33, 23]);
+    }
+  }
+  const screen = spec.landmarks.includes('screen') ? { x: outer.x + 0.75, y: topY + WALL_UP, z: 0, yaw: -Math.PI / 2 } : null;
+  return { slots, topY, outer, towers, screen };
 }

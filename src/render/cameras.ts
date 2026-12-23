@@ -65,8 +65,10 @@ export const REPLAY_LABEL: Record<ReplayShot, string> = {
   gradoni: 'Dagli spalti',
 };
 
+export type ReplayOverview = { r: number; y: number; a?: [number, number] }; // orbit radius, height and angle sweep of the 'venue' shot
+
 /** Cinematic camera for a replay frame. `u` goes from 0 (start) to 1 (end) of the replay. */
-export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number): void {
+export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayShot, at: CameraTarget, u: number, overview?: ReplayOverview): void {
   const fov = 44;
   if (camera.fov !== fov) {
     camera.fov = fov;
@@ -75,9 +77,9 @@ export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayS
   switch (shot) {
     case 'venue': {
       // Slow crane/orbit above the stands, showing the whole venue and the court (above flags and roofs).
-      const a = -2.35 + u * 0.55;
-      const r = 33;
-      camera.position.set(-1.5 + Math.cos(a) * r, 15.5 - u * 2, Math.sin(a) * r);
+      const a = overview?.a ? overview.a[0] + u * (overview.a[1] - overview.a[0]) : -2.35 + u * 0.55;
+      const r = overview?.r ?? 33;
+      camera.position.set(-1.5 + Math.cos(a) * r, (overview?.y ?? 15.5) - u * 2, Math.sin(a) * r);
       camera.lookAt(-1 + at.ball.x * 0.12, 0.8, at.ball.z * 0.3);
       break;
     }

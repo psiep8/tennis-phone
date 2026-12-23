@@ -1,0 +1,42 @@
+// One description per venue (plan 3.2): the bowl builder (bowl.ts) reads a VenueSpec and builds the stadium.
+// Colours stay in numbers; `wall.material` is the front-wall colour as '#rrggbb' (the "material" of the wall).
+import type { SurfaceName } from '../../sim/ball.ts';
+
+export type Plan = 'rectangle' | 'rounded' | 'octagon' | 'horseshoe' | 'oval';
+export type SideName = 'near' | 'far' | 'left' | 'right';
+export type RoofKind = 'none' | 'cantilever' | 'full';
+
+export type Side = {
+  rows: number; // rows of the first tier
+  tiers: 1 | 2 | 3;
+  rise: number; // step height (m): 0.42 normal, 0.55 steep
+  roof: RoofKind;
+  gap?: boolean; // open section (no stands) on this side
+  upperRows?: number; // rows of the 2nd and 3rd tier when they differ from the first
+};
+
+export type Style = {
+  concrete: number; // terraces
+  rail: number; // railings and front rails
+  roof?: number; // roof colour (default steel grey)
+  seats: [number, number][]; // seat colour, weight
+  banners: [string, string][]; // text, background colour of the front-wall ad boards
+  flags: number[];
+  fascia?: number; // wall height between two tiers (m)
+  setback?: number; // concourse depth between two tiers (m)
+};
+
+export type VenueSpec = {
+  name: string;
+  plan: Plan;
+  near: Side;
+  far: Side;
+  left: Side;
+  right: Side; // near = side of the cameras: always low
+  wall: { height: number; material: string };
+  landmarks: string[]; // 'floodlights' | 'scoreboard' | 'screen' | 'skyline'
+  style: Style;
+  overview?: { r: number; y: number; a?: [number, number] }; // replay 'venue' orbit: radius, height and start/end angle for big bowls
+};
+
+export type VenueSpecs = Record<SurfaceName, VenueSpec>;

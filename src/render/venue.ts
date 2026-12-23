@@ -101,7 +101,11 @@ export function applyVenue(stage: Stage, court: THREE.Group, surface: SurfaceNam
     set(0x14181d, 80, 170, 0xcfd8e6, 0x33383b, 0.95, 0xfff4e0, 2.2, [4, 22, 3]);
     buildHall(court);
   } else {
-    // Outdoor cement: current day look.
-    set(0x8fb8d8, 62, 135, 0xdff0ff, 0x4a5a44, 1.0, 0xfff1dc, 2.6, [6, 20, 9]);
+    // Outdoor cement "Grande catino": evening, floodlights on: dusk sky, warm key light from the far towers.
+    set(0x27395e, 80, 230, 0x9fb8e0, 0x2f3a40, 0.62, 0xffedd0, 2.7, [10, 26, 12]);
+    // Weak cool fill from the near side so the stands behind the cameras are not black.
+    const fill = new THREE.DirectionalLight(0xa8c0f0, 0.5);
+    fill.position.set(-16, 22, -14);
+    scene.add(fill);
   }
 }
