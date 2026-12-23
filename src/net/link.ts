@@ -16,19 +16,21 @@ export type LinkStatus = {
   message: string;
 };
 
-/** Swing from a phone as the match needs it: peak time (PC clock, ms) and gesture data. */
-export type LinkSwing = { t: number; shot: SwingType; power: number; direction: number; elevation: number };
+/** Swing from a phone as the match needs it: which phone, peak time (PC clock, ms) and gesture data. */
+export type LinkSwing = { slot: number; t: number; shot: SwingType; power: number; direction: number; elevation: number };
 
 export type LinkHandlers = {
-  /** A swing event from a phone. t = peak time on the PC clock (ms). */
+  /** A swing event from a phone. slot = phone slot (0-based); t = peak time on the PC clock (ms). */
   onSwing(swing: LinkSwing): void;
   onStatus(status: LinkStatus): void;
 };
 
+type StatePart = Omit<StateMessage, 'v' | 'type' | 'seq'>;
+
 export type PcLink = {
   status(): LinkStatus;
-  /** Send the game state to every connected phone. */
-  sendState(state: Omit<StateMessage, 'v' | 'type' | 'seq'>): void;
+  /** Send the game state to every connected phone. `second` (optional) replaces it on slot 1 (two-player match). */
+  sendState(state: StatePart, second?: StatePart): void;
   dispose(): void;
 };
 
@@ -121,7 +123,7 @@ export function createLink(handlers: LinkHandlers): PcLink {
     if (msg.type === 'hello') join(conn, ref, msg.cid);
     else if (msg.type === 'ping') sendTo(conn, { v: 1, type: 'pong', seq: msg.seq, t0: msg.t0, t1: nowMs() });
     else if (msg.type === 'swing' && ref.slot) {
-      handlers.onSwing({ t: msg.t, shot: msg.shot, power: msg.power, direction: msg.direction, elevation: msg.elevation });
+      handlers.onSwing({ slot: ref.slot.slot, t: msg.t, shot: msg.shot, power: msg.power, direction: msg.direction, elevation: msg.elevation });
     }
     // 'live' and PC-only messages are ignored on this channel.
   };
@@ -230,10 +232,11 @@ export function createLink(handlers: LinkHandlers): PcLink {
 
   return {
     status: () => status,
-    sendState(part) {
+    sendState(part, second) {
       if (slots.length === 0) return;
       const m: StateMessage = { v: 1, type: 'state', seq: seq++, ...part };
-      for (const s of slots) sendTo(s.conn, m);
+      const m1: StateMessage | null = second ? { v: 1, type: 'state', seq: seq++, ...second } : null;
+      for (const s of slots) sendTo(s.conn, s.slot === 1 && m1 ? m1 : m);
     },
     dispose() {
       disposed = true;

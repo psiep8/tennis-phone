@@ -61,7 +61,7 @@ export function launchServe(s: MatchState, qTime: number): boolean {
   return true;
 }
 
-/** A racket meets the ball: aim with quality error and launch with the shot solver. AI always plays topspin. */
+/** A racket meets the ball: aim with quality error and launch with the shot solver. The AI always plays topspin; a human player 1 aims like player 0. */
 export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType = 'topspin'): void {
   const b = s.ball;
   const dir = dirOf(by);
@@ -69,7 +69,7 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   const kind = SHOT_TABLE[shot];
   let base: { x: number; z: number };
   let errScale = 1;
-  if (by === 1) {
+  if (by === 1 && !s.twoPlayer) {
     const cfg = tuningOf(s.difficulty);
     base = planAiShot(cfg, s.rng, b.p.z);
     errScale = cfg.aimErrorScale;

@@ -5,7 +5,7 @@ import { DT, isSurfaceName, type SurfaceName } from './sim/ball.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
 import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
-import type { MatchEvent } from './sim/matchTypes.ts';
+import type { MatchEvent, MatchInput } from './sim/matchTypes.ts';
 import { AI_X, isDifficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
@@ -122,6 +122,12 @@ void isSurfaceName; // (type guard kept exported by the sim for callers)
 const keys = createKeyboard();
 const hud = createHud();
 const pairing = createPairing();
+// Two players: ?giocatori=2 — the far player (1) is a second human on phone slot 1 instead of the AI.
+const twoPlayer = query.get('giocatori') === '2';
+if (twoPlayer) {
+  const hint = document.querySelector<HTMLElement>('#hint');
+  if (hint) hint.textContent = '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 vista · R replay';
+}
 
 // ---- Camera views (far / medium / close / POV) and slow-motion replays ----
 const REPLAY_SPEED = 0.35; // slow motion: recorded time advances at 35%
@@ -204,7 +210,7 @@ if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as Ca
 // Difficulty can be picked with ?difficolta=easy|normal|hard (default from config).
 const diffParam = query.get('difficolta') ?? '';
 const difficulty = isDifficulty(diffParam) ? diffParam : AI.defaultDifficulty;
-const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface);
+const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer);
 // Backhand animation hands: ?rovescio=1|2 (default two hands).
 match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 const rewind = new MatchRewindBuffer();
@@ -231,22 +237,34 @@ let acc = 0;
 let pendingSwing = false;
 let pendingLead = 0;
 let pendingShot: SwingType = 'topspin';
+let pendingSwing2 = false; // second phone (player 1) swing when the rewind could not apply it
+let pendingLead2 = 0;
+let pendingShot2: SwingType = 'topspin';
 let stateSentAt = -Infinity;
 // Character moods after a point: the character only follows what the sim decided.
 let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none', t: 0 };
 let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer size
 let lastPz = match.playerZ; // previous player z, for footsteps
+let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player mode
 
-const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
-  const t = scoreTexts(match);
-  link.sendState({ points: t.points, games: t.games, sets: t.sets, speedKmh: match.lastSpeedKmh, text, tone });
+// Score and feedback for the phones. In two-player mode slot 0 reads for player 0 and slot 1 for player 1.
+const sendState = (text: string | null, tone: FeedbackTone | 'none', second?: { text: string | null; tone: FeedbackTone | 'none' }): void => {
+  const partsFor = (me: 0 | 1) => {
+    const t = scoreTexts(match, me);
+    return { points: t.points, games: t.games, sets: t.sets, speedKmh: match.lastSpeedKmh };
+  };
+  const first = { ...partsFor(0), text, tone };
+  if (second) link.sendState(first, { ...partsFor(1), text: second.text, tone: second.tone });
+  else link.sendState(first);
   stateSentAt = nowMs();
 };
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, twoPlayer,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
+    // Development helper: pretend a phone in `slot` swung (same path as a real phone swing at the current time).
+    swing: (slot: number, shot: SwingType = 'topspin') => phoneSwings.push({ slot, t: nowMs(), shot, power: 0.8, direction: 0, elevation: 0 }),
     cam: {
       setCamMode, startReplay, stopReplay,
       get mode() { return camMode; },
@@ -269,26 +287,38 @@ stage.renderer.setAnimationLoop(() => {
   }
 
   // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
+  // Slot 0 is the near player; in two-player mode slot 1 swings for the far player. Other slots have no racket.
   let phoneSwung = false;
   while (phoneSwings.length > 0) {
     const sw = phoneSwings.shift()!;
-    const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, sw.shot);
-    if (res !== 'applied') {
+    const second = twoPlayer && sw.slot === 1;
+    if (sw.slot !== 0 && !second) continue;
+    const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, sw.shot, second ? 1 : 0);
+    if (res === 'applied') phoneSwung = true;
+    else if (second) {
+      pendingSwing2 = true;
+      pendingLead2 = PLAYER.swing.contactSweet;
+      pendingShot2 = sw.shot;
+    } else {
       pendingSwing = true;
       pendingLead = PLAYER.swing.contactSweet;
       pendingShot = sw.shot;
-    } else phoneSwung = true;
+    }
   }
   // A swing request ends the replay at once and gives control back to the live match.
-  if (replay && (pendingSwing || phoneSwung)) stopReplay();
+  if (replay && (pendingSwing || pendingSwing2 || phoneSwung)) stopReplay();
 
   const accStart = acc + frameDt;
   let steps = 0;
   while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
-    const input = { move: keys.move(), swing: pendingSwing, swingLead: pendingLead, shot: pendingShot };
+    const input: MatchInput = { move: keys.move(), swing: pendingSwing, swingLead: pendingLead, shot: pendingShot };
+    if (twoPlayer) input.p2 = { swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2 };
     pendingSwing = false;
     pendingLead = 0;
     pendingShot = 'topspin';
+    pendingSwing2 = false;
+    pendingLead2 = 0;
+    pendingShot2 = 'topspin';
     stepMatch(match, input, DT);
     steps++;
     // Wall time at the end of this step, for the rewind history.
@@ -310,7 +340,8 @@ stage.renderer.setAnimationLoop(() => {
   for (const e of events) {
     if (e.type === 'hit') {
       rallyHits++;
-      audio.hit(e.serve ? 'serve' : e.by === 0 ? match.swingShot : 'topspin', e.label, e.by === 0);
+      const shot = e.serve ? 'serve' : e.by === 0 ? match.swingShot : twoPlayer ? match.aiShot : 'topspin';
+      audio.hit(shot, e.label, e.by === 0 || twoPlayer);
     } else if (e.type === 'call') {
       if (e.kind === 'let') audio.net('cord');
       else if (e.kind === 'net') audio.net('body');
@@ -397,19 +428,25 @@ stage.renderer.setAnimationLoop(() => {
     applyCamera(stage.camera, camMode, { playerZ: match.playerZ, ball: ball.p });
   }
 
-  // Footsteps follow the human player's real speed; crowd murmur follows the phase and the rally length.
+  // Footsteps follow the humans' real speed (both in two-player mode); crowd murmur follows phase and rally length.
   const pSpeed = frameDt > 0 ? Math.abs(match.playerZ - lastPz) / frameDt : 0;
   lastPz = match.playerZ;
-  audio.tick(frameDt, { phase: match.phase, rally: rallyHits, speed: pSpeed, surface });
+  const p2Speed = twoPlayer && frameDt > 0 ? Math.abs(match.ai.z - lastAiZ) / frameDt : 0;
+  lastAiZ = match.ai.z;
+  audio.tick(frameDt, { phase: match.phase, rally: rallyHits, speed: Math.max(pSpeed, p2Speed), surface });
 
   hud.onEvents(events);
   hud.update(match);
 
-  // Tell the phone the score and the last feedback (heartbeat has no text, so it never re-triggers feedback).
-  let fb: { text: string; tone: FeedbackTone } | null = null;
-  for (const e of events) fb = feedbackForMatchEvent(e) ?? fb;
-  if (fb) sendState(fb.text, fb.tone);
-  else if (nowMs() - stateSentAt >= NET.stateMs) sendState(null, 'none');
+  // Tell the phones the score and the last feedback (heartbeat has no text, so it never re-triggers feedback).
+  let fbEvent: MatchEvent | null = null;
+  for (const e of events) if (feedbackForMatchEvent(e, 0) || feedbackForMatchEvent(e, 1)) fbEvent = e;
+  const beat = twoPlayer ? { text: null, tone: 'none' as const } : undefined;
+  if (fbEvent) {
+    const f0 = feedbackForMatchEvent(fbEvent, 0);
+    const f1 = feedbackForMatchEvent(fbEvent, 1);
+    sendState(f0?.text ?? null, f0?.tone ?? 'none', twoPlayer ? { text: f1?.text ?? null, tone: f1?.tone ?? 'none' } : undefined);
+  } else if (nowMs() - stateSentAt >= NET.stateMs) sendState(null, 'none', beat);
 
   post.render();
 });

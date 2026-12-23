@@ -20,7 +20,10 @@ export type MatchEvent =
   | { type: 'set'; winner: Player }
   | { type: 'match'; winner: Player };
 
-export type MatchInput = { move: -1 | 0 | 1; swing: boolean; swingLead?: number; shot?: SwingType };
+/** Input of player 1 (far side) when a second phone plays that side. */
+export type P2Input = { swing: boolean; swingLead?: number; shot?: SwingType };
+
+export type MatchInput = { move: -1 | 0 | 1; swing: boolean; swingLead?: number; shot?: SwingType; p2?: P2Input };
 
 export type MatchState = {
   t: number;
@@ -46,7 +49,10 @@ export type MatchState = {
   swingStroke: StrokeName; // stroke animation latched when the human swing started
   backhand: 1 | 2; // hands on the backhand animation (?rovescio=1|2)
   ai: AiState;
-  aiStroke: StrokeName; // stroke animation latched when the AI swing started
+  aiStroke: StrokeName; // stroke animation latched when the player 1 swing started
+  aiShot: SwingType; // shot type of the player 1 swing (the AI always plays topspin)
+  twoPlayer: boolean; // player 1 is a second human on a phone instead of the AI
+  auto2: AutoMoveState; // automatic movement of player 1 in two-player mode
   difficulty: Difficulty;
   surface: SurfaceName; // court surface for the bounce physics and shot solving
   lastSpeedKmh: number;

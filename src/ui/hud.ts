@@ -1,7 +1,7 @@
 // DOM heads-up display for the match: broadcast scoreboard, server, serve timing bar, ball speed and calls.
 import { SERVE } from '../config.ts';
 import type { MatchEvent, MatchState } from '../sim/match.ts';
-import { playerPointLabel, pointLabel } from '../sim/scoring.ts';
+import { playerPointLabel, pointLabel, type Player } from '../sim/scoring.ts';
 
 export type FeedbackTone = 'perfect' | 'good' | 'weak' | 'bad';
 export type Feedback = { text: string; tone: FeedbackTone };
@@ -12,17 +12,22 @@ export type Hud = {
   update(s: MatchState): void;
 };
 
-/** Score strings for the PC HUD and the phone. Player 0 is "tu" (the human), player 1 the opponent. */
-export function scoreTexts(s: MatchState): ScoreTexts {
+/** Score strings for the PC HUD and the phones, read from `me`'s side (default player 0: "tu", the other is the opponent). */
+export function scoreTexts(s: MatchState, me: Player = 0): ScoreTexts {
   const m = s.score;
+  const opp: Player = me === 0 ? 1 : 0;
   let points: string;
-  if (m.tiebreak) points = `Tie-break ${m.points[0]}-${m.points[1]}`;
+  if (m.tiebreak) points = `Tie-break ${m.points[me]}-${m.points[opp]}`;
   else {
-    points = pointLabel(m);
-    if (points === 'Vantaggio 1') points = 'Vantaggio tu';
-    else if (points === 'Vantaggio 2') points = 'Vantaggio avv.';
+    const raw = pointLabel(m);
+    if (raw === 'Vantaggio 1') points = me === 0 ? 'Vantaggio tu' : 'Vantaggio avv.';
+    else if (raw === 'Vantaggio 2') points = me === 0 ? 'Vantaggio avv.' : 'Vantaggio tu';
+    else if (raw.includes('-')) {
+      const [a, b] = raw.split('-');
+      points = me === 0 ? raw : `${b}-${a}`;
+    } else points = raw; // 'Parità'
   }
-  return { points, games: `${m.games[0]}-${m.games[1]}`, sets: `${m.sets[0]}-${m.sets[1]}` };
+  return { points, games: `${m.games[me]}-${m.games[opp]}`, sets: `${m.sets[me]}-${m.sets[opp]}` };
 }
 
 const HIT: Record<string, Feedback> = {
@@ -31,17 +36,17 @@ const HIT: Record<string, Feedback> = {
   weak: { text: 'Debole', tone: 'weak' },
 };
 
-/** Short text and tone for a match event: shown on the PC HUD and sent to the phone. */
-export function feedbackForMatchEvent(e: MatchEvent): Feedback | null {
+/** Short text and tone for a match event: shown on the PC HUD and sent to the phones, read from `me`'s side. */
+export function feedbackForMatchEvent(e: MatchEvent, me: Player = 0): Feedback | null {
   switch (e.type) {
     case 'hit':
-      return e.by === 0 ? (HIT[e.label] ?? null) : null;
+      return e.by === me ? (HIT[e.label] ?? null) : null;
     case 'call':
       if (e.kind === 'fault') return { text: 'Fallo!', tone: 'bad' };
       if (e.kind === 'let') return { text: 'Nastro! Si rigioca', tone: 'weak' };
       return null; // out / net / double fault / ace text comes with the point event
     case 'point': {
-      const mine = e.winner === 0;
+      const mine = e.winner === me;
       if (e.reason === 'ace') return mine ? { text: 'Ace!', tone: 'perfect' } : { text: 'Ace avversario', tone: 'bad' };
       if (e.reason === 'doubleFault') return mine ? { text: 'Doppio fallo avversario', tone: 'good' } : { text: 'Doppio fallo', tone: 'bad' };
       if (e.reason === 'out') return mine ? { text: 'Punto tuo', tone: 'good' } : { text: 'Fuori!', tone: 'bad' };
@@ -49,11 +54,11 @@ export function feedbackForMatchEvent(e: MatchEvent): Feedback | null {
       return mine ? { text: 'Vincente!', tone: 'good' } : { text: 'Punto avversario', tone: 'bad' };
     }
     case 'game':
-      return e.winner === 0 ? { text: 'Game!', tone: 'perfect' } : { text: 'Game avversario', tone: 'bad' };
+      return e.winner === me ? { text: 'Game!', tone: 'perfect' } : { text: 'Game avversario', tone: 'bad' };
     case 'set':
-      return e.winner === 0 ? { text: 'Set!', tone: 'perfect' } : { text: 'Set avversario', tone: 'bad' };
+      return e.winner === me ? { text: 'Set!', tone: 'perfect' } : { text: 'Set avversario', tone: 'bad' };
     case 'match':
-      return e.winner === 0 ? { text: 'Hai vinto!', tone: 'perfect' } : { text: 'Partita persa', tone: 'bad' };
+      return e.winner === me ? { text: 'Hai vinto!', tone: 'perfect' } : { text: 'Partita persa', tone: 'bad' };
   }
   return null;
 }

@@ -60,9 +60,11 @@ function setupServe(s: MatchState): void {
     resetAi(s.ai, geo.serverZ);
   }
   resetAutoMove(s.auto);
+  resetAutoMove(s.auto2);
+  s.aiShot = 'topspin';
 }
 
-export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1, surface: SurfaceName = 'hard'): MatchState {
+export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1, surface: SurfaceName = 'hard', twoPlayer = false): MatchState {
   const s: MatchState = {
     t: 0,
     rng: newRng(seed),
@@ -88,6 +90,9 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     backhand: 2,
     ai: newAi(),
     aiStroke: 'forehand',
+    aiShot: 'topspin',
+    twoPlayer,
+    auto2: newAutoMove(),
     difficulty,
     surface,
     lastSpeedKmh: 0,
@@ -176,6 +181,15 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         s.swingStroke = 'serve';
         launchServe(s, qTime);
       }
+    } else if (s.twoPlayer) {
+      // Player 1 serves with the second phone, same timing rule as player 0.
+      s.ai.serveT += dt;
+      if (input.p2?.swing) {
+        const qTime = 1 - clamp(Math.abs(s.serveT - SERVE.sweet) / SERVE.window, 0, 1);
+        s.ai.swingT = 0;
+        s.aiStroke = 'serve';
+        launchServe(s, qTime);
+      }
     } else {
       s.ai.serveT += dt;
       const cfg = tuningOf(s.difficulty);
@@ -220,23 +234,38 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   }
 
   const incomingAi = s.lastHitBy === 0 && b.v.x > 0;
-  const aiSwung = stepAi(
-    s.ai,
-    { ball: b, ballId: s.ballId, incoming: incomingAi, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces },
-    tuningOf(s.difficulty),
-    s.rng,
-    dt,
-    s.surface,
-  );
-  if (aiSwung) {
-    s.aiStroke = chooseStroke({
-      serve: false,
-      ballY: b.p.y,
-      ballZ: s.ai.z - b.p.z, // character space: the AI faces -x, so its right side is -z
-      bounces: s.bounces,
-      shot: 'topspin',
-      backhand: 2,
-    });
+  const view1 = { ball: b, ballId: s.ballId, incoming: incomingAi, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces };
+  if (s.twoPlayer) {
+    // Player 1 is a human: the autopilot moves the character, the second phone swings.
+    s.ai.z = stepAutoMove(s.auto2, s.ai.z, 0, { ...view1, surface: s.surface }, dt, 1);
+    if (s.ai.swingT >= 0) {
+      s.ai.swingT += dt;
+      if (s.ai.swingT > sw.duration) s.ai.swingT = -1;
+    }
+    if (input.p2?.swing && s.ai.swingT < 0) {
+      s.ai.swingT = input.p2.swingLead ?? 0;
+      s.aiShot = input.p2.shot ?? 'topspin';
+      s.aiStroke = chooseStroke({
+        serve: false,
+        ballY: b.p.y,
+        ballZ: s.ai.z - b.p.z, // character space: player 1 faces -x, so its right side is -z
+        bounces: s.bounces,
+        shot: s.aiShot,
+        backhand: 2,
+      });
+    }
+  } else {
+    const aiSwung = stepAi(s.ai, view1, tuningOf(s.difficulty), s.rng, dt, s.surface);
+    if (aiSwung) {
+      s.aiStroke = chooseStroke({
+        serve: false,
+        ballY: b.p.y,
+        ballZ: s.ai.z - b.p.z, // character space: the AI faces -x, so its right side is -z
+        bounces: s.bounces,
+        shot: 'topspin',
+        backhand: 2,
+      });
+    }
   }
 
   const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
@@ -291,7 +320,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       return;
     }
     if (b.v.x > 0 && s.ai.swingT >= sw.contactStart && s.ai.swingT <= sw.contactEnd && inReach(b.p.x, b.p.y, b.p.z, AI_X, -PLAYER.contactX, s.ai.z)) {
-      hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z));
+      hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z), s.aiShot);
       return;
     }
   }
