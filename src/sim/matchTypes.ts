@@ -23,7 +23,16 @@ export type MatchEvent =
 /** Input of player 1 (far side) when a second phone plays that side. */
 export type P2Input = { swing: boolean; swingLead?: number; shot?: SwingType };
 
-export type MatchInput = { move: -1 | 0 | 1; swing: boolean; swingLead?: number; shot?: SwingType; p2?: P2Input };
+export type MatchInput = {
+  move: -1 | 0 | 1; // player 0 sideways: +1 = to his right (+z)
+  moveX?: -1 | 0 | 1; // player 0 along the court: +1 = forward toward the net, -1 = back
+  /** Autopilot for player 0 (Wii style) when no key is pressed. Default true (phone play); false = keyboard only, no automatic movement. */
+  auto?: boolean;
+  swing: boolean;
+  swingLead?: number;
+  shot?: SwingType;
+  p2?: P2Input;
+};
 
 export type MatchState = {
   t: number;
@@ -42,6 +51,7 @@ export type MatchState = {
   bounces: number; // bounces since the last hit (or serve)
   ballId: number; // increments on every serve or hit
   deadT: number; // countdown while the ball is dead
+  playerX: number; // depth of the human player (m): PLAYER.x behind the baseline, up to PLAYER.xMax at the service line
   playerZ: number;
   auto: AutoMoveState; // automatic movement of the human player (Wii style)
   swingT: number; // -1 idle, else seconds since the human swing started

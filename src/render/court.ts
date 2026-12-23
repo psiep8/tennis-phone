@@ -359,9 +359,9 @@ export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
   floor.userData.groundLayer = true; // hidden when a photographed ground takes over (clay, grass: see nature.ts)
   group.add(floor);
 
-  // Dark ground beyond the surround, just wide enough for the venue ring of stands (no empty far spaces).
+  // Dark ground beyond the surround, just wide enough for the venue ring of stands and the indoor hall (no empty far spaces).
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(90, 56),
+    new THREE.PlaneGeometry(130, 84),
     new THREE.MeshStandardMaterial({ color: pal.ground, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;

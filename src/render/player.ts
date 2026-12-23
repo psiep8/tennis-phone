@@ -13,6 +13,7 @@ export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {
   t: number; // match time (s)
+  x?: number; // depth position on the court (m); default: the fixed x given at creation
   z: number; // lateral position on the court (m)
   swingT: number; // -1 idle, else seconds since the swing started
   serveT: number; // >= 0 while this character is preparing to serve, else -1
@@ -31,8 +32,11 @@ export type PlayerView = { update(input: PlayerInput): void; readonly root: THRE
 export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
   const human = await createHuman(scene, opts);
 
+  const baseX = opts.x;
+  let lastX = baseX;
   let lastZ = 0;
   let lastT = -1;
+  let vx = 0;
   let vz = 0;
   let prevSwingT = -1;
   let prevIncoming = false;
@@ -49,13 +53,19 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
     },
     update(inp) {
       const dt = lastT >= 0 ? Math.min(Math.max(inp.t - lastT, 0), 0.1) : 0;
+      const nowX = inp.x ?? baseX;
       if (lastT >= 0 && inp.t > lastT + 1e-4) {
-        const v = (inp.z - lastZ) / (inp.t - lastT);
+        const span = inp.t - lastT;
+        const v = (inp.z - lastZ) / span;
         vz = Math.abs(v) > PLAYER.speed * 2 ? 0 : Math.max(-PLAYER.speed, Math.min(PLAYER.speed, v)); // ignore rewind jumps
+        const u = (nowX - lastX) / span;
+        vx = Math.abs(u) > PLAYER.speed * 2 ? 0 : Math.max(-PLAYER.speed, Math.min(PLAYER.speed, u)); // serve resets x in one step
       } else if (inp.t < lastT) {
         vz = 0;
+        vx = 0;
       }
       lastZ = inp.z;
+      lastX = nowX;
       lastT = inp.t;
 
       // Latch which swing this is (serve or rally), on which side, and the stroke, at its start.
@@ -84,7 +94,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const pose = poseFor({
         t: inp.t,
         vz,
-        vx: inp.vx ?? 0,
+        vx,
         swingT: inp.swingT,
         swingKind,
         swingSide,
@@ -96,6 +106,7 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         mood: inp.mood,
         moodT: inp.moodT,
       });
+      human.root.position.x = nowX;
       human.root.position.z = inp.z;
       human.apply(pose);
     },

@@ -52,6 +52,7 @@ function setupServe(s: MatchState): void {
   const sx = server === 0 ? PLAYER.x : AI_X;
   s.ball = { p: { x: sx + dirOf(server) * 0.3, y: SERVE.hitHeight - 0.55, z: geo.serverZ }, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
   s.prev = cloneBall(s.ball);
+  s.playerX = PLAYER.x; // every point starts from the baseline
   if (server === 0) {
     s.playerZ = geo.serverZ;
     resetAi(s.ai, geo.receiverZ);
@@ -82,6 +83,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     bounces: 0,
     ballId: 0,
     deadT: 0,
+    playerX: PLAYER.x,
     playerZ: 0,
     auto: newAutoMove(),
     swingT: -1,
@@ -207,15 +209,32 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   // Ball in flight ('serveFlight' or 'rally').
   const sw = PLAYER.swing;
   const b = s.ball;
-  // Automatic movement when no arrow key is pressed; arrows always win (see stepAutoMove).
+  // Player 0 movement. With a phone (auto = true) the autopilot moves him sideways when no key is pressed and
+  // walks him back behind the baseline; arrows always win. With the keyboard alone (auto = false) nothing moves
+  // by itself: the keys steer sideways (move) and forward/back (moveX).
+  const auto = input.auto ?? true;
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
-  s.playerZ = stepAutoMove(
-    s.auto,
-    s.playerZ,
-    input.move,
-    { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface },
-    dt,
-  );
+  if (auto) {
+    s.playerZ = stepAutoMove(
+      s.auto,
+      s.playerZ,
+      input.move,
+      { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface },
+      dt,
+    );
+  } else {
+    s.auto.planId = -1;
+    s.auto.vz = 0;
+    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * dt, -PLAYER.zLimit, PLAYER.zLimit);
+  }
+  const moveX = input.moveX ?? 0;
+  if (moveX !== 0) {
+    s.playerX = clamp(s.playerX + moveX * PLAYER.speed * dt, PLAYER.xMin, PLAYER.xMax);
+  } else if (auto && s.playerX !== PLAYER.x) {
+    const home = PLAYER.x;
+    const stepX = PLAYER.speed * dt;
+    s.playerX = Math.abs(home - s.playerX) <= stepX ? home : s.playerX + Math.sign(home - s.playerX) * stepX;
+  }
   if (s.swingT >= 0) {
     s.swingT += dt;
     if (s.swingT > sw.duration) s.swingT = -1;
@@ -309,7 +328,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   // Racket contact: the ball must have bounced once on the hitter's side (no volleys in this version).
   if (s.bounces >= 1) {
-    if (b.v.x < 0 && s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd && inReach(b.p.x, b.p.y, b.p.z, PLAYER.x, PLAYER.contactX, s.playerZ)) {
+    if (b.v.x < 0 && s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd && inReach(b.p.x, b.p.y, b.p.z, s.playerX, PLAYER.contactX, s.playerZ)) {
       hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot);
       return;
     }
@@ -321,7 +340,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   // A ball that already bounced in and is now behind a player was not returned: the last hitter wins.
   // (A ball flying past the baseline before its bounce is only out when it lands.)
-  if (s.bounces >= 1 && (b.p.x < PLAYER.x - FEED.behind || b.p.x > AI_X + FEED.behind)) {
+  if (s.bounces >= 1 && (b.p.x < s.playerX - FEED.behind || b.p.x > AI_X + FEED.behind)) {
     awardPoint(s, s.lastHitBy!, s.serveUnreturned ? 'ace' : 'winner');
   }
 }

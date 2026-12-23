@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Stage } from './scene.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 
-const HALL = { halfX: 38, halfZ: 30, height: 11 };
+// Arena-sized hall: far enough for the high telephoto views (Lontana, Bassa) to stay inside the building.
+const HALL = { halfX: 56, halfZ: 36, height: 20 };
 
 function buildHall(court: THREE.Group): void {
   const hall = new THREE.Group();
@@ -47,17 +48,20 @@ function buildHall(court: THREE.Group): void {
     gz.position.set(0, mid, s * (HZ - 0.02));
     gz.rotation.y = s === 1 ? Math.PI : 0;
     hall.add(gz);
-    for (let i = 0; i <= 10; i++) addBox(0.5, bandH, 0.24, s * HX, mid, -HZ + (i * HZ) / 5, mullionMat);
-    for (let i = 0; i <= 12; i++) addBox(0.24, bandH, 0.5, -HX + (i * HX) / 6, mid, s * HZ, mullionMat);
+    const panesZ = Math.round((2 * HZ) / 6); // one mullion every ~6 m, as in the old 30 m half-width hall
+    const panesX = Math.round((2 * HX) / 6);
+    for (let i = 0; i <= panesZ; i++) addBox(0.5, bandH, 0.24, s * HX, mid, -HZ + (i * 2 * HZ) / panesZ, mullionMat);
+    for (let i = 0; i <= panesX; i++) addBox(0.24, bandH, 0.5, -HX + (i * 2 * HX) / panesX, mid, s * HZ, mullionMat);
   }
   // Ceiling light strips (unlit white planes facing down, like the ceiling): rows along the court, two per row.
   const stripGeo = new THREE.PlaneGeometry(0.55, 5.6);
   stripGeo.rotateX(Math.PI / 2);
   const stripMat = new THREE.MeshBasicMaterial({ color: 0xfff6e2 });
-  for (let i = 0; i < 7; i++) {
+  const rows = Math.round((2 * HX) / 7); // one row every ~7 m along the whole hall
+  for (let i = 0; i < rows; i++) {
     for (const z of [-5.2, 5.2]) {
       const strip = new THREE.Mesh(stripGeo, stripMat);
-      strip.position.set(-21 + i * 7, HALL.height - 0.32, z);
+      strip.position.set(-HX + ((i + 0.5) * 2 * HX) / rows, HALL.height - 0.32, z);
       hall.add(strip);
     }
   }

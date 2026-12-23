@@ -1,23 +1,28 @@
-// Camera views for the PC game (far, medium, close, player's eyes) and the cinematic shots of the slow-motion replay.
+// Camera views for the PC game (far, medium, low, close, player's eyes) and the cinematic shots of the slow-motion replay.
+// The four reference looks: 'lontana' = high far telephoto (Monte Carlo-like), 'bassa' = far telephoto with a flat
+// pitch that squashes the court (Paris-like), 'media' = the old far camera, 'vicina' = court level behind the player
+// (Madrid-like). Positions and lenses live in RENDER.views (config.ts).
 import * as THREE from 'three';
-import { PLAYER, RENDER } from '../config.ts';
+import { RENDER } from '../config.ts';
 import { AI_X } from '../sim/ai.ts';
 
-export type CameraMode = 'lontana' | 'media' | 'vicina' | 'pov';
-export const CAMERA_MODES: CameraMode[] = ['lontana', 'media', 'vicina', 'pov'];
+export type CameraMode = 'lontana' | 'media' | 'bassa' | 'vicina' | 'pov';
+export const CAMERA_MODES: CameraMode[] = ['lontana', 'media', 'bassa', 'vicina', 'pov'];
 export const CAMERA_LABEL: Record<CameraMode, string> = {
   lontana: 'Lontana',
   media: 'Media',
+  bassa: 'Bassa',
   vicina: 'Vicina',
   pov: 'POV occhi',
 };
 
-export type CameraTarget = { playerZ: number; ball: { x: number; y: number; z: number } };
+export type CameraTarget = { playerX: number; playerZ: number; ball: { x: number; y: number; z: number } };
 
-/** Live camera for the selected view. `lontana` is the classic match camera from config. */
+/** Live camera for the selected view. */
 export function applyCamera(camera: THREE.PerspectiveCamera, mode: CameraMode, at: CameraTarget): void {
   const v = camera.userData as { lastMode?: CameraMode };
-  const fov = mode === 'pov' ? 62 : mode === 'vicina' ? 40 : mode === 'media' ? 38 : RENDER.cameraFov;
+  const V = RENDER.views;
+  const fov = mode === 'pov' ? 62 : mode === 'lontana' ? V.lontana.fov : mode === 'bassa' ? V.bassa.fov : mode === 'vicina' ? V.vicina.fov : RENDER.cameraFov;
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -25,23 +30,31 @@ export function applyCamera(camera: THREE.PerspectiveCamera, mode: CameraMode, a
   if (v.lastMode !== mode) camera.userData.lastMode = mode;
   switch (mode) {
     case 'lontana':
+      // Far telephoto, high behind the baseline: the whole venue is in view and the players are small.
+      camera.position.set(V.lontana.pos.x, V.lontana.pos.y, V.lontana.pos.z);
+      camera.lookAt(V.lontana.look.x, V.lontana.look.y, V.lontana.look.z);
+      break;
+    case 'media':
+      // The classic match camera from config: midway between the high far view and the courtside.
       camera.position.set(RENDER.cameraPos.x, RENDER.cameraPos.y, RENDER.cameraPos.z);
       camera.lookAt(RENDER.cameraLook.x, RENDER.cameraLook.y, RENDER.cameraLook.z);
       break;
-    case 'media':
-      // Halfway between the broadcast camera and the court: lower and closer, the ball reads clearly.
-      camera.position.set(-18.4, 4.2, at.playerZ * 0.15);
-      camera.lookAt(-3.4, 0.85, at.playerZ * 0.35);
+    case 'bassa':
+      // Far telephoto with a flatter pitch: depth is compressed and the court looks squat and square.
+      camera.position.set(V.bassa.pos.x, V.bassa.pos.y, V.bassa.pos.z);
+      camera.lookAt(V.bassa.look.x, V.bassa.look.y, V.bassa.look.z);
       break;
-    case 'vicina':
-      // Three-quarter view from just behind and beside the player.
-      camera.position.set(-15.9, 2.45, 2.9 + at.playerZ * 0.3);
-      camera.lookAt(-4.6, 1.0, at.playerZ * 0.55);
+    case 'vicina': {
+      // Court level right behind the player, at his shoulder height; it follows him forward/back and sideways.
+      const c = V.vicina;
+      camera.position.set(at.playerX - c.behind, c.height, at.playerZ * c.followZ + c.sideZ);
+      camera.lookAt(at.playerX + c.lookAhead, c.lookY, at.playerZ * c.lookSideZ);
       break;
+    }
     case 'pov': {
       // Eyes of the player: 1.62 m above the ground, 0.25 m in front of the body, looking at the ball / opponent side.
-      camera.position.set(PLAYER.x + 0.27, 1.62, at.playerZ + 0.08);
-      const lookX = Math.min(AI_X, Math.max(PLAYER.x + 4.5, at.ball.x * 0.7 + AI_X * 0.15));
+      camera.position.set(at.playerX + 0.27, 1.62, at.playerZ + 0.08);
+      const lookX = Math.min(AI_X, Math.max(at.playerX + 4.5, at.ball.x * 0.7 + AI_X * 0.15));
       const lookY = Math.max(0.95, Math.min(2.3, at.ball.y * 0.55 + 0.6));
       const lookZ = at.ball.z * 0.7;
       camera.lookAt(lookX, lookY, lookZ);
@@ -86,7 +99,7 @@ export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayS
     }
     case 'spalla': {
       // Low behind the player's shoulder, following the ball down the court.
-      camera.position.set(PLAYER.x - 2.4, 1.35, at.playerZ + 1.7);
+      camera.position.set(at.playerX - 2.4, 1.35, at.playerZ + 1.7);
       camera.lookAt(at.ball.x * 0.75, Math.max(0.6, at.ball.y), at.ball.z * 0.8);
       break;
     }

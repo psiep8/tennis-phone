@@ -18,8 +18,10 @@ export const COURT = {
 
 export const PLAYER = {
   x: -12.35, // player 0 stands just behind the baseline
-  speed: 7.0, // m/s across the court
+  speed: 7.0, // m/s across and along the court
   zLimit: 4.6,
+  xMin: -14.5, // how far the player can move back behind the baseline (m)
+  xMax: -6.4, // how far the player can move forward: the service line (m)
   contactX: 0.55, // racket reaches this far in front of the player
   reachX: 0.55, // half length of the contact box
   reachZ: 1.15, // half width of the contact box
@@ -33,7 +35,8 @@ export const PLAYER = {
     contactEnd: 0.24,
     contactSweet: 0.13,
   },
-  // Automatic movement (Wii style): the player moves by itself when no arrow key is pressed.
+  // Automatic movement (Wii style), used while a phone is connected (the phone only swings):
+  // with the keyboard alone there is no autopilot, see MatchInput.auto.
   auto: {
     reaction: 0.15, // s before it reacts to a new incoming ball
     speed: 6.0, // m/s max lateral speed
@@ -198,6 +201,15 @@ export const RENDER = {
   cameraFov: 36,
   cameraPos: { x: -24, y: 7.5, z: 0 },
   cameraLook: { x: -4, y: 0, z: 0 },
+  // Other live views (render/cameras.ts). 'media' is cameraPos/cameraLook/cameraFov above, the old far camera.
+  views: {
+    // 'lontana': far telephoto, high behind the baseline (Monte Carlo-like): whole venue in view, small players.
+    lontana: { pos: { x: -45, y: 15, z: 0 }, look: { x: -4, y: 0.5, z: 0 }, fov: 16.5 },
+    // 'bassa': far telephoto with a flatter pitch (Paris-like): depth is compressed and the court looks squat and square.
+    bassa: { pos: { x: -36, y: 11, z: 0 }, look: { x: -1.2, y: 0, z: 0 }, fov: 24.5 },
+    // 'vicina': court level right behind the player (Madrid-like); follows his depth and sideways position.
+    vicina: { behind: 3.3, height: 2.05, sideZ: 0.35, followZ: 0.9, lookAhead: 7.5, lookY: 1.0, lookSideZ: 0.9, fov: 46 },
+  },
 } as const;
 
 // Graphics quality tiers (render/quality.ts): render height cap, shadow map size (0 = no shadows), crowd,

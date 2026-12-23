@@ -16,7 +16,7 @@ Dieci colpi, ognuno con preparazione, impatto e finale. Il tipo di colpo lo deci
 
 ## Gambe
 - Sotto 4 m/s passi laterali, sopra passi incrociati (`CROSS_STEP_SPEED` in `src/render/anim.ts`).
-- Corsa in avanti e passi indietro (usa anche `vx`, che arriva con la Tappa 7).
+- Corsa in avanti e passi indietro (usa anche `vx`; attivi dal 23/12 con il movimento avanti/indietro: vedi `docs/MOVIMENTO-E-VISTE.md`).
 
 ## Screenshot
 In `docs/screenshots/strokes/` ogni tavola mostra il colpo a preparazione, impatto (con la palla nelle corde) e finale; per il servizio ci sono anche la partenza e la trophy pose.
