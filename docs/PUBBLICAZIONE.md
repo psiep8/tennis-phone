@@ -5,7 +5,7 @@ Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pu
 | Ambiente | Indirizzo | Stato (23/12) |
 |---|---|---|
 | Anteprima | https://tennis-phone-dicqqb-preview.freebuff.site | pubblicato, aggiornato il 23/12 con movimento e nuove viste |
-| Produzione | https://tennis-phone-dicqqb.freebuff.site | non ancora pubblicato (serve la conferma dell'utente) |
+| Produzione | https://tennis-phone-dicqqb.freebuff.site | non pubblicato: il 23/12 l'utente ha scelto di tenere per ora solo l'anteprima |
 
 ## Cosa contiene il sito
 
@@ -20,7 +20,7 @@ Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pu
 1. `npm test` e `npm run build`.
 2. Distribuire `sites.manifest.json` nell'ambiente di anteprima (nuovo `requestId` a ogni pubblicazione).
 3. Controllare che l'anteprima sia pubblicata e aprirla.
-4. Solo dopo il via libera, pubblicare l'ambiente di produzione (stesso manifesto).
+4. Solo dopo il via libera dell'utente, pubblicare l'ambiente di produzione (stesso manifesto). Il 23/12 l'utente ha scelto di no: resta online solo l'anteprima.
 5. Un sito di prova in locale non serve: il worker è solo `env.ASSETS.fetch(request)`; non è stato provato con `wrangler dev` perché wrangler non è nel progetto.
 
 ## Prove fatte sul sito pubblicato (23/12)
@@ -34,7 +34,7 @@ Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pu
 ## Non ancora provato
 
 - Una partita vera con il telefono che inquadra il QR del sito pubblicato (telefono e PC su reti diverse): è la prova da fare appena la produzione è online.
-- La pubblicazione in produzione (in attesa di conferma).
+- La pubblicazione in produzione (l'utente ha scelto di non farla per ora).
 
 ## File
 
