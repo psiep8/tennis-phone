@@ -114,7 +114,9 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
         const shoulder = new THREE.Quaternion().slerp(clav, 0.5).multiply(chest);
         set(`${s}Shoulder`, shoulder);
         const fore = limb(`${s}Arm`, `${s}ForeArm`, `${s}Hand`, [`${c}Shoulder`, `${c}Elbow`, `${c}Wrist`], shoulder, new V(0, 0, 1));
-        set(`${s}Hand`, fore);
+        // Right hand follows the captured wrist (racket shaft); left hand continues the forearm.
+        const handDir = s === 'Right' && frame.rTip ? d('rWrist', 'rTip') : d(`${c}Elbow`, `${c}Wrist`);
+        set(`${s}Hand`, swing(fore, dir(`${s}ForeArm`, `${s}Hand`), handDir));
 
         const shin = limb(`${s}UpLeg`, `${s}Leg`, `${s}Foot`, [`${c}Hip`, `${c}Knee`, `${c}Ankle`], pelvis, new V(0, 0, -1));
         // Foot: heading and pitch of the captured foot, measured from a flat foot.
@@ -139,10 +141,10 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
       bones.Hips.position.copy(hips.applyMatrix4(toHipsLocal));
 
       model.updateWorldMatrix(true, true);
-      // wrist position expressed in the model's own space (the racket is a child of the model)
-      racketGrip.copy(model.worldToLocal(bones.RightHand.getWorldPosition(new V())));
-      racketGrip.addScaledVector(d('rElbow', 'rWrist'), PALM); // the handle sits in the palm, past the wrist
+      // Grip in the model's own space: butt end in the palm, shaft along the hand/racket direction.
       racketDir.copy(frame.rTip ? d('rWrist', 'rTip') : d('rElbow', 'rWrist'));
+      racketGrip.copy(model.worldToLocal(bones.RightHand.getWorldPosition(new V())));
+      racketGrip.addScaledVector(racketDir, PALM); // the handle sits in the palm, past the wrist
     },
     racket: () => ({ grip: racketGrip, dir: racketDir }),
   };
