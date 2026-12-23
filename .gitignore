@@ -6,3 +6,5 @@ dist/
 sketchfab-token.txt
 *.token
 .env.local
+
+__pycache__/
