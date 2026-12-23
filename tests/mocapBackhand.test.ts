@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { PLAYER } from '../src/config.ts';
+import { contactTarget } from '../src/render/anim.ts';
 import type { ClipSet, Frame } from '../src/render/mocapClips.ts';
 import { createMocapDriver } from '../src/render/mocapPlayer.ts';
 
@@ -42,4 +44,25 @@ test('mocap backhand two hands: the left hand stays on the handle from the prepa
   const all = [...prep, ...swing];
   const worst = Math.max(...all.map(leftHandToGrip));
   assert.ok(worst < 0.03, `left hand on the handle for the whole stroke (worst gap ${(worst * 100).toFixed(1)} cm)`);
+});
+
+test('mocap backhand two hands: at contact the racket head reaches the ball target and the left hand stays on the handle', () => {
+  const contactStep = Math.round(PLAYER.swing.contactSweet * 100);
+  for (const [y, z] of [[0.6, -0.2], [1.0, -0.4], [1.3, -0.5], [1.7, -0.45]]) {
+    const d = createMocapDriver(strokes);
+    const X = -12.35;
+    const ct = contactTarget(-1, y, z);
+    const goal = [ct.x, ct.y, ct.z];
+    let t = 0;
+    let worstHand = 0;
+    let gapAtContact = Infinity;
+    for (let i = 0; i <= 50; i++) {
+      const r = d.update({ t: (t += 0.01), x: X, z: 0, facing: 1, backhand: 2, swingT: i / 100, serveT: -1, incoming: false, stroke: 'backhand2', ball: { x: X + 1, y, z } });
+      if (!r.frame) continue;
+      worstHand = Math.max(worstHand, leftHandToGrip(r.frame));
+      if (i === contactStep) gapAtContact = Math.hypot(r.frame.rTip[0] - goal[0], r.frame.rTip[1] - goal[1], r.frame.rTip[2] - goal[2]);
+    }
+    assert.ok(gapAtContact < 0.01, `racket head at the contact target for ball y ${y} z ${z} (gap ${(gapAtContact * 100).toFixed(1)} cm)`);
+    assert.ok(worstHand < 0.03, `left hand on the handle for the whole swing, ball y ${y} z ${z} (worst gap ${(worstHand * 100).toFixed(1)} cm)`);
+  }
 });
