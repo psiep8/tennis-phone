@@ -51,6 +51,7 @@ let motionListener: MotionListener | null = null;
 let sensorTimer: ReturnType<typeof setInterval> | null = null;
 let watchdog: ReturnType<typeof setTimeout> | null = null;
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
+let notice = ''; // sticky line without tone ("Partita in pausa"), cleared by a state message with no text
 let motionSamples = 0;
 let liveSentAt = 0;
 let powerHoldUntil = 0;
@@ -102,6 +103,7 @@ function setPower(v: number, hold: boolean): void {
 }
 
 function showFeedback(text: string, tone: Tone): void {
+  notice = ''; // a short feedback replaces any notice on screen; the next state message brings the notice back
   feedbackEl.textContent = text;
   feedbackEl.dataset.tone = tone;
   feedbackEl.classList.remove('show');
@@ -112,6 +114,17 @@ function showFeedback(text: string, tone: Tone): void {
   vibrate(TONE_VIBE[tone]);
   const f = TONE_BEEP[tone];
   if (f > 0) beep(f, tone === 'perfect' ? 90 : 60, 0.08);
+}
+
+/** Line without tone, e.g. "Partita in pausa": no beep, stays on screen until the PC sends no text. */
+function showNotice(text: string): void {
+  if (text === notice) return; // the heartbeat repeats it while paused
+  notice = text;
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = null;
+  feedbackEl.dataset.tone = 'none';
+  feedbackEl.textContent = text;
+  feedbackEl.classList.toggle('show', text !== '');
 }
 
 async function acquireWakeLock(): Promise<void> {
@@ -342,7 +355,8 @@ function onState(s: StateMessage): void {
   gamesEl.textContent = s.games;
   setsEl.textContent = s.sets;
   speedEl.textContent = s.speedKmh > 0 ? `${s.speedKmh} km/h` : '';
-  if (s.text !== null && s.tone !== 'none') showFeedback(s.text, s.tone);
+  if (s.tone === 'none') showNotice(s.text ?? '');
+  else if (s.text !== null) showFeedback(s.text, s.tone);
 }
 
 if (room) {

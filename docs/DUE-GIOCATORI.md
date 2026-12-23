@@ -33,7 +33,8 @@ Dal menu all'avvio (o con «Cambia impostazioni» a fine partita) si sceglie «G
 - A 2 giocatori servono entrambi i telefoni. Se manca il Posto 1 (giocatore 1) si può scegliere «Continua con la tastiera» (Invio, oppure OK dal telefono del Posto 2): il giocatore 1 gioca con la tastiera e il Posto 2 con il suo telefono. Se manca il Posto 2 si aspetta: il giocatore 2 non ha la tastiera.
 - A 1 giocatore la partita si ferma solo se era collegato un telefono nel Posto 1; senza telefono si gioca con la tastiera e non si ferma nulla. Con «Continua con la tastiera» si va avanti anche senza telefono.
 - Un secondo telefono nel Posto 2, a 1 giocatore, non ha una racchetta: se cade, la partita non si ferma.
-- Il telefono rimasto collegato riceve l'avviso «Partita in pausa».
+- Il telefono rimasto collegato mostra «Partita in pausa» finché la partita non riprende.
+- Se il telefono cade durante la festa dopo il punto finale, la partita resta ferma in pausa e il menu «Ha vinto …» compare appena il telefono torna (o dopo «Continua con la tastiera»). Nel menu di fine partita la pausa non compare: «Rigioca» a 2 giocatori richiede di nuovo entrambi i telefoni; a 1 giocatore, se il telefono non c'è, si riparte con la tastiera.
 
 ## Cosa non c'è ancora (prossimi passi)
 

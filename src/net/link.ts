@@ -201,10 +201,12 @@ export function createLink(handlers: LinkHandlers): PcLink {
       const ref: { slot: Slot | null } = { slot: null };
       conn.on('data', (raw) => onEventsData(conn, ref, raw));
       const onClose = (): void => {
-        if (!ref.slot) return;
-        const i = slots.indexOf(ref.slot);
-        if (i >= 0) slots.splice(i, 1);
+        const closed = ref.slot;
+        if (!closed) return;
         ref.slot = null;
+        const i = slots.indexOf(closed);
+        if (i < 0) return; // already replaced by the same phone on a new channel, or cleared by a peer restart
+        slots.splice(i, 1);
         if (peer !== p) return;
         const alive = aliveSlots();
         if (alive.length > 0) {

@@ -268,14 +268,15 @@ let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player 
 // The match waits while the TV menu or the phone-pause screen is open (menuView.open).
 let overAt = -1; // PC clock time when the end-of-match screen opens (after celebration and slow-motion replay)
 
-// Score and feedback for the phones. In two-player mode slot 0 reads for player 0 and slot 1 for player 1.
+// Score and feedback for the phones. Slot 0 reads for player 0; in two-player mode slot 1 reads for player 1 and gets
+// `second` as its feedback line (no line when missing).
 const sendState = (text: string | null, tone: FeedbackTone | 'none', second?: { text: string | null; tone: FeedbackTone | 'none' }): void => {
   const partsFor = (me: 0 | 1) => {
     const t = scoreTexts(match, me);
     return { points: t.points, games: t.games, sets: t.sets, speedKmh: match.lastSpeedKmh };
   };
   const first = { ...partsFor(0), text, tone };
-  if (second) link.sendState(first, { ...partsFor(1), text: second.text, tone: second.tone });
+  if (twoPlayer) link.sendState(first, { ...partsFor(1), text: second?.text ?? null, tone: second?.tone ?? 'none' });
   else link.sendState(first);
   stateSentAt = nowMs();
 };
@@ -284,6 +285,9 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none', second?: { 
 // ms after the match event: lets the celebration and the slow-motion replay play, then stops the match before
 // the sim's own restart (MATCH.overPause) and opens the end-of-match screen.
 const OVER_MENU_DELAY = MATCH.overPause * 1000 - 800;
+// Line shown on the phones while the automatic phone pause is open (no tone: no beep, and it stays until cleared).
+const PAUSE_TEXT = 'Partita in pausa';
+const PAUSE_LINE = { text: PAUSE_TEXT, tone: 'none' } as const;
 
 /** Choices the game is playing with right now (quality may also change with the Q key or the button). */
 function currentChoices(): MenuChoices {
@@ -317,7 +321,7 @@ function resetMatch(c: MenuChoices): void {
   acc = 0;
   overAt = -1;
   stateSentAt = -Infinity;
-  sendState(null, 'none', twoPlayer ? { text: null, tone: 'none' } : undefined);
+  sendState(null, 'none');
 }
 
 /** The TV menu asked for something: start, rematch or back to the choices. */
@@ -331,6 +335,8 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
     phoneNeed = skipSlot0(phoneNeed);
     pauseKey = '';
     menuView.close();
+    pairing.hold(false);
+    sendState(null, 'none');
     return;
   }
   const use = cmd === 'rematch' ? currentChoices() : choices;
@@ -365,15 +371,17 @@ function syncPhonePause(): void {
     if (screen === 'pause') {
       menuView.close();
       pauseKey = '';
-      sendState(null, 'none', twoPlayer ? { text: null, tone: 'none' } : undefined);
+      pairing.hold(false);
+      sendState(null, 'none');
     }
     return;
   }
-  const key = `${missing.join(',')}|${twoPlayer ? 2 : 1}`;
+  const key = missing.join(',');
   if (screen === 'pause' && key === pauseKey) return; // already shown for these missing slots
   pauseKey = key;
+  pairing.hold(true); // the QR must stay on screen to scan it again, even if another phone is still connected
   menuView.openPause(currentChoices(), missing, scoreboardNames(location.search, twoPlayer));
-  sendState('Partita in pausa', 'none', twoPlayer ? { text: 'Partita in pausa', tone: 'none' } : undefined);
+  sendState(PAUSE_TEXT, 'none', PAUSE_LINE);
 }
 
 // Start menu (skipped with ?avvio=1): the court is ready behind it and the match waits for "Inizia a giocare".
@@ -569,14 +577,17 @@ stage.renderer.setAnimationLoop(() => {
   hud.update(match);
 
   // Tell the phones the score and the last feedback (heartbeat has no text, so it never re-triggers feedback).
+  // While paused the heartbeat repeats "Partita in pausa", so a phone that reconnects during the pause sees it too.
   let fbEvent: MatchEvent | null = null;
   for (const e of events) if (feedbackForMatchEvent(e, 0) || feedbackForMatchEvent(e, 1)) fbEvent = e;
-  const beat = twoPlayer ? { text: null, tone: 'none' as const } : undefined;
   if (fbEvent) {
     const f0 = feedbackForMatchEvent(fbEvent, 0);
     const f1 = feedbackForMatchEvent(fbEvent, 1);
-    sendState(f0?.text ?? null, f0?.tone ?? 'none', twoPlayer ? { text: f1?.text ?? null, tone: f1?.tone ?? 'none' } : undefined);
-  } else if (nowMs() - stateSentAt >= NET.stateMs) sendState(null, 'none', beat);
+    sendState(f0?.text ?? null, f0?.tone ?? 'none', f1 ? { text: f1.text, tone: f1.tone } : undefined);
+  } else if (nowMs() - stateSentAt >= NET.stateMs) {
+    const paused = menuView.screen === 'pause';
+    sendState(paused ? PAUSE_TEXT : null, 'none', paused ? PAUSE_LINE : undefined);
+  }
 
   post.render();
 });

@@ -437,7 +437,8 @@ body {
   opacity: 0.3;
 }
 
-#pair[data-state='connected'] .pair-wait,
+/* The QR stays on screen whenever the panel is open (confirmation, reopened by click, pause): only
+   the folded pill and the "server unreachable" state hide it. */
 #pair[data-state='unavailable'] .pair-wait {
   display: none;
 }

@@ -13,6 +13,8 @@ export type PairingStatus = {
 
 export type Pairing = {
   update(status: PairingStatus): void;
+  /** While shown (automatic phone pause open) the panel stays open with the QR and never folds by itself. */
+  hold(show: boolean): void;
   dispose(): void;
 };
 
@@ -29,6 +31,7 @@ export function createPairing(): Pairing {
   let connected = false;
   let lastPhones = 0; // phones connected on the previous update
   let userCollapsed = false;
+  let held = false; // phone pause open: keep the QR on screen for the missing phone
   let collapseTimer: ReturnType<typeof setTimeout> | null = null;
 
   const setCollapsed = (collapsed: boolean): void => {
@@ -46,7 +49,7 @@ export function createPairing(): Pairing {
     stopFold();
     userCollapsed = false;
     setCollapsed(false);
-    if (!foldAfter) return;
+    if (!foldAfter || held) return;
     collapseTimer = setTimeout(() => {
       collapseTimer = null;
       if (!userCollapsed) setCollapsed(true);
@@ -106,6 +109,11 @@ export function createPairing(): Pairing {
         else if (count > lastPhones) openPanel(true);
       }
       lastPhones = count;
+    },
+    hold(show) {
+      held = show;
+      if (show) openPanel(false);
+      else if (connected && !userCollapsed) openPanel(true); // back to normal: confirm, then fold into the pill
     },
     dispose() {
       toggle.removeEventListener('click', onClick);
