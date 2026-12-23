@@ -21,7 +21,11 @@ test('audio: sprite map covers every event with variants, inside the WAV file', 
   const sr = buf.readUInt32LE(24);
   const dataBytes = buf.readUInt32LE(40);
   const duration = dataBytes / 2 / sr;
-  for (const [k, [off, dur]] of Object.entries(AUDIO_SPRITE)) {
+  // Howler sprite entries are [offset, duration] in milliseconds: convert to seconds to compare with the WAV.
+  for (const [k, [offMs, durMs]] of Object.entries(AUDIO_SPRITE)) {
+    assert.ok(Number.isInteger(offMs) && Number.isInteger(durMs), `${k} is written in whole milliseconds (Howler unit)`);
+    const off = offMs / 1000;
+    const dur = durMs / 1000;
     assert.ok(off >= 0 && dur > 0.05 && off + dur <= duration + 0.001, `${k} inside the file`);
   }
 });
@@ -29,9 +33,9 @@ test('audio: sprite map covers every event with variants, inside the WAV file', 
 test('audio: every sprite entry has sound and none clips', () => {
   const buf = readFileSync(wavPath);
   const sr = buf.readUInt32LE(24);
-  for (const [k, [off, dur]] of Object.entries(AUDIO_SPRITE)) {
-    const a = Math.round(off * sr);
-    const n = Math.round(dur * sr);
+  for (const [k, [offMs, durMs]] of Object.entries(AUDIO_SPRITE)) {
+    const a = Math.round((offMs / 1000) * sr);
+    const n = Math.round((durMs / 1000) * sr);
     let sum = 0;
     let peak = 0;
     for (let i = 0; i < n; i++) {

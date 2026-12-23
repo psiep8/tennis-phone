@@ -242,7 +242,8 @@ const gapN = len(GAP);
 let cursor = 0;
 const sprite = {};
 for (const [name, data] of sounds) {
-  sprite[name] = [+(cursor / SR).toFixed(3), +(data.length / SR).toFixed(3)];
+  // Howler sprite entries are [offset, duration] in MILLISECONDS (it divides them by 1000).
+  sprite[name] = [Math.round((cursor / SR) * 1000), Math.round((data.length / SR) * 1000)];
   cursor += data.length + gapN;
 }
 const total = cursor - gapN;

@@ -47,7 +47,8 @@ export function createGameAudio(base: string): GameAudio {
   const unlock = (): void => {
     if (stats.unlocked) return;
     stats.unlocked = true;
-    if (Howler.ctx.state === 'suspended') void Howler.ctx.resume();
+    const ctx = Howler.ctx as AudioContext | undefined; // absent when Howler falls back to HTML5 audio
+    if (ctx && ctx.state === 'suspended') void ctx.resume();
     if (stats.loaded) startAmbient();
   };
   window.addEventListener('pointerdown', unlock, { passive: true });

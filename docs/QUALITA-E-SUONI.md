@@ -20,6 +20,7 @@
 Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` (nessun file di terzi, CC0), in un unico audio sprite: `public/audio/tennis.ogg` (con riserva `.m4a` e `.wav`), riprodotto con Howler.js (`src/audio/game-audio.ts`, `src/audio/sprite.ts`).
 
 - Il primo clic o tasto sblocca l'audio (i browser non fanno partire i suoni prima di un gesto). Il telefono suona già un bip corto a ogni colpo.
+- **Attenzione**: Howler vuole gli intervalli dello sprite in millisecondi (`[inizio, durata]`); in secondi ogni suono dura meno di un millisecondo e non si sente niente. `tools/make-audio.mjs` li scrive in millisecondi e `tests/audio.test.ts` lo controlla.
 - **Corde**: colpo perfetto, buono, debole (3 varianti ciascuno) e slice/chip; il colpo dell'avversario è un po' più piano.
 - **Rimbalzo**: 2 varianti per superficie (cemento, terra, erba, indoor), volume in base alla forza dell'impatto.
 - **Passi**: uno ogni ~1,55 m di corsa del giocatore, 2 varianti per superficie.
