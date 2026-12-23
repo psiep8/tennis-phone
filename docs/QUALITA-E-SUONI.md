@@ -9,8 +9,8 @@
 | `alta` | 1440p (altezza max 1440) | mappa ombre 2048 | tutti i 72 spettatori veri | ciuffi d'erba, segni sulla terra, bagliore leggero (bloom) |
 
 - La risoluzione tiene conto anche dello schermo: non supera mai 1,5 volte la dimensione normale del dispositivo e l'altezza del livello (`src/config.ts`, `QUALITY`; funzione `pixelRatioFor` in `src/render/quality.ts`).
-- **Scelta automatica**: all'avvio, dopo 20 fotogrammi di rodaggio, il gioco misura 120 fotogrammi (circa 2 secondi a 60 fps). Se il frame rate è 55 fps o più sceglie `alta`, da 36 a 54 `media`, sotto 36 `bassa`. Il pulsante in basso dice «Qualità: auto» e, se il livello scelto non è già `media`, «Qualità: auto (livello)».
-- **Cambio a mano**: pulsante «Qualità: …» in basso a sinistra (sotto le viste) oppure tasto **Q**. Il giro è bassa → media → alta → bassa. Dopo una scelta a mano la misura automatica non cambia più il livello fino al ricaricamento.
+- **Scelta automatica**: all'avvio, dopo 20 fotogrammi di rodaggio, il gioco misura 120 fotogrammi (circa 2 secondi a 60 fps). Se il frame rate è 55 fps o più sceglie `alta`, da 36 a 54 `media`, sotto 36 `bassa`. Alla fine della misura il pulsante in basso dice «Qualità: auto (livello)».
+- **Cambio a mano**: pulsante «Qualità: …» in basso a sinistra (sotto le viste) oppure tasto **Q** (non funziona mentre si scrive in un campo di testo). Il giro è bassa → media → alta → bassa. Dopo una scelta a mano la misura automatica non cambia più il livello fino al ricaricamento.
 - **Indirizzo**: `?qualita=bassa`, `?qualita=media`, `?qualita=alta` partono da quel livello e saltano la misura (esempio: `http://127.0.0.1:5173/?qualita=bassa`).
 - Un solo cambio vale per tutto: risoluzione, ombre (acceso/spento e dimensione), pubblico (cartoncini o persone vere), ciuffi d'erba, segni sulla terra, bagliore.
 - Se il browser non riesce ad avviare WebGL2 compare un messaggio chiaro al posto della pagina nera: aggiornare il browser o attivare l'accelerazione hardware.
@@ -23,7 +23,7 @@ Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` (nessun file 
 - **Corde**: colpo perfetto, buono, debole (3 varianti ciascuno) e slice/chip; il colpo dell'avversario è un po' più piano.
 - **Rimbalzo**: 2 varianti per superficie (cemento, terra, erba, indoor), volume in base alla forza dell'impatto.
 - **Passi**: uno ogni ~1,55 m di corsa del giocatore, 2 varianti per superficie.
-- **Rete**: nastro (let) e corpo della rete (net); c'è anche il suono del palo.
+- **Rete**: nastro (let) e corpo della rete (net).
 - **Pubblico**: mormorio di sottofondo quasi silenzioso prima del servizio, più pieno negli scambi lunghi, vivace a punto chiuso; applauso a fine punto (più forte con scambi da 6 colpi) e a fine game/set/match.
 - Ogni riproduzione varia l'intonazione di ±4% e sceglie una variante a caso, così i suoni non sono mai identici.
 - **Esultanza**: a fine punto gli spettatori negli spalti e i cartoncini saltano per circa 1 secondo (più in alto dopo scambi lunghi, game, set e match).
@@ -33,7 +33,7 @@ Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` (nessun file 
 
 - **Sedie a bordo campo**: tolte le file `rocaChairs` (outdoor, terra, indoor). Il modello ritagliato non era una fila di sedie ma di cunei triangolari, che si vedevano come triangoli neri lungo i lati del campo; il file `public/models/pieces/roca-chairs.glb` è stato rimosso e non è più caricato.
 - **Alberi lontani** (terra, erba): via la foto scura e i colori del modello, ora sono sagome chiare sfumate nella foschia.
-- **Erba del campo**: ciuffi più fini e corti (circa 2–4 cm), fitti come un prato rasato; fuori dal campo restano più lunghi.
+- **Erba del campo**: ciuffi più fini e corti (circa 2–5 cm), fitti come un prato rasato; fuori dal campo restano più lunghi.
 
 ## Consigli per la TV e prove da fare
 

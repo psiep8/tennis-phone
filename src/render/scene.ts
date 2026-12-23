@@ -38,8 +38,9 @@ export function createStage(canvas: HTMLCanvasElement, initialTier: QualityTier 
   scene.add(hemi);
   const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
   key.position.set(6, 20, 9);
-  key.castShadow = true;
-  key.shadow.mapSize.set(QUALITY[tier].shadowMap || 1024, QUALITY[tier].shadowMap || 1024);
+  key.castShadow = QUALITY[tier].shadowMap > 0;
+  const initShadow = QUALITY[tier].shadowMap || 1024;
+  key.shadow.mapSize.set(initShadow, initShadow);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.025;
   const shadowCam = key.shadow.camera;
@@ -67,11 +68,9 @@ export function createStage(canvas: HTMLCanvasElement, initialTier: QualityTier 
     const want = size > 0;
     if (key.castShadow !== want || (want && key.shadow.mapSize.x !== size)) {
       key.castShadow = want;
-      if (want) {
-        key.shadow.mapSize.set(size, size);
-        key.shadow.map?.dispose();
-        key.shadow.map = null;
-      }
+      if (want) key.shadow.mapSize.set(size, size);
+      key.shadow.map?.dispose(); // free the old map (also when shadows are switched off)
+      key.shadow.map = null;
       // Shadows on/off change the shader defines: refresh every material once.
       scene.traverse((o) => {
         const m = (o as THREE.Mesh).material;

@@ -117,7 +117,7 @@ function bounce(surface, v) {
   return normalize(out, 0.8);
 }
 
-// ---- Net: cord (tape), body, post ----
+// ---- Net: cord (tape) and body ----
 function net(kind) {
   const out = new Float32Array(len(0.42));
   const add = adder(out);
@@ -127,16 +127,9 @@ function net(kind) {
     add(burst(0.2, 1100, 1.0, 0.05, 0.5, 102));
     return normalize(out, 0.8);
   }
-  if (kind === 'body') {
-    add(thump(0.3, 72, 0.05, 1));
-    add(burst(0.3, 300, 0.8, 0.055, 0.9, 103));
-    return normalize(out, 0.75);
-  }
-  add(thump(0.4, 660, 0.16, 1));
-  add(thump(0.3, 990, 0.09, 0.5));
-  add(thump(0.25, 1320, 0.05, 0.3));
-  add(burst(0.05, 2600, 1.5, 0.008, 0.6, 104));
-  return normalize(out, 0.8);
+  add(thump(0.3, 72, 0.05, 1));
+  add(burst(0.3, 300, 0.8, 0.055, 0.9, 103));
+  return normalize(out, 0.75);
 }
 
 // ---- Footsteps per surface ----
@@ -239,7 +232,6 @@ for (let v = 0; v < 2; v++) add(`hit_s${v}`, hit('s', v));
 for (const s of ['hard', 'clay', 'grass', 'indoor']) for (let v = 0; v < 2; v++) add(`b_${s}${v}`, bounce(s, v));
 add('cord0', net('cord'));
 add('net0', net('body'));
-add('post0', net('post'));
 for (const s of ['hard', 'clay', 'grass', 'indoor']) for (let v = 0; v < 2; v++) add(`st_${s}${v}`, step(s, v));
 add('crowd_amb', crowdAmb());
 add('cheer0', cheer(1.3, 90, 0.45, 301));

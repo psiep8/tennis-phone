@@ -246,7 +246,7 @@ Cartelli a bordo campo: disegnati in codice su canvas (`TENNIS`, `FAIR PLAY`), n
 
 ## Audio
 
-Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 34 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, mormorio del pubblico e tre applausi. Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
+Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 33 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, mormorio del pubblico e tre applausi. Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
 
 ## Libreria condivisa
 

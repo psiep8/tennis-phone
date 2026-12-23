@@ -11,7 +11,6 @@ export type AudioTick = { phase: MatchPhase; rally: number; speed: number; surfa
 export type AudioStats = { hits: number; bounces: number; nets: number; steps: number; cheers: number; loaded: boolean; unlocked: boolean };
 
 export type GameAudio = {
-  unlock(): void;
   hit(shot: SwingType | 'serve', label: HitLabel, player: boolean): void;
   bounce(surface: SurfaceName, strength: number): void;
   net(kind: 'cord' | 'body'): void;
@@ -38,18 +37,17 @@ export function createGameAudio(base: string): GameAudio {
   let ambVol = 0;
   let stepAcc = 0;
 
-  function startAmbient(): void {
+  const startAmbient = (): void => {
     if (ambId !== null) return;
     ambId = howl.play('crowd_amb');
     howl.loop(true, ambId);
     howl.volume(0, ambId);
-  }
+  };
 
   const unlock = (): void => {
     if (stats.unlocked) return;
     stats.unlocked = true;
-    const ctx = (Howler as unknown as { ctx?: AudioContext }).ctx;
-    if (ctx && ctx.state === 'suspended') void ctx.resume();
+    if (Howler.ctx.state === 'suspended') void Howler.ctx.resume();
     if (stats.loaded) startAmbient();
   };
   window.addEventListener('pointerdown', unlock, { passive: true });
@@ -58,20 +56,18 @@ export function createGameAudio(base: string): GameAudio {
   const play = (name: string, vol: number, rate = 1): void => {
     if (!stats.unlocked) return;
     const id = howl.play(name);
-    if (id === null || id === undefined) return; // sprite still loading
+    if (id == null) return; // sprite still loading
     howl.volume(Math.max(0, Math.min(1, vol)), id);
     howl.rate(rate, id);
   };
   const vary = (): number => 1 + (Math.random() * 2 - 1) * 0.04; // ±4 % pitch; presentation code may use Math.random
   const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
-  const bySurface = (surface: SurfaceName, prefix: 'b' | 'st'): string[] =>
-    surface === 'clay' ? [`${prefix}_clay0`, `${prefix}_clay1`]
-    : surface === 'grass' ? [`${prefix}_grass0`, `${prefix}_grass1`]
-    : surface === 'indoor' ? [`${prefix}_indoor0`, `${prefix}_indoor1`]
-    : [`${prefix}_hard0`, `${prefix}_hard1`];
+  // Sprite names follow the surface name: b_hard0..1, b_clay0..1, ... and st_hard0..1, st_clay0..1, ...
+  const surfaceSound = (prefix: 'b' | 'st', surface: SurfaceName): string => `${prefix}_${surface}${pick([0, 1])}`;
+  const CHEERS = ['cheer0', 'cheer1', 'cheer2'] as const;
+  const CHEER_VOL = [0.65, 0.82, 0.95] as const;
 
   return {
-    unlock,
     hit(shot, label, player) {
       if (!stats.unlocked) return;
       stats.hits++;
@@ -85,7 +81,7 @@ export function createGameAudio(base: string): GameAudio {
       if (!stats.unlocked) return;
       stats.bounces++;
       const k = Math.min(1.4, Math.max(0.35, strength));
-      play(pick(bySurface(surface, 'b')), 0.5 + 0.4 * Math.min(1, k / 1.2), vary());
+      play(surfaceSound('b', surface), 0.5 + 0.4 * Math.min(1, k / 1.2), vary());
     },
     net(kind) {
       if (!stats.unlocked) return;
@@ -96,8 +92,7 @@ export function createGameAudio(base: string): GameAudio {
     cheer(level) {
       if (!stats.unlocked) return;
       stats.cheers++;
-      const name = level === 2 ? 'cheer2' : level === 1 ? 'cheer1' : 'cheer0';
-      play(name, level === 2 ? 0.95 : level === 1 ? 0.82 : 0.65, 1 + (Math.random() * 2 - 1) * 0.02);
+      play(CHEERS[level], CHEER_VOL[level], 1 + (Math.random() * 2 - 1) * 0.02);
     },
     tick(dt, a) {
       if (!stats.unlocked || dt <= 0) return;
@@ -111,7 +106,7 @@ export function createGameAudio(base: string): GameAudio {
         if (stepAcc >= STEP_M) {
           stepAcc = 0;
           stats.steps++;
-          play(pick(bySurface(a.surface, 'st')), Math.min(0.4, 0.16 + a.speed * 0.035), vary());
+          play(surfaceSound('st', a.surface), Math.min(0.4, 0.16 + a.speed * 0.035), vary());
         }
       } else {
         stepAcc = Math.min(stepAcc, 1);

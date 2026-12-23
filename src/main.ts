@@ -306,6 +306,7 @@ stage.renderer.setAnimationLoop(() => {
 
   const events: MatchEvent[] = drainMatchEvents(match);
   let autoReplay = false;
+  let cheer: { level: 0 | 1 | 2; strength: number } | null = null; // one cheer per batch: game/set/match replaces the point cheer
   for (const e of events) {
     if (e.type === 'hit') {
       rallyHits++;
@@ -316,13 +317,15 @@ stage.renderer.setAnimationLoop(() => {
     } else if (e.type === 'point') {
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
       autoReplay = true;
-      audio.cheer(rallyHits >= 6 ? 2 : rallyHits >= 3 ? 1 : 0);
-      stadiumView?.cheer(rallyHits >= 6 ? 1.3 : rallyHits >= 3 ? 1.05 : 0.8);
+      cheer = rallyHits >= 6 ? { level: 2, strength: 1.3 } : rallyHits >= 3 ? { level: 1, strength: 1.05 } : { level: 0, strength: 0.8 };
       rallyHits = 0;
     } else if (e.type === 'game' || e.type === 'set' || e.type === 'match') {
-      audio.cheer(2);
-      stadiumView?.cheer(1.4);
+      cheer = { level: 2, strength: 1.4 };
     }
+  }
+  if (cheer) {
+    audio.cheer(cheer.level);
+    stadiumView?.cheer(cheer.strength);
   }
   // Every point is shown again in slow motion; the replay ends on its own or as soon as the player swings again.
   if (autoReplay && !replay) startReplay();

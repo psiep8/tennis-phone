@@ -66,7 +66,9 @@ export function createQualityControl(forced: QualityTier | null, onChange: (tier
 
   button?.addEventListener('click', cycle);
   window.addEventListener('keydown', (e) => {
-    if (!e.repeat && e.code === 'KeyQ') cycle();
+    const el = e.target as HTMLElement | null;
+    const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    if (!e.repeat && !typing && e.code === 'KeyQ') cycle();
   });
 
   const tick = (dt: number): void => {
@@ -76,9 +78,8 @@ export function createQualityControl(forced: QualityTier | null, onChange: (tier
     total += dt;
     if (frames < WARMUP + SAMPLE) return;
     done = true;
-    const fps = SAMPLE / total;
-    const best = pickQuality(fps);
-    if (best !== current) apply(best, true, `Qualità: auto (${best})`);
+    const best = pickQuality(SAMPLE / total);
+    apply(best, true, `Qualità: auto (${best})`); // always show the measured tier, even when it is already 'media'
   };
 
   apply(current, auto, label);
