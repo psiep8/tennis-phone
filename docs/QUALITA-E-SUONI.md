@@ -1,0 +1,48 @@
+# Tappa 4: stadi, suoni e livelli di qualità
+
+## Livelli di qualità
+
+| Livello | Risoluzione max | Ombre | Pubblico | Altri dettagli |
+| --- | --- | --- | --- | --- |
+| `bassa` | 720p (altezza max 720 righe) | nessuna ombra vera: macchie morbide sotto giocatori e palla | 160 cartoncini colorati (un solo oggetto istanziato) | niente ciuffi d'erba, niente segni sulla terra, niente bagliore |
+| `media` | 1080p (altezza max 1080) | mappa ombre 1024 | 40 spettatori veri (animati o foto) | ciuffi d'erba, niente segni sulla terra, niente bagliore |
+| `alta` | 1440p (altezza max 1440) | mappa ombre 2048 | tutti i 72 spettatori veri | ciuffi d'erba, segni sulla terra, bagliore leggero (bloom) |
+
+- La risoluzione tiene conto anche dello schermo: non supera mai 1,5 volte la dimensione normale del dispositivo e l'altezza del livello (`src/config.ts`, `QUALITY`; funzione `pixelRatioFor` in `src/render/quality.ts`).
+- **Scelta automatica**: all'avvio, dopo 20 fotogrammi di rodaggio, il gioco misura 120 fotogrammi (circa 2 secondi a 60 fps). Se il frame rate è 55 fps o più sceglie `alta`, da 36 a 54 `media`, sotto 36 `bassa`. Il pulsante in basso dice «Qualità: auto» e, se il livello scelto non è già `media`, «Qualità: auto (livello)».
+- **Cambio a mano**: pulsante «Qualità: …» in basso a sinistra (sotto le viste) oppure tasto **Q**. Il giro è bassa → media → alta → bassa. Dopo una scelta a mano la misura automatica non cambia più il livello fino al ricaricamento.
+- **Indirizzo**: `?qualita=bassa`, `?qualita=media`, `?qualita=alta` partono da quel livello e saltano la misura (esempio: `http://127.0.0.1:5173/?qualita=bassa`).
+- Un solo cambio vale per tutto: risoluzione, ombre (acceso/spento e dimensione), pubblico (cartoncini o persone vere), ciuffi d'erba, segni sulla terra, bagliore.
+- Se il browser non riesce ad avviare WebGL2 compare un messaggio chiaro al posto della pagina nera: aggiornare il browser o attivare l'accelerazione hardware.
+
+## Suoni
+
+Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` (nessun file di terzi, CC0), in un unico audio sprite: `public/audio/tennis.ogg` (con riserva `.m4a` e `.wav`), riprodotto con Howler.js (`src/audio/game-audio.ts`, `src/audio/sprite.ts`).
+
+- Il primo clic o tasto sblocca l'audio (i browser non fanno partire i suoni prima di un gesto). Il telefono suona già un bip corto a ogni colpo.
+- **Corde**: colpo perfetto, buono, debole (3 varianti ciascuno) e slice/chip; il colpo dell'avversario è un po' più piano.
+- **Rimbalzo**: 2 varianti per superficie (cemento, terra, erba, indoor), volume in base alla forza dell'impatto.
+- **Passi**: uno ogni ~1,55 m di corsa del giocatore, 2 varianti per superficie.
+- **Rete**: nastro (let) e corpo della rete (net); c'è anche il suono del palo.
+- **Pubblico**: mormorio di sottofondo quasi silenzioso prima del servizio, più pieno negli scambi lunghi, vivace a punto chiuso; applauso a fine punto (più forte con scambi da 6 colpi) e a fine game/set/match.
+- Ogni riproduzione varia l'intonazione di ±4% e sceglie una variante a caso, così i suoni non sono mai identici.
+- **Esultanza**: a fine punto gli spettatori negli spalti e i cartoncini saltano per circa 1 secondo (più in alto dopo scambi lunghi, game, set e match).
+- Rigenerare i suoni: `node tools/make-audio.mjs` (riscrive `public/audio/tennis.*` e `src/audio/sprite.ts`).
+
+## Stadi: correzioni
+
+- **Sedie a bordo campo**: tolte le file `rocaChairs` (outdoor, terra, indoor). Il modello ritagliato non era una fila di sedie ma di cunei triangolari, che si vedevano come triangoli neri lungo i lati del campo; il file `public/models/pieces/roca-chairs.glb` è stato rimosso e non è più caricato.
+- **Alberi lontani** (terra, erba): via la foto scura e i colori del modello, ora sono sagome chiare sfumate nella foschia.
+- **Erba del campo**: ciuffi più fini e corti (circa 2–4 cm), fitti come un prato rasato; fuori dal campo restano più lunghi.
+
+## Consigli per la TV e prove da fare
+
+- Collega il PC alla TV con **HDMI** e metti la TV in modalità **Gioco** (Game Mode): riduce il ritardo fra il tuo colpo e quello che vedi.
+- Se il desktop è a 4K, il gioco resta al massimo a 1440p in `alta`, 1080p in `media`, 720p in `bassa`: è normale, serve a tenere i fotogrammi fluidi.
+- Se i bordi (punteggio o pulsante qualità) risultano tagliati, imposta la TV su «adatta allo schermo» / «solo scansione».
+- Prova da fare tu (non verificabile da qui):
+  1. Avvio senza `?qualita=`: dopo circa 3 secondi il pulsante deve dire «Qualità: auto (alta|media|bassa)». Poi premi Q e osserva ombre, pubblico, bagliore.
+  2. Con `?qualita=bassa` controlla che il gioco resti fluido sul PC più lento e sul televisore.
+  3. Da 3 metri dalla TV: leggi tempo, punteggio, nomi e pulsante qualità.
+  4. Suoni: primo clic del mouse (o un tasto) → mormorio del pubblico; servizio, scambio, rimbalzi diversi per superficie, applauso a punto chiuso, quasi silenzio prima del servizio.
+  5. Dal telefono: bip corto a ogni colpo e ritardo accettabile con la TV in modalità Gioco.

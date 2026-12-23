@@ -33,5 +33,6 @@ Se una skill generica contraddice una `tennis-*` o AGENTS.md, vince quella del p
 - `assets/CREDITS.md`: crediti e licenze di tutti i modelli di terze parti.
 - `docs/ASSETS.md`: palline, racchette, rete, sedia arbitro e stadio importati, con i parametri `?racchetta=`, `?avversaria=`, `?palla=`, `?sedia=sketchfab`, `?stadio=0`; e le superfici `?superficie=terra|erba|indoor|outdoor` con fisica, luci, ombre ed effetti.
 - `docs/STADI-E-REPLAY.md`: piano per stadi e pubblico, slow motion, replay e registrazione video.
+- `docs/QUALITA-E-SUONI.md`: Tappa 4 — livelli di qualità (bassa, media, alta, scelta automatica, tasto Q, `?qualita=`), suoni, correzioni agli stadi e consigli per la TV.
 - `docs/COLPI.md`: i dieci colpi della Tappa 3, l'ordine con cui vengono scelti, `?rovescio=1|2` e gli screenshot in `docs/screenshots/strokes/`.
 - `docs/screenshots/17-punteggio.webp` e `18-punteggio-nomi.webp`: la placca del punteggio in stile TV (tempo, nomi, punti, colonne dei set con tie-break, riga del servizio); i nomi si scelgono con `?nomi=MURRAY,WANDER` (predefiniti TU e AVVERSARIO).

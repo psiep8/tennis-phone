@@ -7,7 +7,7 @@ import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent } from './sim/matchTypes.ts';
 import { AI_X, isDifficulty } from './sim/ai.ts';
-import { createStage } from './render/scene.ts';
+import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
 import { createQualityControl, isQuality } from './render/quality.ts';
 import { createCourt } from './render/court.ts';
@@ -44,7 +44,21 @@ import { AI, NET, PLAYER, QUALITY } from './config.ts';
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
 
-const stage = createStage(canvas);
+// three.js needs WebGL2: if the browser cannot create it, say so plainly instead of leaving a black page.
+let stage: Stage;
+try {
+  stage = createStage(canvas);
+} catch (err) {
+  const m = document.querySelector<HTMLDivElement>('#message');
+  if (m) {
+    m.textContent = 'Questo browser non riesce ad avviare la grafica 3D (WebGL2). Aggiorna Chrome, Edge o Firefox, oppure attiva l’accelerazione hardware nelle impostazioni del browser.';
+    m.dataset.tone = 'bad';
+    // The popup style is one big short line (score calls): wrap this longer note instead.
+    m.style.cssText = 'white-space:normal;width:max-content;max-width:min(760px,90vw);font-size:clamp(18px,2.4vw,30px);line-height:1.35;text-align:center;padding:18px 26px;border-radius:14px;background:rgba(10,14,24,0.82);';
+    m.classList.add('show');
+  }
+  throw err;
+}
 const post = createPost(stage);
 const base = import.meta.env.BASE_URL;
 const audio = createGameAudio(base);
@@ -303,9 +317,11 @@ stage.renderer.setAnimationLoop(() => {
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
       autoReplay = true;
       audio.cheer(rallyHits >= 6 ? 2 : rallyHits >= 3 ? 1 : 0);
+      stadiumView?.cheer(rallyHits >= 6 ? 1.3 : rallyHits >= 3 ? 1.05 : 0.8);
       rallyHits = 0;
     } else if (e.type === 'game' || e.type === 'set' || e.type === 'match') {
       audio.cheer(2);
+      stadiumView?.cheer(1.4);
     }
   }
   // Every point is shown again in slow motion; the replay ends on its own or as soon as the player swings again.

@@ -174,6 +174,9 @@ function treeBelt(parent: THREE.Group, gltf: G, rnd: () => number, count: number
   geo.translate(-c.x, -bb.min.y, -c.z); // feet at y = 0, centred on the origin
   const mat = (src.material as THREE.MeshStandardMaterial).clone();
   mat.color.setHex(color);
+  // Flat hazy silhouette: the model's dark bark/leaf photo and vertex colours made the trees read as black.
+  mat.map = null;
+  mat.vertexColors = false;
   mat.emissive.setHex(0x000000);
   mat.emissiveMap = null;
   mat.emissiveIntensity = 0;

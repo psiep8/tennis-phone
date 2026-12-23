@@ -193,13 +193,13 @@ Richiesta: ritagliare dai 5 modelli indicati **solo gli spalti** (seggiolini, gr
 
 | Modello sorgente | Autore / fonte | Licenza | Da cosa è stato ricavato (solo spalti) |
 | --- | --- | --- | --- |
-| Estadio Parque Roca (1,33 M triangoli, 78 MB) | A1905 — https://sketchfab.com/3d-models/35eff25bb57f4cf1b8209e6fd2abc164 | CC BY 4.0 | `roca-chairs.glb` (fila di sedie a bordo campo, 616 triangoli) e `roca-frame.glb` (traliccio d'acciaio, 2.244 triangoli). Canopia, travi e campo scartati |
+| Estadio Parque Roca (1,33 M triangoli, 78 MB) | A1905 — https://sketchfab.com/3d-models/35eff25bb57f4cf1b8209e6fd2abc164 | CC BY 4.0 | `roca-frame.glb` (traliccio d'acciaio, 2.244 triangoli). Canopia, travi e campo scartati. Scartato anche `roca-chairs.glb` (616 triangoli): il ritaglio credeva di prendere una fila di sedie a bordo campo, ma era una fila di cunei triangolari; tolto dal gioco il 22/12 |
 | UFC MMA Octogon Stadium v.2. model (2,90 M triangoli, 108 MB) | migueltaran — https://sketchfab.com/3d-models/e5760405f04d49008fc99c0eceae7401 | CC BY 4.0 | `ufc-grand.glb` (gradinata ripida d'angolo dell'anello inferiore, 9.897), `ufc-upper.glb` (fila dell'anello superiore, 6.159), `ufc-floor.glb` (sedie a terra, 5.238). Anello inferiore intero e ringhiere scartati |
 | Soccer Stadium (399 k triangoli, 44 MB, unità in cm) | R-LAB — https://sketchfab.com/3d-models/61b7c6e3361b49b1a76c033ff40ea859 | CC BY 4.0 | `soccer-bowl.glb` (tribuna doppio anello visto da dietro con ringhiere, 12.553 + 2.010) e `soccer-corner.glb` (angolo curvo doppio anello, 9.896 + 1.073, materiali `seats` + `Rails`) |
 | Sndoor Stadium (676 k triangoli, 42 MB) | NGUYENNGHIAKK — https://sketchfab.com/3d-models/6b205fde04a3473fa12f9b30be4f1470 | CC BY 4.0 | `sndoor-stand.glb` (blocco tribuna su due livelli con ringhiere: frame 4.925 + seats 7.015 + rail 56). Tetto e pareti esterne esclusi (taglio a `wy < 16`), testata scartata dopo la prova |
 | Houston Rockets Basketball Stadium (143 k triangoli, 9 MB) | alplaleli — https://sketchfab.com/3d-models/b341e223883c43b98d0671bed1dd9670 | CC BY 4.0 | `hou-stand-a.glb` (blocco sedute impilate, 10.344) e `hou-stand-b.glb` (blocco opposto, 9.983) dai 24 blocchi di sedute. Nessun logo |
 
-Pezzi in gioco (tutti in `public/models/pieces/`, 2,5 MB in totale) e dove sono messi (`src/render/stands.ts`):
+Pezzi in gioco (9 file in `public/models/pieces/`, 2,4 MB in totale) e dove sono messi (`src/render/stands.ts`):
 
 | File | Pezzo | Triangoli | In gioco |
 | --- | --- | --- | --- |
@@ -212,7 +212,6 @@ Pezzi in gioco (tutti in `public/models/pieces/`, 2,5 MB in totale) e dove sono 
 | `hou-stand-a.glb` | blocco sedute impilate | 10.344 | outdoor, lato +x (azzurro); terra, angolo +x/+z (verde acqua); erba, angolo +x/+z (verde acqua) |
 | `hou-stand-b.glb` | blocco sedute impilate opposto | 9.983 | erba, angolo +x/−z (arancione) |
 | `roca-frame.glb` | traliccio d'acciaio | 2.244 | terra, +z dietro le file (bronzo scuro); erba, +z dietro la quercia (verde scuro) |
-| `roca-chairs.glb` | fila sedie a bordo campo | 616 | outdoor, terra, indoor: lungo i due lati z ±6,55 m |
 
 #### Sfondi lontani per i campi non in cemento (22/12, sesto blocco, `public/models/backdrop/`)
 

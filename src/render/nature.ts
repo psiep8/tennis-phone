@@ -272,13 +272,13 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         const side = rnd() < 0.5 ? 1 : -1;
         return [side * (HALF_L + 0.12 + rnd() * (WORLD_W / 2 - HALF_L - 0.2)), (rnd() * 2 - 1) * (WORLD_D / 2 - 0.05)];
       };
-      // 1) Court: short mown tufts all over (the bulk of the "millimetri d'erba" look), thinner in the worn zones.
-      for (let i = 0; i < 9000; i++) {
+      // 1) Court: short fine mown blades all over (2-4 cm, dense), thinner in the worn zones.
+      for (let i = 0; i < 12000; i++) {
         const x = (rnd() * 2 - 1) * (HALF_L + 0.5);
         const z = (rnd() * 2 - 1) * (HALF_D + 0.5);
         if (wornAt(x, z) && rnd() < 0.82) continue;
-        const w = 0.09 + rnd() * 0.1;
-        lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.34 + rnd() * 0.18) });
+        const w = 0.055 + rnd() * 0.06;
+        lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.32 + rnd() * 0.16) });
       }
       // 2) Along the lines (sidelines, baselines, service lines): slightly ragged edges where the mower leaves blades.
       for (let i = 0; i < 1600; i++) {
@@ -297,8 +297,8 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
           x = (rnd() * 2 - 1) * COURT.serviceLine;
           z = (rnd() * 2 - 1) * (HALF_D + 0.15);
         }
-        const w = 0.08 + rnd() * 0.09;
-        lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.36 + rnd() * 0.2) });
+        const w = 0.06 + rnd() * 0.06;
+        lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.32 + rnd() * 0.16) });
       }
       // 3) Surround: fuller, slightly taller tufts.
       for (let i = 0; i < 4200; i++) {

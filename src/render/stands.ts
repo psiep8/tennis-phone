@@ -36,8 +36,7 @@ type StandId =
   | 'sndoorEnd'
   | 'houA'
   | 'houB'
-  | 'rocaFrame'
-  | 'rocaChairs';
+  | 'rocaFrame';
 const STAND_FILES: Record<StandId, string> = {
   racetrack: 'models/stands/stands-racetrack.glb', // covered stand, blue seats (Race Track/Stadium Viewing Stand, william.p7)
   studio: 'models/stands/stands-studio.glb', // TV studio stand, dark steps with blue seats (Studiobühne Tribüne, Rob_Rott)
@@ -63,7 +62,6 @@ const STAND_FILES: Record<StandId, string> = {
   houA: 'models/pieces/hou-stand-a.glb', // stacked seat blocks, +v side (Houston Rockets Basketball Stadium, alplaleli)
   houB: 'models/pieces/hou-stand-b.glb', // stacked seat blocks, -v side (Houston Rockets Basketball Stadium, alplaleli)
   rocaFrame: 'models/pieces/roca-frame.glb', // bleacher steel frame truss (Estadio Parque Roca, A1905)
-  rocaChairs: 'models/pieces/roca-chairs.glb', // courtside chair row (Estadio Parque Roca, A1905)
 };
 const ARENA_RING_FILE = 'models/arena/arena-stands.glb'; // oval bleacher ring, already in the project (Tennis Arena, xabokhlo)
 const SEAT_ROW_FILE = 'models/stadium/seats-sf-arena.glb'; // 7-seat row module, already in the project
@@ -90,7 +88,6 @@ type Placement = {
   seats?: number | null; // recolor the seat material (RAL 3018 plastic or the 'seats' role of a piece) to this colour
   frame?: number | null; // recolor the metal frame material (RAL 5010 paint or the 'frame' role of a piece) to this colour
   rail?: number | null; // recolor the 'rail' role of a piece
-  facing?: [number, number]; // local facing override for pieces where the height map cannot tell (flat chair rows)
   rows?: number; // spectator rows on the first rows of the stand (default 3)
   pitch?: number; // depth step between rows in metres (default 0.95)
   rise?: number; // height step between rows in metres (default 0.46)
@@ -250,9 +247,9 @@ function placeStand(court: THREE.Group, gltf: { scene: THREE.Group } | null, p: 
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const k = p.h / Math.max(0.01, size.y);
-  const facing = p.facing ?? detectFacing(o, box);
-  const fx = Array.isArray(facing) ? facing[0] : facing.fx;
-  const fz = Array.isArray(facing) ? facing[1] : facing.fz;
+  const facing = detectFacing(o, box);
+  const fx = facing.fx;
+  const fz = facing.fz;
   const axisX = Math.abs(fx) > 0.5; // seats step back along local x
   const len = (axisX ? size.z : size.x) * k; // length along the front (perpendicular to the facing)
   const depth = (axisX ? size.x : size.z) * k; // front to back (along the facing)
@@ -495,9 +492,9 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   const indoor = surface === 'indoor';
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
-  const ids: StandId[] = surface === 'hard' ? ['ufcGrand', 'houA', 'rocaChairs']
-    : surface === 'indoor' ? ['studio', 'chairs', 'lifty', 'rows2roof', 'oak', 'sndoorStand', 'soccerCorner', 'soccerBowl', 'ufcFloor', 'rocaChairs']
-    : surface === 'clay' ? ['red', 'white', 'rows3', 'racetrack', 'rows5roof', 'rows4', 'soccerBowl', 'soccerCorner', 'houA', 'ufcUpper', 'ufcGrand', 'rocaChairs', 'rocaFrame']
+  const ids: StandId[] = surface === 'hard' ? ['ufcGrand', 'houA']
+    : surface === 'indoor' ? ['studio', 'chairs', 'lifty', 'rows2roof', 'oak', 'sndoorStand', 'soccerCorner', 'soccerBowl', 'ufcFloor']
+    : surface === 'clay' ? ['red', 'white', 'rows3', 'racetrack', 'rows5roof', 'rows4', 'soccerBowl', 'soccerCorner', 'houA', 'ufcUpper', 'ufcGrand', 'rocaFrame']
     : ['white', 'oak', 'rows2', 'rows4roof', 'ufcUpper', 'sndoorStand', 'soccerCorner', 'houA', 'houB', 'rocaFrame'];
   const [arenaRing, seatRow, scoreboard, tower, ...standGltfs] = await Promise.all([
     surface === 'hard' ? load(ARENA_RING_FILE) : Promise.resolve(null),
@@ -525,13 +522,9 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
       slots,
       rnd,
     );
-    // Pieces cut from other arenas fill both ends of the court inside the ring, plus courtside chair rows.
+    // Pieces cut from other arenas fill both ends of the court inside the ring.
     placeStand(court, model.ufcGrand ?? null, { id: 'ufcGrand', h: 5.0, front: [-19.4, 0], yaw: Math.PI / 2, frame: 0x39424e, rows: 4, pitch: 0.7, rise: 0.4 }, slots, rnd);
     placeStand(court, model.houA ?? null, { id: 'houA', h: 2.4, front: [16.2, 0], yaw: -Math.PI / 2, seats: 0x2f7fb8, rows: 2, pitch: 0.6, rise: 0.4 }, slots, rnd);
-    for (const side of [1, -1]) {
-      // rows: 0 -> no spectator slots: standing scans would float on the chair row, and seated ones sit too low
-      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x2b3440, facing: [0, 1], rows: 0 }, slots, rnd);
-    }
     placeScoreboard(court, scoreboard, 21.4, 6.6, 0, -Math.PI / 2, true);
     placeTowers(court, tower, [[-32, -21.5], [-32, 21.5], [30.5, -21.5], [30.5, 21.5]]);
   } else if (surface === 'indoor') {
@@ -547,9 +540,6 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
     placeStand(court, model.soccerCorner ?? null, { id: 'soccerCorner', h: 5.4, front: [-15.5, 10.6], yaw: Math.PI, seats: 0x2a5aa0, frame: 0x24272e, rail: 0xb8c0cc }, slots, rnd);
     placeStand(court, model.soccerBowl ?? null, { id: 'soccerBowl', h: 5.6, front: [19.8, 10.6], yaw: Math.PI, seats: 0x2a5aa0, frame: 0x24272e, rail: 0xb8c0cc }, slots, rnd);
     placeStand(court, model.ufcFloor ?? null, { id: 'ufcFloor', h: 0.55, front: [18.5, -10.8], yaw: 0, seats: 0x2a5aa0, rows: 2, pitch: 0.6, rise: 0.35 }, slots, rnd);
-    for (const side of [1, -1]) {
-      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x2f3f52, facing: [0, 1], rows: 0 }, slots, rnd);
-    }
     placeScoreboard(court, scoreboard, 30, 6.2, 0, -Math.PI / 2, false); // hung above the studio stand
   } else if (surface === 'clay') {
     // Clay: large red-seat stand behind the far baseline (Fridqeir), white stand on +z with two small cream-seat bleachers
@@ -572,9 +562,6 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
     placeStand(court, model.ufcUpper ?? null, { id: 'ufcUpper', h: 5.2, front: [12.3, -16.2], yaw: -0.68, frame: 0x3a3129, rows: 4, pitch: 0.7, rise: 0.4 }, slots, rnd);
     placeStand(court, model.ufcGrand ?? null, { id: 'ufcGrand', h: 5.4, front: [-13.6, -13.2], yaw: 0.8, frame: 0x3a3129, rows: 4, pitch: 0.7, rise: 0.4 }, slots, rnd);
     placeStand(court, model.rocaFrame ?? null, { id: 'rocaFrame', h: 2.6, front: [-10.2, 21.0], yaw: Math.PI, frame: 0x3a2a24, rows: 0 }, slots, rnd);
-    for (const side of [1, -1]) {
-      placeStand(court, model.rocaChairs ?? null, { id: 'rocaChairs', h: 0.95, front: [0, side * 6.55], yaw: side > 0 ? Math.PI : 0, seats: 0x4a3626, facing: [0, 1], rows: 0 }, slots, rnd);
-    }
     placeScoreboard(court, scoreboard, 19.2, 7.3, 0, -Math.PI / 2, true);
     placeTowers(court, tower, [[-25.5, -21.5], [-25.5, 21.5], [25, -21.5], [25, 21.5]]);
   } else {
