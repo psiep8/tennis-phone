@@ -35,6 +35,10 @@ Il riquadro del QR resta **sopra** il menu: si può inquadrare il codice (o riap
 - **Cambia impostazioni** riapre il menu all'avvio con le scelte attuali (es. si può passare a 2 giocatori o cambiare difficoltà).
 - Il menu compare circa 5 secondi dopo il punto finale: prima si vedono la festa e il replay al rallentatore.
 
+## Pausa automatica
+
+Se un telefono che serve alla partita si scollega o non risponde, sulla TV compare lo stesso riquadro con «Partita in pausa» e il QR resta visibile a destra. La partita riprende da sola quando il telefono rientra nel suo posto. Con il solo Posto 1 mancante si può scegliere «Continua con la tastiera» (Invio o OK sul telefono collegato). Dettagli in `docs/DUE-GIOCATORI.md`.
+
 ## Indirizzo e parametri
 
 - `?avvio=1` salta il menu all'avvio e va dritto in partita (è quello che il menu scrive nell'indirizzo quando si cambia superficie). Togliendolo e ricaricando, il menu torna.
@@ -47,7 +51,8 @@ Il riquadro del QR resta **sopra** il menu: si può inquadrare il codice (o riap
 - `src/ui/menuView.ts`: riquadro `#menu` a schermo (testi grandi, leggibili da lontano).
 - `src/net/protocol.ts`: messaggio `key` (`up`, `down`, `left`, `right`, `ok`) dal telefono, con lo stesso controllo di versione e sequenza degli altri messaggi.
 - `controller.html`, `src/controller/main.ts`, `src/controller/style.css`: riquadro «Menu TV» sul telefono.
-- `src/main.ts`: pausa della partita mentre il menu è aperto, avvio/riavvio, schermata di fine partita.
+- `src/main.ts`: pausa della partita mentre il menu è aperto, avvio/riavvio, schermata di fine partita, pausa automatica per i telefoni mancanti.
+- `src/net/presence.ts`: logica pura di quali posti servono alla partita e quali mancano, provata da `tests/presence.test.ts`.
 
 ## Cosa non c'è ancora
 

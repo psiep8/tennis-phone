@@ -11,8 +11,9 @@ export type LinkStatus = {
   state: LinkState;
   room: string;
   controllerUrl: string;
-  slot: number | null; // slot of the last phone that joined (0-based)
-  phones: number; // connected phones
+  slot: number | null; // slot of the last usable phone (0-based)
+  phones: number; // usable phones
+  slots: number[]; // usable slots: channel open and the phone answered within NET.phoneSilentMs
   message: string;
 };
 
@@ -53,7 +54,7 @@ export function controllerUrl(room: string, base: string = location.href): strin
   return url.toString();
 }
 
-type Slot = { cid: string; slot: number; conn: DataConnection };
+type Slot = { cid: string; slot: number; conn: DataConnection; lastSeen: number };
 
 export function createLink(handlers: LinkHandlers): PcLink {
   let room = randomRoomId();
@@ -69,12 +70,24 @@ export function createLink(handlers: LinkHandlers): PcLink {
     controllerUrl: controllerUrl(room),
     slot: null,
     phones: 0,
+    slots: [],
     message: 'Connessione al server di accoppiamento…',
   };
 
   const setStatus = (patch: Partial<LinkStatus>): void => {
     status = { ...status, ...patch };
     handlers.onStatus(status);
+  };
+
+  /** Slots whose phone answered within NET.phoneSilentMs (a locked phone or a phone without line stops pinging). */
+  const aliveSlots = (): number[] =>
+    slots.filter((s) => nowMs() - s.lastSeen <= NET.phoneSilentMs).map((s) => s.slot).sort((a, b) => a - b);
+
+  /** Status for the usable phones: connected with at least one, waiting when none answers. */
+  const alivePatch = (message: string): Partial<LinkStatus> => {
+    const alive = aliveSlots();
+    const last = alive.length > 0 ? alive[alive.length - 1]! : null;
+    return { state: last === null ? 'waiting' : 'connected', slot: last, phones: alive.length, slots: alive, message };
   };
 
   const sendTo = (conn: DataConnection, m: PcToPhone): void => {
@@ -108,20 +121,16 @@ export function createLink(handlers: LinkHandlers): PcLink {
       setTimeout(() => conn.close(), 250);
       return;
     }
-    ref.slot = { cid, slot, conn };
+    ref.slot = { cid, slot, conn, lastSeen: nowMs() };
     slots.push(ref.slot);
     sendTo(conn, { v: 1, type: 'welcome', seq: seq++, slot });
-    setStatus({
-      state: 'connected',
-      slot,
-      phones: slots.length,
-      message: `Telefono collegato · Posto ${slot + 1}`,
-    });
+    setStatus(alivePatch(`Telefono collegato · Posto ${slot + 1}`));
   };
 
   const onEventsData = (conn: DataConnection, ref: { slot: Slot | null }, raw: unknown): void => {
     const msg = parseMessage(raw);
     if (!msg) return;
+    if (ref.slot) ref.slot.lastSeen = nowMs(); // any valid message proves the phone is alive
     if (msg.type === 'hello') join(conn, ref, msg.cid);
     else if (msg.type === 'ping') sendTo(conn, { v: 1, type: 'pong', seq: msg.seq, t0: msg.t0, t1: nowMs() });
     else if (msg.type === 'swing' && ref.slot) {
@@ -159,6 +168,7 @@ export function createLink(handlers: LinkHandlers): PcLink {
       controllerUrl: controllerUrl(room),
       slot: null,
       phones: 0,
+      slots: [],
       message: 'Connessione al server di accoppiamento…',
     });
 
@@ -196,11 +206,12 @@ export function createLink(handlers: LinkHandlers): PcLink {
         if (i >= 0) slots.splice(i, 1);
         ref.slot = null;
         if (peer !== p) return;
-        if (slots.length > 0) {
-          const last = slots[slots.length - 1];
-          setStatus({ phones: slots.length, slot: last.slot, message: `Un telefono si è scollegato · resta il Posto ${last.slot + 1}: inquadra di nuovo il QR per l'altro.` });
+        const alive = aliveSlots();
+        if (alive.length > 0) {
+          const last = alive[alive.length - 1]!;
+          setStatus({ state: 'connected', slot: last, phones: alive.length, slots: alive, message: `Un telefono si è scollegato · resta il Posto ${last + 1}: inquadra di nuovo il QR per l'altro.` });
         } else {
-          setStatus({ state: 'waiting', slot: null, phones: 0, message: 'Telefono scollegato. Inquadra di nuovo il QR.' });
+          setStatus({ state: 'waiting', slot: null, phones: 0, slots: [], message: 'Telefono scollegato. Inquadra di nuovo il QR.' });
         }
       };
       conn.on('close', onClose);
@@ -232,6 +243,22 @@ export function createLink(handlers: LinkHandlers): PcLink {
     });
   };
 
+  // Watchdog: a phone that stops answering (screen locked, Wi-Fi gone, frozen page) counts as lost even if its channel
+  // has not closed yet. Its slot stays reserved for the same phone (same cid), which resumes it when it answers again.
+  const aliveTimer = setInterval(() => {
+    if (disposed || slots.length === 0) return;
+    const alive = aliveSlots();
+    if (alive.join(',') === status.slots.join(',')) return;
+    const last = alive.length > 0 ? alive[alive.length - 1]! : null;
+    setStatus(
+      alivePatch(
+        last === null
+          ? 'Telefono senza risposta. Inquadra di nuovo il QR.'
+          : `Telefono collegato · Posto ${last + 1}`,
+      ),
+    );
+  }, NET.phoneCheckMs);
+
   startPeer(false);
 
   return {
@@ -244,6 +271,7 @@ export function createLink(handlers: LinkHandlers): PcLink {
     },
     dispose() {
       disposed = true;
+      clearInterval(aliveTimer);
       if (retryTimer) clearTimeout(retryTimer);
       retryTimer = null;
       try {

@@ -41,6 +41,7 @@ import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type Men
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
+import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
 import { MATCH, NET, PLAYER, QUALITY } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
@@ -129,7 +130,9 @@ function updateHint(): void {
     : '← → muoviti · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–4 vista · R replay';
 }
 updateHint();
-const menuView = createMenuView(onMenuCommand); // TV menu: setup at start and screen at the end of the match
+const menuView = createMenuView(onMenuCommand); // TV menu: setup at start, screen at the end of the match, phone pause
+let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
+let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
 
 // ---- Camera views (far / medium / close / POV) and slow-motion replays ----
 const REPLAY_SPEED = 0.35; // slow motion: recorded time advances at 35%
@@ -231,7 +234,9 @@ const phoneSwings: LinkSwing[] = [];
 const link = createLink({
   onSwing: (sw) => phoneSwings.push(sw),
   onKey: (k) => menuView.key(k), // phone "Menu TV" pad: acts only while the menu is open
-  onStatus: (s) =>
+  onStatus: (s) => {
+    // A phone that answers again is a phone the match waits for again (slot 1 only matters in two-player mode).
+    phoneNeed = notePhonePresent(phoneNeed, twoPlayer, s.slots);
     pairing.update({
       state: s.state,
       room: s.room,
@@ -239,8 +244,11 @@ const link = createLink({
       phones: s.phones,
       slot: s.slot,
       message: s.message,
-    }),
+    });
+  },
 });
+// Initial needs: a direct start (?avvio=1) in two-player mode waits for both phones from the first frame.
+phoneNeed = needAtStart(twoPlayer, link.status().slots);
 
 const timer = new THREE.Timer();
 timer.connect(document);
@@ -257,7 +265,7 @@ let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none',
 let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer size
 let lastPz = match.playerZ; // previous player z, for footsteps
 let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player mode
-// The match waits while the TV menu is open (menuView.open).
+// The match waits while the TV menu or the phone-pause screen is open (menuView.open).
 let overAt = -1; // PC clock time when the end-of-match screen opens (after celebration and slow-motion replay)
 
 // Score and feedback for the phones. In two-player mode slot 0 reads for player 0 and slot 1 for player 1.
@@ -290,6 +298,8 @@ function resetMatch(c: MenuChoices): void {
   else quality.set(c.quality);
   hud.setMode(twoPlayer);
   updateHint();
+  phoneNeed = needAtStart(twoPlayer, link.status().slots);
+  pauseKey = '';
   Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer));
   match.backhand = query.get('rovescio') === '1' ? 1 : 2;
   rewind.reset();
@@ -316,6 +326,13 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
     menuView.openSetup(currentChoices());
     return;
   }
+  if (cmd === 'keyboard') {
+    // Paused for a missing phone: go on with the keyboard (slot 0 no longer holds the match).
+    phoneNeed = skipSlot0(phoneNeed);
+    pauseKey = '';
+    menuView.close();
+    return;
+  }
   const use = cmd === 'rematch' ? currentChoices() : choices;
   if (use.surface !== surface) {
     // Another court: the venue is built at load, so reload with the new address (?avvio=1 skips this menu).
@@ -334,6 +351,29 @@ function openOverMenu(): void {
   const names = scoreboardNames(location.search, twoPlayer);
   const title = winner === 0 && !twoPlayer ? 'Hai vinto!' : `Ha vinto ${names[winner]}`;
   menuView.openOver(currentChoices(), title);
+}
+
+/**
+ * Automatic pause: the match waits while a phone it needs is missing, and resumes by itself when the phones are back
+ * in their slots. The QR panel stays visible above the menu, so a dropped phone reconnects with the same QR.
+ */
+function syncPhonePause(): void {
+  const screen = menuView.screen;
+  if (screen === 'setup' || screen === 'over') return; // those screens handle their own wait
+  const missing = missingPhones(phoneNeed, link.status().slots);
+  if (missing.length === 0) {
+    if (screen === 'pause') {
+      menuView.close();
+      pauseKey = '';
+      sendState(null, 'none', twoPlayer ? { text: null, tone: 'none' } : undefined);
+    }
+    return;
+  }
+  const key = `${missing.join(',')}|${twoPlayer ? 2 : 1}`;
+  if (screen === 'pause' && key === pauseKey) return; // already shown for these missing slots
+  pauseKey = key;
+  menuView.openPause(currentChoices(), missing, scoreboardNames(location.search, twoPlayer));
+  sendState('Partita in pausa', 'none', twoPlayer ? { text: 'Partita in pausa', tone: 'none' } : undefined);
 }
 
 // Start menu (skipped with ?avvio=1): the court is ready behind it and the match waits for "Inizia a giocare".
@@ -361,6 +401,7 @@ stage.renderer.setAnimationLoop(() => {
   const frameDt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
   quality.tick(frameDt);
   const frameWall = nowMs();
+  syncPhonePause(); // automatic pause for missing phones; closes itself when they are back
   const keyShot = keys.consumeSwing(); // read also in the menu, so a key pressed there does not swing later
   if (menuView.open) {
     phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped

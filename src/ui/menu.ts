@@ -8,12 +8,12 @@ import type { MenuKey } from '../net/protocol.ts';
 
 export type MenuQuality = 'auto' | QualityTier;
 export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; surface: SurfaceName; quality: MenuQuality };
-export type MenuScreen = 'setup' | 'over';
-export type MenuCommand = 'start' | 'rematch' | 'to-setup' | null;
+export type MenuScreen = 'setup' | 'over' | 'pause';
+export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | null;
 
 export type MenuRow =
   | { kind: 'option'; id: 'players' | 'difficulty' | 'surface' | 'quality'; label: string; value: string; disabled: boolean }
-  | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup'; label: string };
+  | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard'; label: string };
 
 export type MenuState = {
   screen: MenuScreen;
@@ -21,6 +21,7 @@ export type MenuState = {
   row: number; // selected row (index into menuRows)
   title: string;
   subtitle: string;
+  canSkip?: boolean; // pause screen only: slot 0 is missing, so "Continua con la tastiera" is offered
 };
 
 export const MENU_KEY_BY_CODE: Record<string, MenuKey> = {
@@ -94,6 +95,9 @@ const cycle = <T>(order: readonly T[], cur: T, dir: 1 | -1): T => {
 };
 
 export function menuRows(m: MenuState): MenuRow[] {
+  if (m.screen === 'pause') {
+    return m.canSkip ? [{ kind: 'action', id: 'keyboard', label: 'Continua con la tastiera' }] : [];
+  }
   if (m.screen === 'over') {
     return [
       { kind: 'action', id: 'rematch', label: 'Rigioca' },
@@ -125,6 +129,27 @@ export function newOverMenu(choices: MenuChoices, title: string): MenuState {
   return { screen: 'over', choices: { ...choices }, row: 0, title, subtitle: 'Vuoi giocare ancora?' };
 }
 
+/**
+ * Automatic pause while a phone the match needs is missing. `missing` lists the empty slots (0 = Posto 1, 1 = Posto 2);
+ * `names` are the two scoreboard names. "Continua con la tastiera" is offered only when slot 0 is the missing phone.
+ */
+export function newPauseMenu(choices: MenuChoices, missing: readonly number[], names: readonly [string, string]): MenuState {
+  const two = choices.players === 2;
+  const canSkip = missing.length === 1 && missing[0] === 0; // player 1 can play on the keyboard
+  const again = 'Inquadra di nuovo lo stesso QR con quel telefono: la partita riprende da sola.';
+  let subtitle: string;
+  if (missing.length === 2) {
+    subtitle = 'Servono due telefoni: inquadra il QR con entrambi (Posto 1 e Posto 2). La partita riprende da sola quando sono collegati.';
+  } else if (missing[0] === 1) {
+    subtitle = `Manca il telefono del Posto 2 (${names[1]}): il giocatore 2 non ha la tastiera. ${again}`;
+  } else if (two) {
+    subtitle = `Manca il telefono del Posto 1 (${names[0]}). ${again} Oppure premi Invio (o OK sul telefono del Posto 2) per continuare con la tastiera.`;
+  } else {
+    subtitle = `Il telefono si è scollegato. ${again} Oppure premi Invio (o OK sul telefono) per continuare con la tastiera.`;
+  }
+  return { screen: 'pause', choices: { ...choices }, row: 0, title: 'Partita in pausa', subtitle, canSkip };
+}
+
 /** Select a row with the mouse. */
 export function menuSelect(m: MenuState, row: number): MenuState {
   const n = menuRows(m).length;
@@ -136,6 +161,11 @@ export function menuSelect(m: MenuState, row: number): MenuState {
  * 'start' (setup: begin the match), 'rematch' (over: play again), 'to-setup' (over: back to the choices).
  */
 export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command: MenuCommand } {
+  if (m.screen === 'pause') {
+    // One possible action ("Continua con la tastiera"); without it the screen just waits for the phone.
+    const command: MenuCommand = key === 'ok' && m.canSkip ? 'keyboard' : null;
+    return { menu: { ...m, choices: { ...m.choices }, row: 0 }, command };
+  }
   const rows = menuRows(m);
   let row = m.row;
   const choices = { ...m.choices };

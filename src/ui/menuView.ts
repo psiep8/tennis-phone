@@ -1,12 +1,14 @@
 // TV menu on screen: setup before the match and the end-of-match screen ("Ha vinto ...").
 // Big rows readable from the sofa; keys come from the PC keyboard, the phone's "Menu TV" pad or the mouse.
-import { menuKey, menuRows, menuSelect, newOverMenu, newSetupMenu, type MenuChoices, type MenuCommand, type MenuState } from './menu.ts';
+import { menuKey, menuRows, menuSelect, newOverMenu, newPauseMenu, newSetupMenu, type MenuChoices, type MenuCommand, type MenuScreen, type MenuState } from './menu.ts';
 import type { MenuKey } from '../net/protocol.ts';
 
 export type MenuView = {
   readonly open: boolean;
+  readonly screen: MenuScreen | null; // null when closed
   openSetup(choices: MenuChoices): void;
   openOver(choices: MenuChoices, title: string): void;
+  openPause(choices: MenuChoices, missing: readonly number[], names: readonly [string, string]): void;
   close(): void;
   /** Apply a key to the open menu. Returns the command it triggered, if any. */
   key(k: MenuKey): MenuCommand;
@@ -73,8 +75,11 @@ export function createMenuView(onCommand: (cmd: Exclude<MenuCommand, null>, choi
     const help =
       m.screen === 'over'
         ? '▲ ▼ (o ◀ ▶) scelgono · Invio oppure OK sul telefono conferma'
-        : '▲ ▼ spostano · ◀ ▶ cambiano · Invio oppure OK sul telefono conferma';
-    card.append(list, el('p', 'menu-help', help));
+        : m.screen === 'pause'
+          ? (m.canSkip ? 'Invio oppure OK sul telefono per continuare con la tastiera' : '')
+          : '▲ ▼ spostano · ◀ ▶ cambiano · Invio oppure OK sul telefono conferma';
+    card.append(list);
+    if (help) card.append(el('p', 'menu-help', help));
     root.append(card);
   };
 
@@ -91,12 +96,19 @@ export function createMenuView(onCommand: (cmd: Exclude<MenuCommand, null>, choi
     get open() {
       return state !== null;
     },
+    get screen() {
+      return state ? state.screen : null;
+    },
     openSetup(choices) {
       state = newSetupMenu(choices);
       render();
     },
     openOver(choices, title) {
       state = newOverMenu(choices, title);
+      render();
+    },
+    openPause(choices, missing, names) {
+      state = newPauseMenu(choices, missing, names);
       render();
     },
     close() {

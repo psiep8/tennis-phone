@@ -161,6 +161,8 @@ export const NET = {
   rewindMs: 150, // phone swings are judged at their peak, at most this far back
   rewindSteps: 48, // history ring at 240 Hz = 200 ms
   stateMs: 1500, // heartbeat with the game state to the phone
+  phoneSilentMs: 7000, // a connected phone that sends nothing for this long counts as lost (it pings every clockPingMs)
+  phoneCheckMs: 500, // how often silent phones are checked
 } as const;
 
 export const SWING = {

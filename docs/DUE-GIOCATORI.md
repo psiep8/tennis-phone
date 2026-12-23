@@ -25,9 +25,18 @@ Si gioca in due davanti alla TV: il giocatore 1 (lato vicino alla telecamera) e 
 
 Dal menu all'avvio (o con «Cambia impostazioni» a fine partita) si sceglie «Giocatori: 2 giocatori» senza scrivere `?giocatori=2` nell'indirizzo; la difficoltà resta spenta perché non c'è l'IA. Dettagli e comandi (anche dal telefono) in `docs/MENU-TV.md`.
 
+## Pausa automatica quando un telefono si scollega
+
+- Se un telefono che serve alla partita si scollega o smette di rispondere (blocco schermo, chiamata, Wi-Fi caduto), la partita si ferma da sola e compare il riquadro «Partita in pausa». Il QR resta visibile a destra e il riquadro del telefono si riapre da solo.
+- La partita riprende da sola quando il telefono rientra nel suo posto (stesso telefono, stesso QR): palla, punteggio e tempo restano dove erano.
+- Un telefono che non manda segnali per 7 secondi conta come perso anche se il collegamento non si è ancora chiuso (il telefono manda un segnale ogni 2 secondi). Il suo posto resta prenotato per lui.
+- A 2 giocatori servono entrambi i telefoni. Se manca il Posto 1 (giocatore 1) si può scegliere «Continua con la tastiera» (Invio, oppure OK dal telefono del Posto 2): il giocatore 1 gioca con la tastiera e il Posto 2 con il suo telefono. Se manca il Posto 2 si aspetta: il giocatore 2 non ha la tastiera.
+- A 1 giocatore la partita si ferma solo se era collegato un telefono nel Posto 1; senza telefono si gioca con la tastiera e non si ferma nulla. Con «Continua con la tastiera» si va avanti anche senza telefono.
+- Un secondo telefono nel Posto 2, a 1 giocatore, non ha una racchetta: se cade, la partita non si ferma.
+- Il telefono rimasto collegato riceve l'avviso «Partita in pausa».
+
 ## Cosa non c'è ancora (prossimi passi)
 
-- Pausa automatica della partita se un telefono si blocca o perde la linea (per ora il QR si riapre e il telefono rientra nel suo posto, ma il gioco va avanti).
 - Spostamento manuale del giocatore 2 con il telefono (per ora si muove da solo).
 - In partita a un giocatore il secondo telefono può collegarsi ma non ha una racchetta.
 
@@ -37,4 +46,6 @@ Dal menu all'avvio (o con «Cambia impostazioni» a fine partita) si sceglie «G
 2. Inquadra lo stesso QR con il secondo telefono: «Posto 2 · collegato»; sul PC il riquadro dice «2 telefoni collegati».
 3. Giocatore 1 serve con il suo telefono; giocatore 2 risponde con il suo. Controlla che il colpo vada al giocatore giusto e che il punteggio sul telefono 2 sia letto dal suo punto di vista.
 4. Quando tocca al giocatore 2 servire, il servizio parte solo con lo swing del telefono 2.
-5. Blocca un telefono per qualche secondo: il riquadro del QR sul PC deve riaprirsi; quando il telefono torna, deve riprendere il suo posto e il riquadro richiudersi.
+5. A metà partita blocca lo schermo di un telefono o metti la modalità aereo per qualche secondo: la partita si ferma, compare «Partita in pausa» e il QR si riapre. Sblocca o togli la modalità aereo: il telefono rientra nel suo posto, il riquadro si richiude e la partita riparte da sola.
+6. A 2 giocatori, con il solo telefono del Posto 2 collegato, avvia: deve comparire «Partita in pausa» con «Manca il telefono del Posto 1…» e la riga «Continua con la tastiera». Collega il Posto 1: riparte da sola. Rifai la prova e premi OK sul telefono del Posto 2: si continua con la tastiera per il giocatore 1.
+7. A 2 giocatori, scollega il telefono del Posto 2: la pausa dice «Manca il telefono del Posto 2…» e non c'è «Continua con la tastiera»; ricollegalo e la partita riparte.

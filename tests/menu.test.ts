@@ -8,6 +8,7 @@ import {
   menuSelect,
   menuUrl,
   newOverMenu,
+  newPauseMenu,
   newSetupMenu,
   qualityFromParam,
   surfaceFromParam,
@@ -131,6 +132,40 @@ test('menu: end-of-match screen offers Rigioca and Cambia impostazioni', () => {
   assert.equal(press(over, 'left', 'ok').command, 'to-setup');
   assert.equal(press(over, 'up', 'ok').command, 'to-setup');
   assert.equal(press(over, 'down', 'down', 'ok').command, 'rematch');
+});
+
+test('menu: pause screen when the slot-0 phone is missing offers the keyboard', () => {
+  const names: [string, string] = ['MARCO', 'GIULIA'];
+  const one = newPauseMenu(base, [0], names);
+  assert.equal(one.screen, 'pause');
+  assert.equal(one.title, 'Partita in pausa');
+  assert.ok(one.subtitle.includes('QR') && one.subtitle.includes('tastiera'));
+  assert.deepEqual(menuRows(one), [{ kind: 'action', id: 'keyboard', label: 'Continua con la tastiera' }]);
+  assert.equal(menuKey(one, 'ok').command, 'keyboard');
+  // Arrows do nothing on the pause screen.
+  assert.equal(menuKey(one, 'up').command, null);
+  assert.equal(menuKey(one, 'down').menu.row, 0);
+  assert.equal(menuKey(one, 'left').command, null);
+  assert.equal(menuKey(one, 'right').command, null);
+  // Two players, slot 0 missing: names in the text, keyboard continues for player 1.
+  const two = newPauseMenu({ ...base, players: 2 }, [0], names);
+  assert.ok(two.subtitle.includes('Posto 1') && two.subtitle.includes('MARCO'));
+  assert.equal(menuKey(two, 'ok').command, 'keyboard');
+});
+
+test('menu: pause screen without slot 0 only waits for the phone', () => {
+  const names: [string, string] = ['MARCO', 'GIULIA'];
+  const two: MenuChoices = { ...base, players: 2 };
+  const only1 = newPauseMenu(two, [1], names);
+  assert.ok(only1.subtitle.includes('Posto 2') && only1.subtitle.includes('GIULIA'));
+  const both = newPauseMenu(two, [0, 1], names);
+  assert.ok(both.subtitle.includes('due telefoni'));
+  for (const m of [only1, both]) {
+    assert.deepEqual(menuRows(m), []);
+    assert.equal(menuKey(m, 'ok').command, null);
+    assert.equal(menuKey(m, 'right').command, null);
+    assert.equal(menuSelect(m, 5).row, 0);
+  }
 });
 
 test('menu: keyboard codes map to menu keys; the key message is validated on the wire', () => {
