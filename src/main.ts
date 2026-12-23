@@ -120,10 +120,10 @@ const quality = createQualityControl(forcedQuality, (tier) => {
 });
 void isSurfaceName; // (type guard kept exported by the sim for callers)
 const keys = createKeyboard();
-const hud = createHud();
-const pairing = createPairing();
 // Two players: ?giocatori=2 — the far player (1) is a second human on phone slot 1 instead of the AI.
 const twoPlayer = query.get('giocatori') === '2';
+const hud = createHud(twoPlayer);
+const pairing = createPairing();
 if (twoPlayer) {
   const hint = document.querySelector<HTMLElement>('#hint');
   if (hint) hint.textContent = '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 vista · R replay';

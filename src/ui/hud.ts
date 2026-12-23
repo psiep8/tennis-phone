@@ -66,21 +66,26 @@ export function feedbackForMatchEvent(e: MatchEvent, me: Player = 0): Feedback |
 type SetColumn = { games: [number, number]; tiebreak: [number, number] | null; live: boolean };
 
 export const DEFAULT_NAMES: [string, string] = ['TU', 'AVVERSARIO'];
+export const TWO_PLAYER_NAMES: [string, string] = ['GIOCATORE 1', 'GIOCATORE 2'];
 export const NAME_MAX = 16; // longest scoreboard name kept (extra characters are cut)
 const NAME_LONG = 11; // above this length the name is shown in a smaller font
 
-/** Player names from the query string: "?nomi=MURRAY,WANDER" → uppercase, first two entries, defaults for missing ones. */
-export function scoreboardNames(search: string): [string, string] {
+/**
+ * Player names from the query string: "?nomi=MURRAY,WANDER" → uppercase, first two entries, defaults for missing ones.
+ * Defaults are TU / AVVERSARIO in a one-player match, GIOCATORE 1 / GIOCATORE 2 in a two-player match.
+ */
+export function scoreboardNames(search: string, twoPlayer = false): [string, string] {
   const raw = new URLSearchParams(search).get('nomi') ?? '';
   const parts = raw.split(',').map((p) => p.trim().toUpperCase().slice(0, NAME_MAX));
-  return [parts[0] || DEFAULT_NAMES[0], parts[1] || DEFAULT_NAMES[1]];
+  const def = twoPlayer ? TWO_PLAYER_NAMES : DEFAULT_NAMES;
+  return [parts[0] || def[0], parts[1] || def[1]];
 }
 
-export function createHud(): Hud {
+export function createHud(twoPlayer = false): Hud {
   const sbEl = document.querySelector<HTMLElement>('#scoreboard')!;
   const clockEl = document.querySelector<HTMLElement>('#sb-clock')!;
   const nameEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-name-0')!, document.querySelector<HTMLElement>('#sb-name-1')!];
-  const names = scoreboardNames(location.search);
+  const names = scoreboardNames(location.search, twoPlayer);
   for (const i of [0, 1] as const) {
     nameEls[i].textContent = names[i];
     nameEls[i].parentElement?.classList.toggle('long', names[i].length > NAME_LONG);
@@ -175,7 +180,9 @@ export function createHud(): Hud {
         rowEls[0].classList.toggle('serving', m.server === 0);
         rowEls[1].classList.toggle('serving', m.server === 1);
       }
-      const srv = `Servizio: ${s.score.server === 0 ? 'tu' : 'avv.'} · ${s.serveNumber}°`;
+      const srv = s.twoPlayer
+        ? `Servizio: ${names[s.score.server]} · ${s.serveNumber}°`
+        : `Servizio: ${s.score.server === 0 ? 'tu' : 'avv.'} · ${s.serveNumber}°`;
       if (srv !== lastServer) {
         lastServer = srv;
         serverEl.textContent = srv;
@@ -184,8 +191,8 @@ export function createHud(): Hud {
         lastSpeed = s.lastSpeedKmh;
         speedEl.textContent = s.lastSpeedKmh > 0 ? `${s.lastSpeedKmh} km/h` : '';
       }
-      // Serve timing bar: only while the human is about to serve.
-      const showBar = s.phase === 'serve' && s.score.server === 0;
+      // Serve timing bar: while a human is about to serve (in two-player mode both players serve by hand).
+      const showBar = s.phase === 'serve' && (s.score.server === 0 || s.twoPlayer);
       serveEl.classList.toggle('hidden', !showBar);
       if (showBar) {
         const pct = Math.round(Math.min(s.serveT / total, 1) * 1000) / 10;

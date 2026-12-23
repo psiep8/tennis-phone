@@ -194,7 +194,7 @@ export function createLink(handlers: LinkHandlers): PcLink {
         if (peer !== p) return;
         if (slots.length > 0) {
           const last = slots[slots.length - 1];
-          setStatus({ phones: slots.length, slot: last.slot, message: `Telefono collegato · Posto ${last.slot + 1}` });
+          setStatus({ phones: slots.length, slot: last.slot, message: `Un telefono si è scollegato · resta il Posto ${last.slot + 1}: inquadra di nuovo il QR per l'altro.` });
         } else {
           setStatus({ state: 'waiting', slot: null, phones: 0, message: 'Telefono scollegato. Inquadra di nuovo il QR.' });
         }

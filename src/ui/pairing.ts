@@ -27,6 +27,7 @@ export function createPairing(): Pairing {
 
   let lastUrl = '';
   let connected = false;
+  let lastPhones = 0; // phones connected on the previous update
   let userCollapsed = false;
   let collapseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -35,12 +36,26 @@ export function createPairing(): Pairing {
     toggle.setAttribute('aria-expanded', String(!collapsed));
   };
 
+  const stopFold = (): void => {
+    if (collapseTimer) clearTimeout(collapseTimer);
+    collapseTimer = null;
+  };
+
+  /** Show the panel (QR visible); foldAfter: hide it again into a pill after a short confirmation. */
+  const openPanel = (foldAfter: boolean): void => {
+    stopFold();
+    userCollapsed = false;
+    setCollapsed(false);
+    if (!foldAfter) return;
+    collapseTimer = setTimeout(() => {
+      collapseTimer = null;
+      if (!userCollapsed) setCollapsed(true);
+    }, 2200);
+  };
+
   const onClick = (): void => {
     const collapsed = root.classList.contains('collapsed');
-    if (collapseTimer) {
-      clearTimeout(collapseTimer);
-      collapseTimer = null;
-    }
+    stopFold();
     if (collapsed) {
       userCollapsed = false;
       setCollapsed(false);
@@ -72,33 +87,29 @@ export function createPairing(): Pairing {
       }
 
       const nowConnected = status.state === 'connected';
+      const count = nowConnected ? status.phones : 0;
       if (nowConnected && !connected) {
         // Just paired: show the confirmation for a moment, then fold the panel into a pill.
         connected = true;
-        userCollapsed = false;
-        setCollapsed(false);
         title.textContent = status.phones > 1 ? `${status.phones} telefoni collegati` : `Posto ${(status.slot ?? 0) + 1} collegato`;
-        collapseTimer = setTimeout(() => {
-          collapseTimer = null;
-          if (!userCollapsed) setCollapsed(true);
-        }, 2200);
+        openPanel(true);
       } else if (!nowConnected && connected) {
         // Phone lost: show the QR again so it can reconnect (the same phone gets its slot back).
         connected = false;
-        if (collapseTimer) {
-          clearTimeout(collapseTimer);
-          collapseTimer = null;
-        }
+        stopFold();
         title.textContent = 'Telefono';
         setCollapsed(false);
       } else if (nowConnected) {
         title.textContent = status.phones > 1 ? `${status.phones} telefoni collegati` : `Posto ${(status.slot ?? 0) + 1} collegato`;
+        // One of two phones dropped: keep the QR open until it comes back; when it is back, fold after a moment.
+        if (count < lastPhones) openPanel(false);
+        else if (count > lastPhones) openPanel(true);
       }
+      lastPhones = count;
     },
     dispose() {
       toggle.removeEventListener('click', onClick);
-      if (collapseTimer) clearTimeout(collapseTimer);
-      collapseTimer = null;
+      stopFold();
     },
   };
 }

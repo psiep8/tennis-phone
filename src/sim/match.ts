@@ -235,6 +235,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
 
   const incomingAi = s.lastHitBy === 0 && b.v.x > 0;
   const view1 = { ball: b, ballId: s.ballId, incoming: incomingAi, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces };
+  let p1Start = false; // player 1 starts a swing this step
   if (s.twoPlayer) {
     // Player 1 is a human: the autopilot moves the character, the second phone swings.
     s.ai.z = stepAutoMove(s.auto2, s.ai.z, 0, { ...view1, surface: s.surface }, dt, 1);
@@ -245,27 +246,20 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     if (input.p2?.swing && s.ai.swingT < 0) {
       s.ai.swingT = input.p2.swingLead ?? 0;
       s.aiShot = input.p2.shot ?? 'topspin';
-      s.aiStroke = chooseStroke({
-        serve: false,
-        ballY: b.p.y,
-        ballZ: s.ai.z - b.p.z, // character space: player 1 faces -x, so its right side is -z
-        bounces: s.bounces,
-        shot: s.aiShot,
-        backhand: 2,
-      });
+      p1Start = true;
     }
   } else {
-    const aiSwung = stepAi(s.ai, view1, tuningOf(s.difficulty), s.rng, dt, s.surface);
-    if (aiSwung) {
-      s.aiStroke = chooseStroke({
-        serve: false,
-        ballY: b.p.y,
-        ballZ: s.ai.z - b.p.z, // character space: the AI faces -x, so its right side is -z
-        bounces: s.bounces,
-        shot: 'topspin',
-        backhand: 2,
-      });
-    }
+    p1Start = stepAi(s.ai, view1, tuningOf(s.difficulty), s.rng, dt, s.surface);
+  }
+  if (p1Start) {
+    s.aiStroke = chooseStroke({
+      serve: false,
+      ballY: b.p.y,
+      ballZ: s.ai.z - b.p.z, // character space: the far player faces -x, so its right side is -z
+      bounces: s.bounces,
+      shot: s.aiShot, // the AI always plays topspin; player 1 uses the shot of his phone swing
+      backhand: 2,
+    });
   }
 
   const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
