@@ -32,6 +32,7 @@ import {
   type ReplayShot,
 } from './render/cameras.ts';
 import type { Mood } from './render/anim.ts';
+import { createGameAudio } from './audio/game-audio.ts';
 import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
@@ -46,6 +47,7 @@ if (!canvas) throw new Error('Canvas #game not found');
 const stage = createStage(canvas);
 const post = createPost(stage);
 const base = import.meta.env.BASE_URL;
+const audio = createGameAudio(base);
 const query = new URLSearchParams(location.search);
 // Court surface: ?superficie=terra|erba|indoor|outdoor (default outdoor cement).
 const surfaceParam = (query.get('superficie') ?? '').toLowerCase();
@@ -218,6 +220,8 @@ let pendingShot: SwingType = 'topspin';
 let stateSentAt = -Infinity;
 // Character moods after a point: the character only follows what the sim decided.
 let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none', t: 0 };
+let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer size
+let lastPz = match.playerZ; // previous player z, for footsteps
 
 const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
   const t = scoreTexts(match);
@@ -227,7 +231,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
     cam: {
       setCamMode, startReplay, stopReplay,
@@ -289,9 +293,19 @@ stage.renderer.setAnimationLoop(() => {
   const events: MatchEvent[] = drainMatchEvents(match);
   let autoReplay = false;
   for (const e of events) {
-    if (e.type === 'point') {
+    if (e.type === 'hit') {
+      rallyHits++;
+      audio.hit(e.serve ? 'serve' : e.by === 0 ? match.swingShot : 'topspin', e.label, e.by === 0);
+    } else if (e.type === 'call') {
+      if (e.kind === 'let') audio.net('cord');
+      else if (e.kind === 'net') audio.net('body');
+    } else if (e.type === 'point') {
       moods = { player: e.winner === 0 ? 'celebrate' : 'down', ai: e.winner === 1 ? 'celebrate' : 'down', t: match.t };
       autoReplay = true;
+      audio.cheer(rallyHits >= 6 ? 2 : rallyHits >= 3 ? 1 : 0);
+      rallyHits = 0;
+    } else if (e.type === 'game' || e.type === 'set' || e.type === 'match') {
+      audio.cheer(2);
     }
   }
   // Every point is shown again in slow motion; the replay ends on its own or as soon as the player swings again.
@@ -337,6 +351,8 @@ stage.renderer.setAnimationLoop(() => {
     const bz = pb.p.z + (ball.p.z - pb.p.z) * alpha;
     ballView.update(bx, by, bz);
     fx.update({ x: bx, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
+    // Bounce sound: same condition the effects use to launch the bounce debris.
+    if (pb.v.y < -0.6 && ball.v.y > 0.05 && pb.p.y <= 0.45 && ball.p.y <= 0.2) audio.bounce(surface, Math.min(1.5, -pb.v.y / 9));
     playerView.update({
       t: match.t,
       z: match.playerZ,
@@ -361,6 +377,11 @@ stage.renderer.setAnimationLoop(() => {
     });
     applyCamera(stage.camera, camMode, { playerZ: match.playerZ, ball: ball.p });
   }
+
+  // Footsteps follow the human player's real speed; crowd murmur follows the phase and the rally length.
+  const pSpeed = frameDt > 0 ? Math.abs(match.playerZ - lastPz) / frameDt : 0;
+  lastPz = match.playerZ;
+  audio.tick(frameDt, { phase: match.phase, rally: rallyHits, speed: pSpeed, surface });
 
   hud.onEvents(events);
   hud.update(match);

@@ -245,6 +245,10 @@ Tutti CC BY 4.0, ottimizzati con `optg.mjs` (texture WebP 1024, semplificazione 
 
 Cartelli a bordo campo: disegnati in codice su canvas (`TENNIS`, `FAIR PLAY`), nessun marchio. Scaricati e scartati: Cafe umbrella with chairs (myhalchuk2000, https://sketchfab.com/3d-models/59328da272ba4aa1b814cd704047cc7d — bounding box nulla, modello rotto), CitrusTV Camera Model (gbradbury99, https://sketchfab.com/3d-models/c59303dfc78f480cbf10c2eceb825f20 — scansione con lastra di muro), Patio Umbrella (Andreea.Radion, https://sketchfab.com/3d-models/53f6b514220a4a6ea055c31e56ea4290 — 581 k facce, scartato per l'ombrellone bianco più pulito), Parasol Open Close (Sungebob, https://sketchfab.com/3d-models/8a7e221fcc434c2e8013a6466878a59b — aperto e chiuso insieme).
 
+## Audio
+
+Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 34 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, mormorio del pubblico e tre applausi. Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
+
 ## Libreria condivisa
 
 `three.js` (MIT) e i suoi addon (`GLTFLoader`). Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
