@@ -41,7 +41,7 @@ import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type Men
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
-import { NET, PLAYER, QUALITY } from './config.ts';
+import { MATCH, NET, PLAYER, QUALITY } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -257,7 +257,7 @@ let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none',
 let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer size
 let lastPz = match.playerZ; // previous player z, for footsteps
 let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player mode
-let paused = false; // TV menu open: the match waits
+// The match waits while the TV menu is open (menuView.open).
 let overAt = -1; // PC clock time when the end-of-match screen opens (after celebration and slow-motion replay)
 
 // Score and feedback for the phones. In two-player mode slot 0 reads for player 0 and slot 1 for player 1.
@@ -273,7 +273,9 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none', second?: { 
 };
 
 // ---- TV menu: setup at start (skipped with ?avvio=1) and choice at the end of the match ----
-const OVER_MENU_DELAY = 5200; // ms after the match event: lets the celebration and the slow-motion replay play
+// ms after the match event: lets the celebration and the slow-motion replay play, then stops the match before
+// the sim's own restart (MATCH.overPause) and opens the end-of-match screen.
+const OVER_MENU_DELAY = MATCH.overPause * 1000 - 800;
 
 /** Choices the game is playing with right now (quality may also change with the Q key or the button). */
 function currentChoices(): MenuChoices {
@@ -322,29 +324,24 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
   }
   resetMatch(use);
   menuView.close();
-  paused = false;
 }
 
 /** End of the match: the replay has played; now offer "Rigioca" on the TV (OK on the phone restarts). */
 function openOverMenu(): void {
   overAt = -1;
   stopReplay();
-  paused = true;
   const winner = match.score.winner ?? 0;
   const names = scoreboardNames(location.search, twoPlayer);
   const title = winner === 0 && !twoPlayer ? 'Hai vinto!' : `Ha vinto ${names[winner]}`;
   menuView.openOver(currentChoices(), title);
 }
 
-if (query.get('avvio') !== '1') {
-  // Start menu: the court is ready behind it, the match waits for "Inizia a giocare".
-  paused = true;
-  menuView.openSetup(startChoices);
-}
+// Start menu (skipped with ?avvio=1): the court is ready behind it and the match waits for "Inizia a giocare".
+if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, twoPlayer, menu: menuView,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing at the current time).
     swing: (slot: number, shot: SwingType = 'topspin') => phoneSwings.push({ slot, t: nowMs(), shot, power: 0.8, direction: 0, elevation: 0 }),
@@ -355,6 +352,8 @@ if (import.meta.env.DEV) {
       hist: () => histN,
     },
   });
+  // Live mirror for debugging: twoPlayer changes when the TV menu switches mode in place.
+  Object.defineProperty(window, 'twoPlayer', { get: () => twoPlayer, configurable: true });
 }
 
 stage.renderer.setAnimationLoop(() => {
@@ -363,7 +362,7 @@ stage.renderer.setAnimationLoop(() => {
   quality.tick(frameDt);
   const frameWall = nowMs();
   const keyShot = keys.consumeSwing(); // read also in the menu, so a key pressed there does not swing later
-  if (paused) {
+  if (menuView.open) {
     phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped
   } else {
     if (keyShot) {

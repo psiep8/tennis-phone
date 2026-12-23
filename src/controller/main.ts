@@ -3,7 +3,7 @@
 import './style.css';
 import { SWING } from '../config.ts';
 import { nowMs } from '../net/clock.ts';
-import { MENU_KEYS, type MenuKey, type StateMessage, type Tone } from '../net/protocol.ts';
+import type { MenuKey, StateMessage, Tone } from '../net/protocol.ts';
 import { createPhoneLink, type PhoneLink, type PhoneStatus } from '../net/phone.ts';
 import { SwingDetector, swipeSwing, type MotionSample, type SwingEvent } from './swing.ts';
 import { listenMotion, requestMotionPermission, type MotionListener } from './sensors.ts';
@@ -273,10 +273,9 @@ gestureEl.addEventListener('pointercancel', () => {
 // --- Buttons and debug tools ---
 tvPadEl.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-key]');
-  if (!btn) return;
+  if (!btn || !link) return; // the pad only works while the phone is connected to the PC
   unlockSound();
-  const key = btn.dataset.key as MenuKey;
-  if ((MENU_KEYS as readonly string[]).includes(key)) link?.sendKey(key);
+  link.sendKey(btn.dataset.key as MenuKey);
   vibrate(10);
   beep(600, 25, 0.05);
 });

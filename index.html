@@ -40,22 +40,23 @@
         <button type="button" id="quality-btn" class="quality" title="Qualità grafica (tasto Q)">Qualità: auto</button>
       </div>
       <div id="replay-banner" aria-live="off"><span id="replay-dot"></span>REPLAY <b>×0,35</b> · <span id="replay-shot"></span></div>
-      <section id="pair" data-state="starting" aria-label="Collegamento telefono">
-        <button id="pair-toggle" type="button" aria-expanded="true">
-          <span id="pair-dot" aria-hidden="true"></span>
-          <span id="pair-title">Telefono</span>
-        </button>
-        <div id="pair-body">
-          <div class="pair-wait">
-            <canvas id="qr" width="200" height="200" aria-label="Codice QR per collegare il telefono"></canvas>
-            <p class="pair-step">Inquadra il QR con la fotocamera del telefono, poi tocca «Attiva i sensori».</p>
-            <p id="pair-code">Codice <strong id="pair-code-value">—</strong></p>
-            <p id="pair-url"></p>
-          </div>
-          <p id="pair-status" aria-live="polite">Avvio…</p>
-        </div>
-      </section>
     </div>
+    <!-- Pairing panel outside #hud: #hud is fixed and would trap it below the TV menu. -->
+    <section id="pair" data-state="starting" aria-label="Collegamento telefono">
+      <button id="pair-toggle" type="button" aria-expanded="true">
+        <span id="pair-dot" aria-hidden="true"></span>
+        <span id="pair-title">Telefono</span>
+      </button>
+      <div id="pair-body">
+        <div class="pair-wait">
+          <canvas id="qr" width="200" height="200" aria-label="Codice QR per collegare il telefono"></canvas>
+          <p class="pair-step">Inquadra il QR con la fotocamera del telefono, poi tocca «Attiva i sensori».</p>
+          <p id="pair-code">Codice <strong id="pair-code-value">—</strong></p>
+          <p id="pair-url"></p>
+        </div>
+        <p id="pair-status" aria-live="polite">Avvio…</p>
+      </div>
+    </section>
     <section id="menu" hidden aria-label="Menu partita"></section>
     <script type="module" src="/src/main.ts"></script>
   </body>

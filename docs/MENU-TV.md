@@ -23,7 +23,9 @@ Se il campo non cambia, la partita riparte subito senza ricaricare la pagina (st
 
 - **Tastiera del PC**: ▲ ▼ spostano, ◀ ▶ cambiano, Invio conferma. Su una voce ✔ (Invio) conferma e passa alla riga dopo; su «Inizia a giocare» Invio (o ▶) avvia.
 - **Mouse**: clic sulla riga per sceglierla, sulle frecce ◀ ▶ per cambiare, sulle scritte verdi per confermare.
-- **Telefono**: il riquadro **Menu TV** nella pagina del telefono (sotto il punteggio) ha i cinque tasti ▲ ▼ ◀ ▶ OK. Mandano lo stesso comando della tastiera: si può quindi rigiocare o cambiare impostazioni senza toccare il computer. Il tasto OK manda anche una piccola vibrazione.
+- **Telefono**: il riquadro **Menu TV** nella pagina del telefono (sotto il punteggio) ha i cinque tasti ▲ ▼ ◀ ▶ OK. Mandano lo stesso comando della tastiera: si può quindi rigiocare o cambiare impostazioni senza toccare il computer. Il riquadro funziona quando il telefono è collegato al PC; ogni tasto dà una piccola vibrazione e un bip.
+
+Il riquadro del QR resta **sopra** il menu: si può inquadrare il codice (o riaprire il QR toccando «Telefono» in alto a destra) con il menu aperto, sia all'avvio sia a fine partita. Dopo un cambio di superficie la pagina si ricarica e i telefoni vanno ricollegati con il nuovo QR.
 
 ## A fine partita
 
@@ -55,8 +57,9 @@ Se il campo non cambia, la partita riparte subito senza ricaricare la pagina (st
 
 ## Prove da fare (TV e telefono veri)
 
-1. Apri il gioco sul PC: compare il menu, la partita è ferma. Con le frecce e Invio scegli 2 giocatori, difficoltà (torna a 1 giocatore per provarla), superficie Terra e qualità; premi «Inizia a giocare»: la pagina si ricarica, il menu non compare e si gioca sulla terra.
-2. Torna all'indirizzo senza `avvio=1`, ricarica: il menu compare con le scelte di prima. Scegli «Alta» e avvia senza cambiare campo: nessuna ricarica, la partita parte.
-3. Collega il telefono, premi ▲ ▼ ◀ ▶ OK sul riquadro «Menu TV»: il riquadro sul PC si muove come con la tastiera. OK su «Inizia a giocare» fa partire la partita.
-4. Gioca una partita corta fino alla fine: dopo il replay compare «Ha vinto …»; premi OK sul telefono su «Rigioca»: si rigioca subito, senza toccare il computer.
-5. Rifai la fine partita e scegli «Cambia impostazioni» col telefono: torna il menu all'avvio con le scelte appena usate.
+1. Apri il gioco sulla TV/PC: compare il menu, la partita è ferma, e il QR resta visibile a destra. Con il telefono inquadra il QR e tocca «Attiva i sensori»: il telefono si collega mentre il menu è ancora aperto.
+2. Con le frecce e Invio (o coi tasti del telefono) scegli 2 giocatori, difficoltà (torna a 1 giocatore per provarla), superficie Terra e qualità; premi «Inizia a giocare»: la pagina si ricarica, il menu non compare e si gioca sulla terra. Il telefono va ricollegato col nuovo QR.
+3. Torna all'indirizzo senza `avvio=1`, ricarica: il menu compare con le scelte di prima. Scegli «Alta» e avvia senza cambiare campo: nessuna ricarica, la partita parte e il telefono resta collegato.
+4. Collega il telefono, premi ▲ ▼ ◀ ▶ OK sul riquadro «Menu TV»: il riquadro sulla TV si muove come con la tastiera. OK su «Inizia a giocare» fa partire la partita.
+5. Gioca una partita corta fino alla fine: dopo la festa e il replay compare «Ha vinto …»; premi OK sul telefono su «Rigioca»: si rigioca subito, senza toccare il computer.
+6. Rifai la fine partita e scegli «Cambia impostazioni» col telefono: torna il menu all'avvio con le scelte appena usate.
