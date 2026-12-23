@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { VENUES, venueFor, type SideName } from '../src/render/venues/index.ts';
 import { INNER, loop, ovalPoint, type E } from '../src/render/bowlPlan.ts';
 import { applyReplayCamera } from '../src/render/cameras.ts';
+import { seatGeometry } from '../src/render/seat.ts';
+import { tube } from '../src/render/bowlSweep.ts';
+import { ATLAS, CARD } from '../src/render/crowd.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
 const SIDES: SideName[] = ['near', 'far', 'left', 'right'];
@@ -73,4 +76,46 @@ test('replay venue camera: default orbit for small bowls, wider orbit from the v
   const d1 = Math.hypot(cam.position.x + 1.5, cam.position.z);
   assert.ok(Math.abs(d1 - ov.r) < 1e-6, 'overview radius');
   assert.ok(cam.position.y > 25, 'overview above the roof');
+});
+
+test('molded seat: real seat size, raised on the step, smooth indexed shell with thickness', () => {
+  const g = seatGeometry();
+  assert.ok(g.index && g.index.count > 0, 'indexed geometry');
+  const tris = g.index.count / 3;
+  assert.ok(tris >= 100 && tris <= 200, `triangles per seat (${tris}) stay in budget`);
+  g.computeBoundingBox();
+  const b = g.boundingBox!;
+  assert.ok(b.max.x - b.min.x > 0.4 && b.max.x - b.min.x < 0.5, 'seat width ~0.46 m');
+  assert.ok(b.max.y > 0.8 && b.max.y < 0.95, 'backrest top ~0.86 m above the step');
+  assert.ok(b.min.y > 0.35, 'seat pan raised on its steel beam');
+  assert.ok(b.max.z - b.min.z > 0.42 && b.max.z - b.min.z < 0.6, 'pan and backrest depth');
+  const pos = g.attributes.position!;
+  for (let i = 0; i < pos.count; i++) assert.ok(Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i)));
+  const nrm = g.attributes.normal!;
+  for (let i = 0; i < nrm.count; i++) {
+    const len = Math.hypot(nrm.getX(i), nrm.getY(i), nrm.getZ(i));
+    assert.ok(Math.abs(len - 1) < 0.01, 'unit normals');
+  }
+});
+
+test('steel tube sweep: closed ring of quads round the axis, zero length adds nothing', () => {
+  const out: number[] = [];
+  tube(out, [0, 0, 0], [2, 0, 0], 0.03, 8);
+  assert.equal(out.length, 8 * 6 * 3, '8 sides, 2 triangles each');
+  for (const v of out) assert.ok(Number.isFinite(v));
+  const empty: number[] = [];
+  tube(empty, [1, 1, 1], [1, 1, 1], 0.03);
+  assert.equal(empty.length, 0);
+});
+
+test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its style only', () => {
+  assert.equal(ATLAS.cols * ATLAS.rows, ATLAS.cells);
+  assert.equal(ATLAS.cells, 12);
+  assert.ok(CARD.w > 0.6 && CARD.h > 1.2 && CARD.drop > 0.3, 'seated scan cards keep real proportions');
+  assert.equal(VENUES.hard.style.led, true);
+  assert.equal(VENUES.hard.style.glassRail, true);
+  for (const s of ['clay', 'grass', 'indoor'] as const) {
+    assert.ok(!VENUES[s].style.led, `${s}: printed boards`);
+    assert.ok(!VENUES[s].style.glassRail, `${s}: steel tube railings`);
+  }
 });

@@ -2,8 +2,11 @@
 // on a tripod, two ball kids and neutral boards with generic words (no brands). Models from Sketchfab, CC BY 4.0
 // (see assets/CREDITS.md); the boards are drawn here on a canvas.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { SurfaceName } from '../sim/ball.ts';
+import { drawAdPanel, panelMaterial } from './ads.ts';
+import { venueFor } from './venues/index.ts';
 
 type G = { scene: THREE.Group } | null;
 type At = { x: number; z: number; yaw: number };
@@ -138,40 +141,31 @@ function place(parent: THREE.Group, proto: THREE.Group | null, name: Prop, a: At
   parent.add(o);
 }
 
-/** A neutral perimeter board: green panel with a generic word (no brands) on two legs, facing +z before rotation. */
-function makeBoard(parent: THREE.Group, text: string, bg: string, a: At, i: number): void {
+/** A perimeter ad board: dark cabinet on two A-frame feet, sponsor face painted by ads.ts (LED at night venues). */
+function makeBoard(parent: THREE.Group, text: string, bg: string, led: boolean, variant: number, a: At, i: number): void {
   const cv = document.createElement('canvas');
-  cv.width = 512;
-  cv.height = 192;
+  cv.width = 768;
+  cv.height = 288;
   const g = cv.getContext('2d')!;
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 512, 192);
-  g.fillStyle = 'rgba(255,255,255,0.14)';
-  g.fillRect(0, 0, 512, 64);
-  g.strokeStyle = '#f4f1e6';
-  g.lineWidth = 10;
-  g.strokeRect(14, 14, 484, 164);
-  g.fillStyle = '#f4f1e6';
-  g.font = 'bold 88px Arial, Helvetica, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text, 256, 102);
+  drawAdPanel(g, 0, 0, 768, 288, text, bg, variant, led);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const body = new THREE.MeshStandardMaterial({ color: 0x1d2a24, roughness: 0.8 });
-  const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0 });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.64, 0.06), body);
-  board.position.y = 0.64;
-  const grp = new THREE.Group();
-  grp.add(board);
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.64), face);
-  front.position.set(0, 0.64, 0.031);
-  grp.add(front);
+  tex.anisotropy = 4;
+  const body = new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.55, metalness: 0.45 });
+  const W = 1.7;
+  const H = 0.64;
+  const yC = 0.6; // board centre height (m)
+  const parts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(W + 0.06, H + 0.06, 0.07).translate(0, yC, -0.01)];
   for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.06), body);
-    leg.position.set(s * 0.66, 0.31, 0);
-    grp.add(leg);
+    parts.push(new THREE.BoxGeometry(0.07, yC - 0.05, 0.07).translate(s * (W / 2 - 0.2), (yC - 0.05) / 2, -0.03));
+    parts.push(new THREE.BoxGeometry(0.09, 0.04, 0.52).translate(s * (W / 2 - 0.2), 0.02, -0.02));
   }
+  const grp = new THREE.Group();
+  const frame = new THREE.Mesh(mergeGeometries(parts)!, body);
+  grp.add(frame);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(W, H), panelMaterial(tex, led, 0.7));
+  front.position.set(0, yC, 0.029);
+  grp.add(front);
   grp.traverse((n) => {
     const m = n as THREE.Mesh;
     if (m.isMesh) {
@@ -216,10 +210,11 @@ export async function dressCourtside(court: THREE.Group, base: string, surface: 
     const h = group.getObjectByName(`courtProp-${k}-0`);
     if (h) h.rotation.y = Math.atan2(-a.x, -a.z);
   }
-  const texts: [string, string][] = [
-    ['TENNIS', '#1f6f4a'],
-    ['FAIR PLAY', '#24557f'],
-  ];
-  lay.boards.forEach((a, i) => makeBoard(group, texts[i]![0], texts[i]![1], a, i));
+  const st = venueFor(surface).style;
+  const led = st.led ?? false;
+  lay.boards.forEach((a, i) => {
+    const b = st.banners[(i + 1) % st.banners.length]!;
+    makeBoard(group, b[0], b[1], led, i + 1, a, i); // variants 1 and 2: slant band, ring emblem
+  });
   court.add(group);
 }

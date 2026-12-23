@@ -1,5 +1,6 @@
-// Audience extras (tennis-stadiums skill): the low-tier card crowd (one InstancedMesh of coloured person
-// silhouettes on the seats) and the cheer reaction when a point ends (cheap jump of people and cards).
+// Audience extras (tennis-stadiums skill): photo impostor crowd cards (one InstancedMesh whose texture cells
+// are real seated scans baked into an atlas) filling the seats, and the cheer reaction when a point ends.
+// If the atlas is not available the cards fall back to plain coloured silhouettes.
 import * as THREE from 'three';
 import { QUALITY } from '../config.ts';
 import type { QualityTier } from './quality.ts';
@@ -8,6 +9,11 @@ import type { Slot } from './stands.ts';
 const CHEER_DELAY = 0.18; // spread of the start times inside a cheer (s)
 const CHEER_DUR = 0.9; // one person's jump lasts this long (s)
 const CHEER_AMP = 0.2; // jump height of a full cheer (m)
+
+/** Photo atlas baked from the four seated scans (three-quarter left, front, three-quarter right): 4 x 3 cells. */
+export const ATLAS = { file: 'models/crowd/atlas.webp', cols: 4, rows: 3, cells: 12 };
+/** Card size in metres: the seated scans are 1.36 m tall with feet 0.44 m below the seat step (hidden by the riser). */
+export const CARD = { w: 0.8, h: 1.36, drop: 0.44 };
 
 /** Height of a jump `t` seconds after the person started cheering (0 before and after). */
 export function cheerJump(t: number): number {
@@ -46,28 +52,58 @@ const CARD_COLORS = [
   0xb7c4d2, 0x9c3f58, 0xefe9dc, 0x2f6f8f,
 ];
 
-// A seated spectator's head sits about 0.2 m above the step (the card base is lifted in the geometry).
+// A seated silhouette's head sits about 0.2 m above the step (the card base is lifted in the geometry).
 const CARD_LIFT = 0.2;
 
 export type Crowd = {
-  mesh: THREE.InstancedMesh; // card crowd, shown only on the low tier
+  mesh: THREE.InstancedMesh; // crowd cards
   setQuality(tier: QualityTier): void;
   cheer(strength: number): void;
   update(dt: number): void;
 };
 
-export function createCrowd(real: THREE.Group, people: THREE.Object3D[], slots: Slot[], rnd: () => number, tier: QualityTier): Crowd {
-  // Seats taken by scanned 3D people get no card; every other seat gets a coloured card spectator.
+export function createCrowd(
+  real: THREE.Group,
+  people: THREE.Object3D[],
+  slots: Slot[],
+  rnd: () => number,
+  tier: QualityTier,
+  photo: THREE.Texture | null = null,
+): Crowd {
+  // Seats taken by scanned 3D people get no card; every other seat gets a card spectator.
   const free = slots.filter((s) => !s.taken);
   const maxCards = [QUALITY.bassa.crowdCount, QUALITY.media.crowdCount, QUALITY.alta.crowdCount].reduce((a, b) => Math.max(a, b), 0);
   const n = Math.min(free.length, maxCards);
-  const geo = new THREE.PlaneGeometry(0.5, 0.76);
-  geo.translate(0, 0.38 + CARD_LIFT, 0);
-  const cards = new THREE.InstancedMesh(
-    geo,
-    new THREE.MeshBasicMaterial({ map: cardTexture(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }),
-    Math.max(1, n),
-  );
+  const usePhoto = photo !== null;
+  let geo: THREE.BufferGeometry;
+  let mat: THREE.MeshBasicMaterial;
+  const cells = usePhoto ? new Float32Array(n) : null;
+  if (usePhoto) {
+    geo = new THREE.PlaneGeometry(CARD.w, CARD.h);
+    geo.translate(0, CARD.h / 2 - CARD.drop, 0);
+    mat = new THREE.MeshBasicMaterial({ map: photo, alphaTest: 0.35, side: THREE.DoubleSide });
+    const cols = ATLAS.cols.toFixed(1);
+    const rows = ATLAS.rows.toFixed(1);
+    const lastRow = (ATLAS.rows - 1).toFixed(1);
+    // Each instance picks one atlas cell: patch the map UV once for all cards (one draw call).
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aCell;')
+        .replace(
+          '#include <uv_vertex>',
+          `#include <uv_vertex>
+          float crowdCol = mod( aCell, ${cols} );
+          float crowdRow = floor( aCell / ${cols} );
+          vMapUv = vec2( ( crowdCol + uv.x ) / ${cols}, ( ${lastRow} - crowdRow + uv.y ) / ${rows} );`,
+        );
+    };
+    mat.customProgramCacheKey = () => 'crowd-photo-atlas';
+  } else {
+    geo = new THREE.PlaneGeometry(0.5, 0.76);
+    geo.translate(0, 0.38 + CARD_LIFT, 0);
+    mat = new THREE.MeshBasicMaterial({ map: cardTexture(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+  }
+  const cards = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
   const base: { x: number; y: number; z: number; face: number; k: number }[] = [];
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
@@ -78,9 +114,18 @@ export function createCrowd(real: THREE.Group, people: THREE.Object3D[], slots: 
   const step = free.length / Math.max(1, n);
   for (let i = 0; i < n; i++) {
     const s = free[Math.floor(i * step) % free.length]!;
-    base.push({ x: s.x, y: s.y, z: s.z, face: s.face, k: 0.86 + rnd() * 0.24 });
-    cards.setColorAt(i, C.setHex(CARD_COLORS[Math.floor(rnd() * CARD_COLORS.length)]!));
+    const child = usePhoto && rnd() < 0.055; // a few children between the adults
+    const k = child ? 0.68 + rnd() * 0.06 : 0.9 + rnd() * 0.14;
+    base.push({ x: s.x, y: s.y, z: s.z, face: s.face + (rnd() - 0.5) * 0.16, k });
+    if (cells) cells[i] = Math.floor(rnd() * ATLAS.cells);
+    if (usePhoto) {
+      const b = 0.8 + rnd() * 0.2;
+      cards.setColorAt(i, C.setRGB(b * (0.97 + rnd() * 0.06), b * (0.97 + rnd() * 0.06), b * (0.94 + rnd() * 0.08)));
+    } else {
+      cards.setColorAt(i, C.setHex(CARD_COLORS[Math.floor(rnd() * CARD_COLORS.length)]!));
+    }
   }
+  if (cells) geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 1));
   cards.count = n;
   if (cards.instanceColor) cards.instanceColor.needsUpdate = true;
   cards.castShadow = false;
@@ -101,6 +146,7 @@ export function createCrowd(real: THREE.Group, people: THREE.Object3D[], slots: 
     cards.instanceMatrix.needsUpdate = true;
   };
   writeCards(-1, 0);
+  cards.computeBoundingSphere(); // over the placed instances, so the whole crowd culls as one sphere
 
   let cheerT = -1;
   let amp = 1;

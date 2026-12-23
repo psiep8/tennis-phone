@@ -17,13 +17,15 @@ export type Side = {
 
 export type Style = {
   concrete: number; // terraces
-  rail: number; // railings and front rails
+  rail: number; // steel railings, handrails, seat beams and wall trim
   roof?: number; // roof colour (default steel grey)
   seats: [number, number][]; // seat colour, weight
   banners: [string, string][]; // text, background colour of the front-wall ad boards
   flags: number[];
   fascia?: number; // wall height between two tiers (m)
   setback?: number; // concourse depth between two tiers (m)
+  led?: boolean; // ad boards are LED panels (dot matrix and glow at night)
+  glassRail?: boolean; // glass balustrades with steel handrails on the tier fronts
 };
 
 export type VenueSpec = {

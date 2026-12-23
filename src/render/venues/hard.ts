@@ -15,8 +15,10 @@ export const HARD: VenueSpec = {
   landmarks: ['floodlights', 'screen', 'skyline'],
   style: {
     concrete: 0xb6c0ca,
-    rail: 0xe9eef3,
+    rail: 0xc2ccd7,
     roof: 0x76879b,
+    led: true,
+    glassRail: true,
     seats: [[0x2f6fc4, 0.5], [0x38a3cf, 0.16], [0xf2c130, 0.14], [0xdfe5ec, 0.2]],
     banners: [['TENNIS PHONE', '#1f417e'], ['FAIR PLAY', '#2a7f9e'], ['GRANDE CATINO', '#d99a1e'], ['MATCH', '#24506b']],
     flags: [0x2f6fc4, 0xf2c130, 0xdfe5ec, 0x1f417e],

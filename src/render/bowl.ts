@@ -1,11 +1,14 @@
 // One parametric builder for every stadium (MD 3.2): it reads a VenueSpec (descriptions in venues/) and builds
-// the bowl: terraces per side (rows, tiers, rise), fascia walls, railings, seats, ad boards, flags, the
-// cantilever roof, and reports where the landmark pieces go. Same builder for all four venues.
+// the bowl: terraces per side (rows, tiers, rise), fascia walls, glass or steel railings, molded seats on steel
+// beams, ad boards, flags, the cantilever roof, and reports where the landmark pieces go. Same builder for all venues.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INNER, OVAL_SPLIT, loop, ovalPoint, type E } from './bowlPlan.ts';
 import { band, box, quad, tread, type Pts } from './bowlSweep.ts';
 import { cantileverRoof, roofMaterial } from './bowlRoof.ts';
+import { addBanners } from './ads.ts';
+import { addFlags } from './flags.ts';
+import { addTierRail } from './rails.ts';
+import { seatGeometry } from './seat.ts';
 import type { SideName, VenueSpec } from './venues/types.ts';
 
 export type Slot = { x: number; y: number; z: number; face: number; piece: string; taken?: boolean };
@@ -22,6 +25,7 @@ const TREAD = 0.85; // step depth (m)
 const SEAT_PITCH = 0.52;
 const AISLE_EVERY = 13;
 const WALL_UP = 1.05; // back wall above the last row (m)
+const SEAT_BACK = 0.16; // steel seat beam sits this far behind the seat centre (m)
 
 type Tier = { base: number; y: number; rows: number; rise: number; top: number };
 
@@ -31,10 +35,6 @@ function seeded(seed: number): () => number {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 4294967296;
   };
-}
-
-function hex(c: number): string {
-  return `#${c.toString(16).padStart(6, '0')}`;
 }
 
 function planTiers(spec: VenueSpec, fascia: number, setback: number): Record<SideName, Tier[]> {
@@ -68,142 +68,19 @@ function addMesh(court: THREE.Group, pts: Pts, mat: THREE.Material, name: string
   return m;
 }
 
-/** Front-wall ad boards: one strip round the front wall, generic words repeated along it. */
-function addBanners(court: THREE.Group, spec: VenueSpec, wallH: number): void {
-  const n = spec.style.banners.length;
-  const cv = document.createElement('canvas');
-  cv.width = 1024;
-  cv.height = 128;
-  const g = cv.getContext('2d')!;
-  spec.style.banners.forEach(([text, bg], i) => {
-    const w = 1024 / n;
-    const light = bg === '#f1e5d2' || bg === '#f2f1e8';
-    g.fillStyle = bg;
-    g.fillRect(i * w, 0, w, 128);
-    g.fillStyle = light ? '#24352b' : '#f4f1e6';
-    g.font = 'bold 56px Arial, Helvetica, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, i * w + w / 2, 68, w - 24);
-    g.fillRect(i * w + w - 4, 0, 4, 128); // panel divider
-  });
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  const es = loop(spec.plan, -0.03);
-  const total = es.reduce((s, e) => s + e.len, 0);
-  const blocks = Math.max(1, Math.round(total / (2.5 * n)));
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const y0 = 0.03;
-  const y1 = wallH - 0.03;
-  for (const e of es) {
-    // Text must read left to right for a viewer on the court: u grows along the viewer's right.
-    const flip = (e.bz - e.az) * e.nx - (e.bx - e.ax) * e.nz > 0;
-    const uA = (e.at / total) * blocks;
-    const uB = ((e.at + e.len) / total) * blocks;
-    const [u0, u1] = flip ? [uA, uB] : [uB, uA];
-    pos.push(e.ax, y0, e.az, e.bx, y0, e.bz, e.bx, y1, e.bz, e.ax, y0, e.az, e.bx, y1, e.bz, e.ax, y1, e.az);
-    uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.computeVertexNormals();
-  const strip = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0 }));
-  strip.name = 'bowl-banners';
-  strip.receiveShadow = true;
-  court.add(strip);
-}
-
-/** Small waving flags (two-colour bands, not real flags) on poles along the top of the bowl; one mesh, one atlas. */
-function addFlags(court: THREE.Group, spec: VenueSpec, backOff: number, yBase: number, rnd: () => number): void {
-  const colors = spec.style.flags;
-  if (colors.length === 0) return;
-  const n = colors.length;
-  const cv = document.createElement('canvas');
-  cv.width = 64 * n;
-  cv.height = 40;
-  const g = cv.getContext('2d')!;
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = hex(colors[i]!);
-    g.fillRect(i * 64, 0, 64, 40);
-    g.fillStyle = hex(colors[(i + 1) % n]!);
-    g.fillRect(i * 64, 13, 64, 14);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const es = loop(spec.plan, backOff + 0.15);
-  const spots: { x: number; z: number; tx: number; tz: number }[] = [];
-  const push = (e: E, t: number) => {
-    const tx = (e.bx - e.ax) / e.len;
-    const tz = (e.bz - e.az) / e.len;
-    spots.push({ x: e.ax + (e.bx - e.ax) * t, z: e.az + (e.bz - e.az) * t, tx, tz });
-  };
-  if (spec.plan === 'oval') {
-    // One pole every ~7.5 m on the tall arc only: none between the cameras and the court.
-    let next = 4.5;
-    for (const e of es) {
-      if (e.side === 'near') {
-        next = Math.max(next, e.at + e.len + 4.5);
-        continue;
-      }
-      while (next < e.at + e.len) {
-        push(e, (next - e.at) / e.len);
-        next += 7.5;
-      }
-    }
-  } else {
-    for (const idx of [0, 2, 6]) {
-      const e = es[idx]!;
-      const count = Math.max(3, Math.round(e.len / 7));
-      for (let i = 0; i < count; i++) push(e, (i + 0.5) / count);
-    }
-  }
-  const poles: Pts = [];
-  const fw = 1.7;
-  const fh = 1.05;
-  const geos: THREE.BufferGeometry[] = [];
-  spots.forEach((s, k) => {
-    box(poles, 0.07, 4.0, 0.07, s.x, yBase + 2.0, s.z);
-    const geo = new THREE.PlaneGeometry(fw, fh, 8, 2);
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    const uv = geo.attributes.uv as THREE.BufferAttribute;
-    const phase = rnd() * 6;
-    const cell = k % n;
-    for (let j = 0; j < pos.count; j++) {
-      const u = (pos.getX(j) + fw / 2) / fw; // 0 at the pole, 1 at the loose edge
-      pos.setZ(j, Math.sin(u * 5 + phase) * 0.13 * u);
-      pos.setY(j, pos.getY(j) - u * 0.08);
-      uv.setX(j, (cell + uv.getX(j)) / n);
-    }
-    geo.computeVertexNormals();
-    geo.rotateY(Math.atan2(-s.tz, s.tx));
-    geo.translate(s.x + s.tx * (fw / 2), yBase + 3.15, s.z + s.tz * (fw / 2));
-    geos.push(geo);
-  });
-  const merged = mergeGeometries(geos);
-  if (merged) {
-    const m = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.85 }));
-    m.name = 'bowl-flags';
-    court.add(m);
-    for (const geo of geos) geo.dispose();
-  }
-  addMesh(court, poles, new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.5, metalness: 0.4 }), 'bowl-flagpoles', false);
-}
-
 /** Build the stands of one venue and return every seat as a spectator slot. */
 export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
   const st = spec.style;
   const plan = spec.plan;
   const fascia = st.fascia ?? 1.6;
   const setback = st.setback ?? 1.8;
+  const glassRail = st.glassRail ?? false;
   const rnd = seeded(1201 + spec.name.length * 53);
   const tiers = planTiers(spec, fascia, setback);
   const steps: Pts = [];
   const walls: Pts = [];
-  const rails: Pts = [];
+  const steel: Pts = []; // railings, handrails, seat beams, wall trim
+  const glass: Pts = [];
   const slots: Slot[] = [];
   const seats: { x: number; y: number; z: number; face: number }[] = [];
 
@@ -229,23 +106,19 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
     return st.seats[0]![0];
   };
 
+  // Aluminium cap on top of the front-wall ad boards, all round the court.
+  for (const side of SIDES) {
+    for (const e of part(-0.02, side)) box(steel, e.len + 0.05, 0.055, 0.08, e.mx, spec.wall.height + 0.005, e.mz, e.yaw);
+  }
+
   const maxTiers = Math.max(...SIDES.map((s) => spec[s].tiers));
   for (let t = 0; t < maxTiers; t++) {
     for (const side of SIDES) {
       const T = tiers[side][t];
       if (!T) continue;
       const { base, y, rows, rise } = T;
-      // Front rail of the tier, with posts down to the first step.
-      const railY = y + 0.94;
-      for (const e of part(base + TREAD * 0.22, side)) {
-        box(rails, e.len + 0.04, 0.06, 0.06, e.mx, railY, e.mz, e.yaw);
-        const posts = Math.max(2, Math.round(e.len / 3.2));
-        for (let p = 0; p <= posts; p++) {
-          const u = p / posts;
-          const h = railY - y;
-          box(rails, 0.05, h, 0.05, e.ax + (e.bx - e.ax) * u, y + h / 2, e.az + (e.bz - e.az) * u);
-        }
-      }
+      // Railing of the tier front: glass balustrade or painted steel tubes.
+      addTierRail(steel, glass, part(base + TREAD * 0.22, side), y, glassRail);
       for (let r = 0; r < rows; r++) {
         const off = base + r * TREAD;
         const top = y + r * rise;
@@ -272,6 +145,15 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
               cursor += 0.72; // aisle gap
               inSection = 0;
             }
+          }
+        }
+        // Steel beam under the seat shells with pedestals down to the step.
+        for (const e of part(off + TREAD * 0.62 + SEAT_BACK, side)) {
+          box(steel, e.len + 0.03, 0.10, 0.06, e.mx, top + 0.355, e.mz, e.yaw);
+          const ped = Math.max(1, Math.round(e.len / 2.4));
+          for (let p = 0; p < ped; p++) {
+            const u = (p + 0.5) / ped;
+            box(steel, 0.08, 0.31, 0.08, e.ax + (e.bx - e.ax) * u, top + 0.155, e.az + (e.bz - e.az) * u, e.yaw);
           }
         }
       }
@@ -312,23 +194,35 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
 
   addMesh(court, steps, new THREE.MeshStandardMaterial({ color: st.concrete, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }), 'bowl-steps');
   addMesh(court, walls, new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.wall.material), roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), 'bowl-walls');
-  addMesh(court, rails, new THREE.MeshStandardMaterial({ color: st.rail, roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide }), 'bowl-rails', false);
+  addMesh(court, steel, new THREE.MeshStandardMaterial({ color: st.rail, roughness: 0.32, metalness: 0.72, side: THREE.DoubleSide }), 'bowl-rails', false);
+  if (glass.length > 0) {
+    const gm = addMesh(
+      court,
+      glass,
+      new THREE.MeshStandardMaterial({ color: 0xd6e9f4, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }),
+      'bowl-glass',
+      false,
+    );
+    if (gm) gm.renderOrder = 2;
+  }
 
-  // Seats: one instanced mesh, colour picked by weight with a small brightness variation.
-  const seatGeo = mergeGeometries([
-    new THREE.BoxGeometry(0.42, 0.05, 0.38).translate(0, 0.43, 0.03),
-    new THREE.BoxGeometry(0.42, 0.36, 0.05).translate(0, 0.62, -0.17),
-    new THREE.BoxGeometry(0.07, 0.43, 0.07).translate(0, 0.215, -0.14),
-  ])!;
-  const im = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }), Math.max(1, seats.length));
+  // Seats: one instanced mesh of molded shells, colour picked by weight with a small brightness variation.
+  const im = new THREE.InstancedMesh(
+    seatGeometry(),
+    new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0, side: THREE.DoubleSide }),
+    Math.max(1, seats.length),
+  );
   im.count = seats.length;
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const Y = new THREE.Vector3(0, 1, 0);
+  const P = new THREE.Vector3();
+  const S = new THREE.Vector3(1, 1, 1);
   const C = new THREE.Color();
   seats.forEach((s, i) => {
     Q.setFromAxisAngle(Y, s.face);
-    M.compose(new THREE.Vector3(s.x, s.y, s.z), Q, new THREE.Vector3(1, 1, 1));
+    P.set(s.x, s.y, s.z);
+    M.compose(P, Q, S);
     im.setMatrixAt(i, M);
     im.setColorAt(i, C.setHex(pickSeat()).multiplyScalar(0.88 + rnd() * 0.2));
   });

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { QualityTier } from './quality.ts';
-import { createCrowd } from './crowd.ts';
+import { ATLAS, createCrowd } from './crowd.ts';
 import type { Slot } from './stands.ts';
 
 export type StadiumView = {
@@ -140,12 +140,18 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
   const staticIds = Object.keys(STATIC) as StaticKind[];
-  const [sophiaGltf, nathanGltf, umpireGltf, ...staticGltfs] = await Promise.all([
+  const texLoader = new THREE.TextureLoader();
+  const [sophiaGltf, nathanGltf, umpireGltf, atlas, ...staticGltfs] = await Promise.all([
     load('models/people/sophia.glb'),
     load('models/people/nathan.glb'),
     load('models/stadium/umpire-figure-sf.glb'),
+    texLoader.loadAsync(`${base}${ATLAS.file}`).catch(() => null), // photo crowd atlas (seated scans)
     ...staticIds.map((id) => load(STATIC[id].file)),
   ]);
+  if (atlas) {
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.anisotropy = 8;
+  }
   const mixers: { mixer: THREE.AnimationMixer; rate: number }[] = [];
   const real = new THREE.Group(); // all real spectators: hidden on the low tier in favour of the cards
   real.name = 'audience-real';
@@ -268,7 +274,7 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
   }
 
   // ---- Low tier card crowd + cheer reaction (the umpire stays a real figure in every tier) ----
-  const crowd = createCrowd(real, people, slots, rnd, tier);
+  const crowd = createCrowd(real, people, slots, rnd, tier, atlas);
   court.add(crowd.mesh);
 
   return {
