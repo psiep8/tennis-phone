@@ -80,6 +80,33 @@ function aimTip(f: Frame, target: [number, number, number], w: number, maxMove: 
   aimArm(f, 'r', [tx - (T[0] - W[0]), ty - (T[1] - W[1]), tz - (T[2] - W[2])], w, maxMove);
 }
 
+// Handle point where the left hand grips, just above the right hand: 0.12 m along the shaft from the right wrist.
+function gripPoint(f: Frame): [number, number, number] {
+  const W = f.rWrist!, T = f.rTip;
+  if (!T) return [W[0], W[1], W[2]];
+  const len = Math.hypot(T[0] - W[0], T[1] - W[1], T[2] - W[2]) || 1;
+  return [W[0] + ((T[0] - W[0]) / len) * 0.12, W[1] + ((T[1] - W[1]) / len) * 0.12, W[2] + ((T[2] - W[2]) / len) * 0.12];
+}
+
+// Two-handed backhand: the left hand stays on the handle for the whole stroke (doc 1.10 n. 2). In the capture
+// the left wrist floats 13-19 cm off the handle. When the left arm cannot reach the handle (follow-through),
+// the right hand brings the racket toward the left shoulder until both hands meet.
+function twoHands(f: Frame): void {
+  if (!f.rWrist || !f.lWrist || !f.lElbow) return;
+  for (let i = 0; i < 2; i++) {
+    const g = gripPoint(f);
+    aimArm(f, 'l', g, 1, 0.35);
+    const L = f.lWrist!;
+    const dx = L[0] - g[0], dy = L[1] - g[1], dz = L[2] - g[2];
+    const gap = Math.hypot(dx, dy, dz);
+    if (gap < 0.01) return;
+    // Move the right hand (racket included) by the missing gap toward the left hand, then re-aim the left.
+    const W = f.rWrist!;
+    aimArm(f, 'r', [W[0] + dx, W[1] + dy, W[2] + dz], 1, 0.25);
+  }
+  aimArm(f, 'l', gripPoint(f), 1, 0.35);
+}
+
 // Slice adaptation (doc 1.3): high preparation, low and forward exit, same base clip.
 function sliceTweak(f: Frame, fromImpact: number): Frame {
   const g: Frame = { ...f };
@@ -180,15 +207,11 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
             if (r.stroke === 'smash') ct.y = Math.max(ct.y, Math.min(r.ball.y, 2.35));
             aimTip(frame, [ct.x, ct.y, ct.z], w, 0.35);
           }
-          if (r.stroke === 'backhand2') {
-            const W = frame.rWrist, T = frame.rTip;
-            const len = T ? Math.hypot(T[0] - W[0], T[1] - W[1], T[2] - W[2]) || 1 : 1;
-            const grip = T ? [W[0] + (T[0] - W[0]) / len * 0.12, W[1] + (T[1] - W[1]) / len * 0.12, W[2] + (T[2] - W[2]) / len * 0.12] : [W[0], W[1], W[2]];
-            aimArm(frame, 'l', grip, w, 0.35);
-          }
         }
+        if (r.stroke === 'backhand2') twoHands(frame);
       } else if (mode === 'prep' && clip) {
         frame = sampleStroke(set, clip, Math.max(prepFrom, -BEFORE[clip]));
+        if (clip === 'backhand2') twoHands(frame);
       } else if (mode === 'serve' && clip) {
         const e = ease(Math.min(Math.max(r.serveT / 0.7, 0), 1));
         frame = sampleStroke(set, 'serve', -1.4 + 0.9 * e);

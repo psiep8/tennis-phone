@@ -45,8 +45,9 @@ const ARMS = ['lShoulder', 'lElbow', 'lWrist', 'rShoulder', 'rElbow', 'rWrist', 
 /** Legs and torso from `moving`, arms from `ready` (a tennis player runs with the racket held in front). */
 export function withArms(moving: Frame, ready: Frame): Frame {
   const out: Frame = { ...moving };
-  // turn the ready arms with the shoulders of the moving body
-  const heading = (f: Frame): number => Math.atan2(f.rShoulder[0] - f.lShoulder[0], f.rShoulder[2] - f.lShoulder[2]);
+  // Turn the ready arms with the hips of the moving body. The shoulder line is not used: the arm swing of a
+  // gait clip moves it by tens of degrees each stride and would wave the racket left and right.
+  const heading = (f: Frame): number => Math.atan2(f.rHip[0] - f.lHip[0], f.rHip[2] - f.lHip[2]);
   const turn = heading(moving) - heading(ready);
   const c = Math.cos(turn);
   const s = Math.sin(turn);
