@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './anim.ts';
 import { loadRacket } from './racket.ts';
+import { createRetargeter } from './retarget.ts';
+import type { Frame } from './mocapClips.ts';
 
 export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string };
-export type Human = { root: THREE.Group; apply(pose: Pose): void; triangles: number };
+export type Human = { root: THREE.Group; apply(pose: Pose, blend?: number): void; applyFrame(frame: Frame, blend?: number): void; triangles: number };
 
 const HEIGHT = 1.8; // every character is scaled to the reference height the pose math assumes
 const UP = new THREE.Vector3(0, 1, 0);
@@ -16,6 +18,8 @@ const A = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2); // canonica
 const A_INV = A.clone().invert();
 const IDENTITY = new THREE.Quaternion();
 const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
+// Bones driven by the mocap retargeter (includes the toes); used for the 0.12 s cross-fade.
+const RIG_BONES = [...BONES, 'LeftToeBase', 'RightToeBase'];
 
 // Torso delta in canonical space: lean forward, twist right, roll right, pitch head up.
 function qc(lean: number, twist: number, roll: number, pitch = 0): THREE.Quaternion {
@@ -54,6 +58,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   const gltf = await new GLTFLoader().loadAsync(opts.url);
   const model = gltf.scene;
   model.updateMatrixWorld(true);
+  // Retargeter first: it needs the model in its rest pose, not yet added to any parent.
+  const rig = createRetargeter(model);
   const box = new THREE.Box3().setFromObject(model);
   const scale = HEIGHT / (box.max.y - box.min.y);
 
@@ -114,10 +120,42 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     bones[name].quaternion.copy(parentWorld.invert().multiply(d.clone().multiply(restQ[name])));
   };
 
+  // Cross-fade helper: save local bone transforms and the racket, then blend toward the new pose.
+  const rigBones = RIG_BONES.map((n) => model.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o);
+  const saved = new Map<THREE.Object3D, { q: THREE.Quaternion; p: THREE.Vector3 }>();
+  const oldRacketP = new THREE.Vector3();
+  const oldRacketQ = new THREE.Quaternion();
+  const capture = (): void => {
+    for (const b of rigBones) saved.set(b, { q: b.quaternion.clone(), p: b.position.clone() });
+    oldRacketP.copy(racket.position);
+    oldRacketQ.copy(racket.quaternion);
+  };
+  const blendFrom = (u: number): void => {
+    for (const b of rigBones) {
+      const s = saved.get(b);
+      if (!s) continue;
+      b.quaternion.slerpQuaternions(s.q, b.quaternion, u);
+      b.position.lerpVectors(s.p, b.position, u);
+    }
+    racket.position.lerpVectors(oldRacketP, racket.position, u);
+    racket.quaternion.slerpQuaternions(oldRacketQ, racket.quaternion, u);
+  };
+
+  function applyFrame(frame: Frame, blend = 1): void {
+    if (blend < 1) capture();
+    rig.apply(frame, { travel: false });
+    const { grip, dir } = rig.racket();
+    racket.position.copy(grip);
+    racket.quaternion.setFromUnitVectors(UP, dir);
+    if (blend < 1) blendFrom(blend);
+  }
+
   return {
     root,
     triangles,
-    apply(pose: Pose) {
+    applyFrame,
+    apply(pose: Pose, blend = 1) {
+      if (blend < 1) capture();
       const { torsoLean: L, torsoTwist: T, torsoRoll: R, headPitch: HP, headYaw: HY } = pose;
       const drop = new THREE.Vector3(0, pose.rootY, 0);
       bones.Hips.position.copy(hipsRestLocal).add(drop.clone().applyQuaternion(armatureRestQ.clone().invert()).divideScalar(armatureScale));
@@ -186,6 +224,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       };
       solveLeg('Left', pose.legL);
       solveLeg('Right', pose.legR);
+      if (blend < 1) blendFrom(blend);
     },
   };
 }

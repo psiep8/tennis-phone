@@ -7,8 +7,9 @@ import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
 import { HOP_TIME, type Mood } from './anim.ts';
 import { poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
+import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 
-export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2 };
+export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string };
 
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {
@@ -30,7 +31,12 @@ export type PlayerInput = {
 export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group; readonly stroke: StrokeName };
 
 export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
-  const human = await createHuman(scene, opts);
+  // Mocap strokes in the match; ?pose=vecchie (no mocapUrl) keeps the old three-point poses.
+  const [human, strokes] = await Promise.all([
+    createHuman(scene, opts),
+    opts.mocapUrl ? loadStrokes(opts.mocapUrl) : Promise.resolve(null),
+  ]);
+  const driver = strokes ? createMocapDriver(strokes) : null;
 
   const baseX = opts.x;
   let lastX = baseX;
@@ -108,7 +114,12 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       });
       human.root.position.x = nowX;
       human.root.position.z = inp.z;
-      human.apply(pose);
+      const m = driver?.update({
+        t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
+        swingT: inp.swingT, serveT: inp.serveT, incoming: inp.incoming, stroke, ball: inp.ball,
+      });
+      if (m?.frame) human.applyFrame(m.frame, m.blend);
+      else human.apply(pose, m ? m.blend : 1);
     },
   };
 }

@@ -39,9 +39,13 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
 
   const restPos: Record<string, THREE.Vector3> = {};
   const restQ: Record<string, Q> = {};
+  // Rest world quaternion of every node (the Armature included): never read the live world
+  // transform at apply time, or a rotated/scaled holder would leak into the local bone quats.
+  const restWorldQ = new Map<THREE.Object3D, Q>();
+  model.traverse((o) => restWorldQ.set(o, o.getWorldQuaternion(new THREE.Quaternion())));
   for (const n of Object.keys(bones)) {
     restPos[n] = bones[n].getWorldPosition(new V());
-    restQ[n] = bones[n].getWorldQuaternion(new THREE.Quaternion());
+    restQ[n] = restWorldQ.get(bones[n]) as Q;
   }
   const dir = (a: string, b: string): THREE.Vector3 => restPos[b].clone().sub(restPos[a]).normalize();
   const len = (a: string, b: string): number => restPos[a].distanceTo(restPos[b]);
@@ -65,7 +69,7 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
   const set = (name: string, d: Q): void => {
     const bone = bones[name];
     const parent = bone.parent as THREE.Object3D;
-    const parentRest = restQ[parent.name] ?? parent.getWorldQuaternion(new THREE.Quaternion());
+    const parentRest = restQ[parent.name] ?? restWorldQ.get(parent) ?? new THREE.Quaternion();
     const parentPosed = (delta.get(parent) ?? parentDelta(bone)).clone().multiply(parentRest);
     bone.quaternion.copy(parentPosed.invert().multiply(d.clone().multiply(restQ[name])));
     delta.set(bone, d);
