@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         main: page('index.html'),
         controller: page('controller.html'),
+        mocap: page('mocap-preview.html'),
       },
     },
   },
