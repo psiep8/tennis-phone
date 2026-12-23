@@ -37,5 +37,6 @@ Se una skill generica contraddice una `tennis-*` o AGENTS.md, vince quella del p
 - `docs/DUE-GIOCATORI.md`: Tappa 5, primo passo — due giocatori con il proprio telefono (`?giocatori=2`, Posto 1 e Posto 2, pausa automatica se un telefono si scollega, come si gioca, prove da fare).
 - `docs/MENU-TV.md`: Tappa 5, secondo passo — menu per la TV all'avvio e a fine partita (1 o 2 giocatori, difficoltà, superficie, qualità; tasti sul telefono per rigiocare senza toccare il computer; `?avvio=1`).
 - `docs/MOVIMENTO-E-VISTE.md`: movimento avanti/indietro e con la sola tastiera (nessun autopilota senza telefono), le cinque viste (Lontana, Media, Bassa, Vicina, POV) con i riferimenti video, comandi e prove.
+- `docs/PUBBLICAZIONE.md`: Tappa 5, pubblicazione — sito su Freebuff Sites (anteprima pubblicata, produzione da confermare), come si aggiorna, prove fatte sul sito.
 - `docs/COLPI.md`: i dieci colpi della Tappa 3, l'ordine con cui vengono scelti, `?rovescio=1|2` e gli screenshot in `docs/screenshots/strokes/`.
 - `docs/screenshots/17-punteggio.webp` e `18-punteggio-nomi.webp`: la placca del punteggio in stile TV (tempo, nomi, punti, colonne dei set con tie-break, riga del servizio); i nomi si scelgono con `?nomi=MURRAY,WANDER` (predefiniti TU e AVVERSARIO).
