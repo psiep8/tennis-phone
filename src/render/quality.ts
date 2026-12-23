@@ -26,6 +26,8 @@ export function pixelRatioFor(tier: QualityTier, devicePixelRatio: number, viewH
 export type QualityControl = {
   tick(frameDt: number): void;
   set(tier: QualityTier): void;
+  /** Back to the automatic pick: the next measured frames choose the tier again (menu choice «Auto»). */
+  autoPick(): void;
   cycle(): void;
   readonly current: QualityTier;
   readonly auto: boolean;
@@ -86,6 +88,12 @@ export function createQualityControl(forced: QualityTier | null, onChange: (tier
   return {
     tick,
     set: (tier) => apply(tier, false, `Qualità: ${tier}`),
+    autoPick: () => {
+      done = false;
+      frames = 0;
+      total = 0;
+      apply('media', true, 'Qualità: auto');
+    },
     cycle,
     get current() {
       return current;

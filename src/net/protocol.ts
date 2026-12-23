@@ -7,6 +7,10 @@ export const PROTOCOL_VERSION = 1 as const;
 export const SWING_TYPES = ['topspin', 'slice', 'flat', 'lob', 'drop'] as const;
 export type SwingType = (typeof SWING_TYPES)[number];
 
+/** Buttons of the TV menu, pressed on the PC keyboard or on the phone's "Menu TV" pad. */
+export const MENU_KEYS = ['up', 'down', 'left', 'right', 'ok'] as const;
+export type MenuKey = (typeof MENU_KEYS)[number];
+
 export const TONES = ['perfect', 'good', 'weak', 'bad', 'none'] as const;
 export type Tone = (typeof TONES)[number];
 
@@ -24,6 +28,7 @@ export type SwingMessage = {
   shot: SwingType;
 };
 export type LiveMessage = { v: 1; type: 'live'; seq: number; power: number };
+export type KeyMessage = { v: 1; type: 'key'; seq: number; key: MenuKey };
 
 export type WelcomeMessage = { v: 1; type: 'welcome'; seq: number; slot: number };
 export type RejectMessage = { v: 1; type: 'reject'; seq: number; reason: 'full' };
@@ -40,7 +45,7 @@ export type StateMessage = {
   tone: Tone;
 };
 
-export type PhoneToPc = HelloMessage | PingMessage | SwingMessage | LiveMessage;
+export type PhoneToPc = HelloMessage | PingMessage | SwingMessage | LiveMessage | KeyMessage;
 export type PcToPhone = WelcomeMessage | RejectMessage | PongMessage | StateMessage;
 export type NetMessage = PhoneToPc | PcToPhone;
 
@@ -53,6 +58,7 @@ const isSeq = (v: unknown): v is number => isNum(v) && v >= 0 && Number.isIntege
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const isSwingType = (v: unknown): v is SwingType => typeof v === 'string' && (SWING_TYPES as readonly string[]).includes(v);
 const isTone = (v: unknown): v is Tone => typeof v === 'string' && (TONES as readonly string[]).includes(v);
+const isMenuKey = (v: unknown): v is MenuKey => typeof v === 'string' && (MENU_KEYS as readonly string[]).includes(v);
 
 /** Parse and validate a message that arrived over the wire. Returns null for anything invalid. */
 export function parseMessage(raw: unknown): NetMessage | null {
@@ -100,6 +106,10 @@ export function parseMessage(raw: unknown): NetMessage | null {
     case 'live': {
       if (!isNum(o.power)) return null;
       return { v: 1, type: 'live', seq, power: clamp(o.power, 0, 1) };
+    }
+    case 'key': {
+      if (!isMenuKey(o.key)) return null;
+      return { v: 1, type: 'key', seq, key: o.key };
     }
     case 'welcome': {
       if (!isSeq(o.slot) || o.slot > 7) return null;

@@ -1,0 +1,152 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  choicesFromQuery,
+  MENU_KEY_BY_CODE,
+  menuKey,
+  menuRows,
+  menuSelect,
+  menuUrl,
+  newOverMenu,
+  newSetupMenu,
+  qualityFromParam,
+  surfaceFromParam,
+  type MenuChoices,
+  type MenuState,
+} from '../src/ui/menu.ts';
+import { parseMessage, type MenuKey } from '../src/net/protocol.ts';
+
+const base: MenuChoices = { players: 1, difficulty: 'normal', surface: 'hard', quality: 'auto' };
+
+const press = (m: MenuState, ...keys: MenuKey[]) => {
+  let state = m;
+  let command: ReturnType<typeof menuKey>['command'] = null;
+  for (const key of keys) {
+    const res = menuKey(state, key);
+    state = res.menu;
+    command = res.command;
+  }
+  return { state, command };
+};
+
+test('menu: choices from the address, with defaults and aliases', () => {
+  assert.deepEqual(choicesFromQuery(''), { players: 1, difficulty: 'normal', surface: 'hard', quality: 'auto' });
+  assert.deepEqual(choicesFromQuery('?giocatori=2&difficolta=hard&superficie=terra&qualita=alta'), {
+    players: 2, difficulty: 'hard', surface: 'clay', quality: 'alta',
+  });
+  assert.equal(choicesFromQuery('?superficie=clay').surface, 'clay');
+  assert.equal(choicesFromQuery('?superficie=grass').surface, 'grass');
+  assert.equal(choicesFromQuery('?superficie=indoor').surface, 'indoor');
+  assert.equal(choicesFromQuery('?superficie=outdoor').surface, 'hard');
+  // Unknown values fall back to the defaults.
+  assert.deepEqual(choicesFromQuery('?giocatori=3&difficolta=impossible&superficie=luna&qualita=ultra'), base);
+  assert.equal(surfaceFromParam('ERBA'), 'grass');
+  assert.equal(qualityFromParam('Media'), 'media');
+  assert.equal(qualityFromParam(''), 'auto');
+});
+
+test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated parameters', () => {
+  const url = menuUrl({ players: 2, difficulty: 'hard', surface: 'clay', quality: 'bassa' }, '?nomi=MARCO,GIULIA&stadio=0&avvio=1');
+  const q = new URLSearchParams(url.slice(1));
+  assert.equal(q.get('avvio'), '1');
+  assert.equal(q.get('giocatori'), '2');
+  assert.equal(q.get('difficolta'), 'hard');
+  assert.equal(q.get('superficie'), 'clay');
+  assert.equal(q.get('qualita'), 'bassa');
+  assert.equal(q.get('nomi'), 'MARCO,GIULIA');
+  assert.equal(q.get('stadio'), '0');
+  // Default values are left out, and old ones are removed.
+  const d = new URLSearchParams(menuUrl(base, '?giocatori=2&difficolta=hard&superficie=indoor&qualita=alta').slice(1));
+  assert.equal(d.get('avvio'), '1');
+  for (const k of ['giocatori', 'difficolta', 'superficie', 'qualita']) assert.equal(d.has(k), false);
+  // Round-trip.
+  const c: MenuChoices = { players: 2, difficulty: 'easy', surface: 'grass', quality: 'media' };
+  assert.deepEqual(choicesFromQuery(menuUrl(c, '')), c);
+});
+
+test('menu: setup rows list players, difficulty, surface, quality and start', () => {
+  const rows = menuRows(newSetupMenu(base));
+  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'surface', 'quality', 'start']);
+  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Cemento', 'Auto', 'Inizia a giocare']);
+});
+
+test('menu: left/right cycles every option and wraps around', () => {
+  const m = newSetupMenu(base);
+  assert.equal(press(m, 'right').state.choices.players, 2);
+  assert.equal(press(m, 'right', 'right').state.choices.players, 1);
+  assert.equal(press(m, 'down', 'right').state.choices.difficulty, 'hard');
+  assert.equal(press(m, 'down', 'left').state.choices.difficulty, 'easy');
+  assert.equal(press(m, 'down', 'down', 'right').state.choices.surface, 'clay');
+  assert.equal(press(m, 'down', 'down', 'left').state.choices.surface, 'indoor');
+  assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.quality, 'alta');
+  assert.equal(press(m, 'down', 'down', 'down', 'right').state.choices.quality, 'bassa');
+});
+
+test('menu: up/down move with wrap; OK on an option confirms and goes to the next row', () => {
+  const m = newSetupMenu(base);
+  assert.equal(press(m, 'up').state.row, 4);
+  assert.equal(press(m, 'down', 'down').state.row, 2);
+  assert.equal(press(m, 'ok').state.row, 1);
+  assert.equal(menuSelect(m, 99).row, 4);
+  assert.equal(menuSelect(m, -3).row, 0);
+});
+
+test('menu: OK or right on «Inizia a giocare» starts the match with the chosen values', () => {
+  const m = newSetupMenu(base);
+  // difficulty=hard, surface=clay, quality=bassa (1 player, so difficulty can change), then down to the action row.
+  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down');
+  assert.equal(r.state.row, 4);
+  assert.equal(r.command, null);
+  assert.deepEqual(r.state.choices, { players: 1, difficulty: 'hard', surface: 'clay', quality: 'bassa' });
+  assert.equal(press(r.state, 'ok').command, 'start');
+  assert.equal(press(r.state, 'right').command, 'start');
+  // 2 players: difficulty stays as it was.
+  assert.deepEqual(press(m, 'right').state.choices, { ...base, players: 2 });
+});
+
+test('menu: with 2 players the difficulty row is disabled («Non serve») and does not change', () => {
+  let s = press(newSetupMenu(base), 'right').state; // 2 players
+  s = press(s, 'down').state;
+  const row = menuRows(s)[1];
+  assert.equal(row?.kind === 'option' && row.value, 'Non serve');
+  assert.equal(row?.kind === 'option' && row.disabled, true);
+  const after = press(s, 'left', 'right', 'ok').state;
+  assert.equal(after.choices.difficulty, 'normal');
+  assert.equal(after.row, 1); // OK on a disabled row stays there
+});
+
+test('menu: end-of-match screen offers Rigioca and Cambia impostazioni', () => {
+  const over = newOverMenu(base, 'Ha vinto MARCO');
+  assert.equal(over.screen, 'over');
+  assert.deepEqual(menuRows(over), [
+    { kind: 'action', id: 'rematch', label: 'Rigioca' },
+    { kind: 'action', id: 'to-setup', label: 'Cambia impostazioni' },
+  ]);
+  const rematch = press(over, 'ok');
+  assert.equal(rematch.command, 'rematch');
+  assert.deepEqual(rematch.state.choices, base);
+  // Down, up, left or right move between the two actions; OK on the second goes back to the setup menu.
+  assert.equal(press(over, 'down', 'ok').command, 'to-setup');
+  assert.equal(press(over, 'right', 'ok').command, 'to-setup');
+  assert.equal(press(over, 'left', 'ok').command, 'to-setup');
+  assert.equal(press(over, 'up', 'ok').command, 'to-setup');
+  assert.equal(press(over, 'down', 'down', 'ok').command, 'rematch');
+});
+
+test('menu: keyboard codes map to menu keys; the key message is validated on the wire', () => {
+  assert.equal(MENU_KEY_BY_CODE.ArrowUp, 'up');
+  assert.equal(MENU_KEY_BY_CODE.ArrowDown, 'down');
+  assert.equal(MENU_KEY_BY_CODE.ArrowLeft, 'left');
+  assert.equal(MENU_KEY_BY_CODE.ArrowRight, 'right');
+  assert.equal(MENU_KEY_BY_CODE.Enter, 'ok');
+  assert.equal(MENU_KEY_BY_CODE.NumpadEnter, 'ok');
+  assert.equal(MENU_KEY_BY_CODE.Space, undefined);
+
+  assert.deepEqual(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 7, key: 'ok' })), { v: 1, type: 'key', seq: 7, key: 'ok' });
+  for (const key of ['up', 'down', 'left', 'right'] as const) {
+    assert.deepEqual(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 1, key })), { v: 1, type: 'key', seq: 1, key });
+  }
+  assert.equal(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 2, key: 'fire' })), null);
+  assert.equal(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 3 })), null);
+  assert.equal(parseMessage(JSON.stringify({ v: 1, type: 'key', seq: 4, key: 12 })), null);
+});

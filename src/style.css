@@ -541,3 +541,134 @@ body {
   from { opacity: 0.35; }
   to { opacity: 1; }
 }
+
+/* ---- TV menu: setup before the match and screen at the end of the match (readable from 3 m) ---- */
+#menu[hidden] {
+  display: none;
+}
+
+#menu {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3vh 4vw;
+  background: radial-gradient(ellipse at center, rgba(8, 14, 26, 0.76), rgba(4, 8, 16, 0.94));
+}
+
+.menu-card {
+  width: min(920px, 94vw);
+  max-height: 94vh;
+  overflow: auto;
+  background: rgba(12, 20, 36, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  padding: clamp(16px, 2.8vh, 34px) clamp(20px, 3vw, 44px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.menu-title {
+  margin: 0 0 0.15em;
+  font-size: clamp(30px, 4.4vw, 60px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffe066;
+}
+
+.menu-sub {
+  margin: 0 0 0.8em;
+  font-size: clamp(16px, 1.7vw, 24px);
+  opacity: 0.88;
+}
+
+.menu-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1vh, 12px);
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: clamp(6px, 1vh, 12px) clamp(10px, 1.4vw, 20px);
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: clamp(18px, 2.1vw, 30px);
+  cursor: pointer;
+}
+
+.menu-row.selected {
+  border-color: #ffb060;
+  background: rgba(255, 176, 96, 0.16);
+}
+
+.menu-row.disabled .menu-label,
+.menu-row.disabled .menu-value b {
+  opacity: 0.45;
+}
+
+.menu-label {
+  font-weight: 700;
+}
+
+.menu-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.menu-value b {
+  min-width: 5.6em;
+  text-align: center;
+}
+
+.menu-arrow {
+  font: inherit;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0;
+  border-radius: 12px;
+  min-width: 1.9em;
+  min-height: 1.7em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.menu-arrow:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.menu-row.action {
+  justify-content: center;
+}
+
+.menu-row.action.selected {
+  border-color: #5ee08f;
+  background: rgba(47, 158, 91, 0.3);
+}
+
+.menu-action {
+  font: inherit;
+  font-weight: 800;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  padding: 0.1em 0.6em;
+  cursor: pointer;
+}
+
+.menu-help {
+  margin: 0.9em 0 0;
+  font-size: clamp(13px, 1.3vw, 19px);
+  opacity: 0.72;
+}

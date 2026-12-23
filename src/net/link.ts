@@ -3,7 +3,7 @@
 import Peer, { type DataConnection } from 'peerjs';
 import { NET } from '../config.ts';
 import { nowMs } from './clock.ts';
-import { parseMessage, type PcToPhone, type StateMessage, type SwingType } from './protocol.ts';
+import { parseMessage, type MenuKey, type PcToPhone, type StateMessage, type SwingType } from './protocol.ts';
 
 export type LinkState = 'starting' | 'waiting' | 'connected' | 'unavailable';
 
@@ -22,6 +22,8 @@ export type LinkSwing = { slot: number; t: number; shot: SwingType; power: numbe
 export type LinkHandlers = {
   /** A swing event from a phone. slot = phone slot (0-based); t = peak time on the PC clock (ms). */
   onSwing(swing: LinkSwing): void;
+  /** A button of the phone's "Menu TV" pad (any connected phone). */
+  onKey?(key: MenuKey): void;
   onStatus(status: LinkStatus): void;
 };
 
@@ -124,6 +126,8 @@ export function createLink(handlers: LinkHandlers): PcLink {
     else if (msg.type === 'ping') sendTo(conn, { v: 1, type: 'pong', seq: msg.seq, t0: msg.t0, t1: nowMs() });
     else if (msg.type === 'swing' && ref.slot) {
       handlers.onSwing({ slot: ref.slot.slot, t: msg.t, shot: msg.shot, power: msg.power, direction: msg.direction, elevation: msg.elevation });
+    } else if (msg.type === 'key' && ref.slot) {
+      handlers.onKey?.(msg.key);
     }
     // 'live' and PC-only messages are ignored on this channel.
   };

@@ -35,5 +35,6 @@ Se una skill generica contraddice una `tennis-*` o AGENTS.md, vince quella del p
 - `docs/STADI-E-REPLAY.md`: piano per stadi e pubblico, slow motion, replay e registrazione video.
 - `docs/QUALITA-E-SUONI.md`: Tappa 4 — livelli di qualità (bassa, media, alta, scelta automatica, tasto Q, `?qualita=`), suoni, correzioni agli stadi e consigli per la TV.
 - `docs/DUE-GIOCATORI.md`: Tappa 5, primo passo — due giocatori con il proprio telefono (`?giocatori=2`, Posto 1 e Posto 2, come si gioca, prove da fare).
+- `docs/MENU-TV.md`: Tappa 5, secondo passo — menu per la TV all'avvio e a fine partita (1 o 2 giocatori, difficoltà, superficie, qualità; tasti sul telefono per rigiocare senza toccare il computer; `?avvio=1`).
 - `docs/COLPI.md`: i dieci colpi della Tappa 3, l'ordine con cui vengono scelti, `?rovescio=1|2` e gli screenshot in `docs/screenshots/strokes/`.
 - `docs/screenshots/17-punteggio.webp` e `18-punteggio-nomi.webp`: la placca del punteggio in stile TV (tempo, nomi, punti, colonne dei set con tie-break, riga del servizio); i nomi si scelgono con `?nomi=MURRAY,WANDER` (predefiniti TU e AVVERSARIO).

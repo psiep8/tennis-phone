@@ -217,6 +217,38 @@ button[hidden] {
   opacity: 0.85;
 }
 
+#tv-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#tv-pad .pad-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+#tv-pad .pad-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+#tv-pad button {
+  min-height: 48px;
+  padding: 4px;
+  font-size: 19px;
+  background: #23324a;
+  border-radius: 14px;
+}
+
+#tv-pad button.pad-ok {
+  background: #1f6b45;
+}
+
 #debug-box {
   font-size: 13px;
   opacity: 0.8;

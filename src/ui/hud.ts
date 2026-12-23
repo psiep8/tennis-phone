@@ -10,6 +10,8 @@ export type ScoreTexts = { points: string; games: string; sets: string };
 export type Hud = {
   onEvents(events: MatchEvent[]): void;
   update(s: MatchState): void;
+  /** Names follow the match mode when the TV menu switches between 1 and 2 players (?nomi= still wins). */
+  setMode(twoPlayer: boolean): void;
 };
 
 /** Score strings for the PC HUD and the phones, read from `me`'s side (default player 0: "tu", the other is the opponent). */
@@ -85,11 +87,14 @@ export function createHud(twoPlayer = false): Hud {
   const sbEl = document.querySelector<HTMLElement>('#scoreboard')!;
   const clockEl = document.querySelector<HTMLElement>('#sb-clock')!;
   const nameEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-name-0')!, document.querySelector<HTMLElement>('#sb-name-1')!];
-  const names = scoreboardNames(location.search, twoPlayer);
-  for (const i of [0, 1] as const) {
-    nameEls[i].textContent = names[i];
-    nameEls[i].parentElement?.classList.toggle('long', names[i].length > NAME_LONG);
-  }
+  let names = scoreboardNames(location.search, twoPlayer);
+  const applyNames = (): void => {
+    for (const i of [0, 1] as const) {
+      nameEls[i].textContent = names[i];
+      nameEls[i].parentElement?.classList.toggle('long', names[i].length > NAME_LONG);
+    }
+  };
+  applyNames();
   const rowEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-row-0')!, document.querySelector<HTMLElement>('#sb-row-1')!];
   const pointEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-points-0')!, document.querySelector<HTMLElement>('#sb-points-1')!];
   const setEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-sets-0')!, document.querySelector<HTMLElement>('#sb-sets-1')!];
@@ -132,6 +137,10 @@ export function createHud(twoPlayer = false): Hud {
         const f = feedbackForMatchEvent(e);
         if (f) show(f.text, f.tone);
       }
+    },
+    setMode(two) {
+      names = scoreboardNames(location.search, two);
+      applyNames();
     },
     update(s) {
       const m = s.score;

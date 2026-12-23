@@ -3,7 +3,7 @@
 import './style.css';
 import { SWING } from '../config.ts';
 import { nowMs } from '../net/clock.ts';
-import type { StateMessage, Tone } from '../net/protocol.ts';
+import { MENU_KEYS, type MenuKey, type StateMessage, type Tone } from '../net/protocol.ts';
 import { createPhoneLink, type PhoneLink, type PhoneStatus } from '../net/phone.ts';
 import { SwingDetector, swipeSwing, type MotionSample, type SwingEvent } from './swing.ts';
 import { listenMotion, requestMotionPermission, type MotionListener } from './sensors.ts';
@@ -23,6 +23,7 @@ const gestureEl = $<HTMLElement>('#gesture');
 const startBtn = $<HTMLButtonElement>('#start');
 const swipeBtn = $<HTMLButtonElement>('#swipe-mode');
 const hintEl = $<HTMLElement>('#hint');
+const tvPadEl = $<HTMLElement>('#tv-pad');
 const debugInfoEl = $<HTMLElement>('#debug-info');
 const downloadBtn = $<HTMLButtonElement>('#debug-download');
 const clearBtn = $<HTMLButtonElement>('#debug-clear');
@@ -270,6 +271,15 @@ gestureEl.addEventListener('pointercancel', () => {
 });
 
 // --- Buttons and debug tools ---
+tvPadEl.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-key]');
+  if (!btn) return;
+  unlockSound();
+  const key = btn.dataset.key as MenuKey;
+  if ((MENU_KEYS as readonly string[]).includes(key)) link?.sendKey(key);
+  vibrate(10);
+  beep(600, 25, 0.05);
+});
 startBtn.addEventListener('click', () => void onStart());
 swipeBtn.addEventListener('click', () => {
   if (mode === 'swipe') void onStart();

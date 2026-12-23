@@ -3,7 +3,7 @@
 import Peer, { type DataConnection } from 'peerjs';
 import { NET } from '../config.ts';
 import { createClockSync, nowMs, type ClockSync } from './clock.ts';
-import { parseMessage, type PhoneToPc, type StateMessage, type SwingType } from './protocol.ts';
+import { parseMessage, type MenuKey, type PhoneToPc, type StateMessage, type SwingType } from './protocol.ts';
 
 export type PhoneStatus = 'connecting' | 'waiting' | 'paired' | 'reconnecting' | 'rejected';
 
@@ -26,6 +26,8 @@ export type PhoneLink = {
   readonly clock: ClockSync;
   sendSwing(swing: PhoneSwing): void;
   sendLive(power: number): void;
+  /** Button of the "Menu TV" pad (up/down/left/right/ok): same as the arrow keys and Enter on the PC. */
+  sendKey(key: MenuKey): void;
   dispose(): void;
 };
 
@@ -186,6 +188,9 @@ export function createPhoneLink(room: string, cid: string, handlers: PhoneHandle
       } catch {
         /* live data is optional */
       }
+    },
+    sendKey(key) {
+      send({ v: 1, type: 'key', seq: seq++, key });
     },
     dispose() {
       disposed = true;

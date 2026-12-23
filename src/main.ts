@@ -1,15 +1,15 @@
 // Entry point: collect input (keyboard + phone), step the match sim with a fixed accumulator, then render interpolated.
 import * as THREE from 'three';
 import './style.css';
-import { DT, isSurfaceName, type SurfaceName } from './sim/ball.ts';
+import { DT, type SurfaceName } from './sim/ball.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
 import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent, MatchInput } from './sim/matchTypes.ts';
-import { AI_X, isDifficulty } from './sim/ai.ts';
+import { AI_X, type Difficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
-import { createQualityControl, isQuality } from './render/quality.ts';
+import { createQualityControl } from './render/quality.ts';
 import { createCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
@@ -34,12 +34,14 @@ import {
 import type { Mood } from './render/anim.ts';
 import { createGameAudio } from './audio/game-audio.ts';
 import { createKeyboard } from './input/keyboard.ts';
-import { createHud, feedbackForMatchEvent, scoreTexts, type FeedbackTone } from './ui/hud.ts';
+import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
+import { createMenuView } from './ui/menuView.ts';
+import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type MenuCommand } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
-import { AI, NET, PLAYER, QUALITY } from './config.ts';
+import { NET, PLAYER, QUALITY } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -63,16 +65,11 @@ const post = createPost(stage);
 const base = import.meta.env.BASE_URL;
 const audio = createGameAudio(base);
 const query = new URLSearchParams(location.search);
-// Court surface: ?superficie=terra|erba|indoor|outdoor (default outdoor cement).
-const surfaceParam = (query.get('superficie') ?? '').toLowerCase();
-// Graphics quality: ?qualita=bassa|media|alta forces a tier; otherwise it is picked from the first seconds of frame time.
-const qualityParam = (query.get('qualita') ?? '').toLowerCase();
-const forcedQuality = isQuality(qualityParam) ? qualityParam : null;
-const surface: SurfaceName =
-  surfaceParam === 'terra' || surfaceParam === 'clay' ? 'clay'
-  : surfaceParam === 'erba' || surfaceParam === 'grass' ? 'grass'
-  : surfaceParam === 'indoor' ? 'indoor'
-  : 'hard';
+// Start choices from the address: ?giocatori=2, ?difficolta=easy|normal|hard, ?superficie=terra|erba|indoor|outdoor,
+// ?qualita=bassa|media|alta (quality "auto" = picked from the first seconds of frame time). The TV menu can change them.
+const startChoices = choicesFromQuery(location.search);
+const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
+const surface: SurfaceName = startChoices.surface;
 const court = createCourt(surface);
 stage.scene.add(court);
 applyVenue(stage, court, surface);
@@ -118,16 +115,21 @@ const quality = createQualityControl(forcedQuality, (tier) => {
   natureView.setTufts(QUALITY[tier].tufts);
   fx.setMarks(QUALITY[tier].clayMarks);
 });
-void isSurfaceName; // (type guard kept exported by the sim for callers)
 const keys = createKeyboard();
-// Two players: ?giocatori=2 — the far player (1) is a second human on phone slot 1 instead of the AI.
-const twoPlayer = query.get('giocatori') === '2';
+// Two players: ?giocatori=2 or the TV menu — the far player (1) is a second human on phone slot 1 instead of the AI.
+let twoPlayer = startChoices.players === 2;
 const hud = createHud(twoPlayer);
 const pairing = createPairing();
-if (twoPlayer) {
+// Hint line under the score: keyboard controls for player 1; in two-player mode the far player uses the second phone.
+function updateHint(): void {
   const hint = document.querySelector<HTMLElement>('#hint');
-  if (hint) hint.textContent = '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 vista · R replay';
+  if (!hint) return;
+  hint.textContent = twoPlayer
+    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 vista · R replay'
+    : '← → muoviti · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–4 vista · R replay';
 }
+updateHint();
+const menuView = createMenuView(onMenuCommand); // TV menu: setup at start and screen at the end of the match
 
 // ---- Camera views (far / medium / close / POV) and slow-motion replays ----
 const REPLAY_SPEED = 0.35; // slow motion: recorded time advances at 35%
@@ -196,6 +198,15 @@ function stopReplay(): void {
 replayBtn.addEventListener('click', () => (replay ? stopReplay() : startReplay()));
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (menuView.open) {
+    // While the TV menu is open the arrows and Enter drive it, like the phone's "Menu TV" pad.
+    const mk = MENU_KEY_BY_CODE[e.code];
+    if (mk) {
+      e.preventDefault();
+      menuView.key(mk);
+    }
+    return;
+  }
   const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
   if (digit >= 0) setCamMode(CAMERA_MODES[digit]!);
   else if (e.code === 'KeyC') setCamMode(CAMERA_MODES[(CAMERA_MODES.indexOf(camMode) + 1) % CAMERA_MODES.length]!);
@@ -207,9 +218,8 @@ window.addEventListener('keydown', (e) => {
 const vistaParam = (query.get('vista') ?? '').toLowerCase();
 if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as CameraMode);
 
-// Difficulty can be picked with ?difficolta=easy|normal|hard (default from config).
-const diffParam = query.get('difficolta') ?? '';
-const difficulty = isDifficulty(diffParam) ? diffParam : AI.defaultDifficulty;
+// Difficulty for a one-player match: ?difficolta=easy|normal|hard (default from config) or the TV menu.
+let difficulty: Difficulty = startChoices.difficulty;
 const match = newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer);
 // Backhand animation hands: ?rovescio=1|2 (default two hands).
 match.backhand = query.get('rovescio') === '1' ? 1 : 2;
@@ -220,6 +230,7 @@ const MAX_STEPS = 12;
 const phoneSwings: LinkSwing[] = [];
 const link = createLink({
   onSwing: (sw) => phoneSwings.push(sw),
+  onKey: (k) => menuView.key(k), // phone "Menu TV" pad: acts only while the menu is open
   onStatus: (s) =>
     pairing.update({
       state: s.state,
@@ -246,6 +257,8 @@ let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none',
 let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer size
 let lastPz = match.playerZ; // previous player z, for footsteps
 let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player mode
+let paused = false; // TV menu open: the match waits
+let overAt = -1; // PC clock time when the end-of-match screen opens (after celebration and slow-motion replay)
 
 // Score and feedback for the phones. In two-player mode slot 0 reads for player 0 and slot 1 for player 1.
 const sendState = (text: string | null, tone: FeedbackTone | 'none', second?: { text: string | null; tone: FeedbackTone | 'none' }): void => {
@@ -259,9 +272,79 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none', second?: { 
   stateSentAt = nowMs();
 };
 
+// ---- TV menu: setup at start (skipped with ?avvio=1) and choice at the end of the match ----
+const OVER_MENU_DELAY = 5200; // ms after the match event: lets the celebration and the slow-motion replay play
+
+/** Choices the game is playing with right now (quality may also change with the Q key or the button). */
+function currentChoices(): MenuChoices {
+  return { players: twoPlayer ? 2 : 1, difficulty, surface, quality: quality.auto ? 'auto' : quality.current };
+}
+
+/** Start or restart a match in place with these choices (same court). */
+function resetMatch(c: MenuChoices): void {
+  twoPlayer = c.players === 2;
+  difficulty = c.difficulty;
+  if (c.quality === 'auto') quality.autoPick();
+  else quality.set(c.quality);
+  hud.setMode(twoPlayer);
+  updateHint();
+  Object.assign(match, newMatchState((Date.now() >>> 0) || 1, difficulty, 1, surface, twoPlayer));
+  match.backhand = query.get('rovescio') === '1' ? 1 : 2;
+  rewind.reset();
+  histN = 0;
+  stopReplay();
+  moods = { player: 'none', ai: 'none', t: 0 };
+  rallyHits = 0;
+  pendingSwing = false;
+  pendingSwing2 = false;
+  pendingLead = 0;
+  pendingLead2 = 0;
+  phoneSwings.length = 0;
+  lastPz = match.playerZ;
+  lastAiZ = match.ai.z;
+  acc = 0;
+  overAt = -1;
+  stateSentAt = -Infinity;
+  sendState(null, 'none', twoPlayer ? { text: null, tone: 'none' } : undefined);
+}
+
+/** The TV menu asked for something: start, rematch or back to the choices. */
+function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): void {
+  if (cmd === 'to-setup') {
+    menuView.openSetup(currentChoices());
+    return;
+  }
+  const use = cmd === 'rematch' ? currentChoices() : choices;
+  if (use.surface !== surface) {
+    // Another court: the venue is built at load, so reload with the new address (?avvio=1 skips this menu).
+    location.search = menuUrl(use, location.search);
+    return;
+  }
+  resetMatch(use);
+  menuView.close();
+  paused = false;
+}
+
+/** End of the match: the replay has played; now offer "Rigioca" on the TV (OK on the phone restarts). */
+function openOverMenu(): void {
+  overAt = -1;
+  stopReplay();
+  paused = true;
+  const winner = match.score.winner ?? 0;
+  const names = scoreboardNames(location.search, twoPlayer);
+  const title = winner === 0 && !twoPlayer ? 'Hai vinto!' : `Ha vinto ${names[winner]}`;
+  menuView.openOver(currentChoices(), title);
+}
+
+if (query.get('avvio') !== '1') {
+  // Start menu: the court is ready behind it, the match waits for "Inizia a giocare".
+  paused = true;
+  menuView.openSetup(startChoices);
+}
+
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, twoPlayer,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, twoPlayer, menu: menuView,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing at the current time).
     swing: (slot: number, shot: SwingType = 'topspin') => phoneSwings.push({ slot, t: nowMs(), shot, power: 0.8, direction: 0, elevation: 0 }),
@@ -279,59 +362,63 @@ stage.renderer.setAnimationLoop(() => {
   const frameDt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
   quality.tick(frameDt);
   const frameWall = nowMs();
-  const keyShot = keys.consumeSwing();
-  if (keyShot) {
-    pendingSwing = true;
-    pendingLead = 0;
-    pendingShot = keyShot;
-  }
-
-  // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
-  // Slot 0 is the near player; in two-player mode slot 1 swings for the far player. Other slots have no racket.
-  let phoneSwung = false;
-  while (phoneSwings.length > 0) {
-    const sw = phoneSwings.shift()!;
-    const second = twoPlayer && sw.slot === 1;
-    if (sw.slot !== 0 && !second) continue;
-    const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, sw.shot, second ? 1 : 0);
-    if (res === 'applied') phoneSwung = true;
-    else if (second) {
-      pendingSwing2 = true;
-      pendingLead2 = PLAYER.swing.contactSweet;
-      pendingShot2 = sw.shot;
-    } else {
+  const keyShot = keys.consumeSwing(); // read also in the menu, so a key pressed there does not swing later
+  if (paused) {
+    phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped
+  } else {
+    if (keyShot) {
       pendingSwing = true;
-      pendingLead = PLAYER.swing.contactSweet;
-      pendingShot = sw.shot;
+      pendingLead = 0;
+      pendingShot = keyShot;
     }
-  }
-  // A swing request ends the replay at once and gives control back to the live match.
-  if (replay && (pendingSwing || pendingSwing2 || phoneSwung)) stopReplay();
 
-  const accStart = acc + frameDt;
-  let steps = 0;
-  while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
-    const input: MatchInput = { move: keys.move(), swing: pendingSwing, swingLead: pendingLead, shot: pendingShot };
-    if (twoPlayer) input.p2 = { swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2 };
-    pendingSwing = false;
-    pendingLead = 0;
-    pendingShot = 'topspin';
-    pendingSwing2 = false;
-    pendingLead2 = 0;
-    pendingShot2 = 'topspin';
-    stepMatch(match, input, DT);
-    steps++;
-    // Wall time at the end of this step, for the rewind history.
-    rewind.record(frameWall - (accStart - steps * DT) * 1000, input, match);
-    recordStep();
-  }
-  acc = accStart - steps * DT;
-  if (steps === MAX_STEPS) acc = 0;
+    // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
+    // Slot 0 is the near player; in two-player mode slot 1 swings for the far player. Other slots have no racket.
+    let phoneSwung = false;
+    while (phoneSwings.length > 0) {
+      const sw = phoneSwings.shift()!;
+      const second = twoPlayer && sw.slot === 1;
+      if (sw.slot !== 0 && !second) continue;
+      const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, sw.shot, second ? 1 : 0);
+      if (res === 'applied') phoneSwung = true;
+      else if (second) {
+        pendingSwing2 = true;
+        pendingLead2 = PLAYER.swing.contactSweet;
+        pendingShot2 = sw.shot;
+      } else {
+        pendingSwing = true;
+        pendingLead = PLAYER.swing.contactSweet;
+        pendingShot = sw.shot;
+      }
+    }
+    // A swing request ends the replay at once and gives control back to the live match.
+    if (replay && (pendingSwing || pendingSwing2 || phoneSwung)) stopReplay();
 
-  // Slow-motion replay clock: recorded time advances at REPLAY_SPEED.
-  if (replay) {
-    replay.cursor += (frameDt * REPLAY_SPEED) / DT;
-    if (replay.cursor >= replay.to - 1) stopReplay();
+    const accStart = acc + frameDt;
+    let steps = 0;
+    while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
+      const input: MatchInput = { move: keys.move(), swing: pendingSwing, swingLead: pendingLead, shot: pendingShot };
+      if (twoPlayer) input.p2 = { swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2 };
+      pendingSwing = false;
+      pendingLead = 0;
+      pendingShot = 'topspin';
+      pendingSwing2 = false;
+      pendingLead2 = 0;
+      pendingShot2 = 'topspin';
+      stepMatch(match, input, DT);
+      steps++;
+      // Wall time at the end of this step, for the rewind history.
+      rewind.record(frameWall - (accStart - steps * DT) * 1000, input, match);
+      recordStep();
+    }
+    acc = accStart - steps * DT;
+    if (steps === MAX_STEPS) acc = 0;
+
+    // Slow-motion replay clock: recorded time advances at REPLAY_SPEED.
+    if (replay) {
+      replay.cursor += (frameDt * REPLAY_SPEED) / DT;
+      if (replay.cursor >= replay.to - 1) stopReplay();
+    }
   }
 
   const events: MatchEvent[] = drainMatchEvents(match);
@@ -352,12 +439,15 @@ stage.renderer.setAnimationLoop(() => {
       rallyHits = 0;
     } else if (e.type === 'game' || e.type === 'set' || e.type === 'match') {
       cheer = { level: 2, strength: 1.4 };
+      // End of the match: the slow-motion replay plays, then the TV menu offers "Rigioca".
+      if (e.type === 'match') overAt = nowMs() + OVER_MENU_DELAY;
     }
   }
   if (cheer) {
     audio.cheer(cheer.level);
     stadiumView?.cheer(cheer.strength);
   }
+  if (overAt > 0 && nowMs() >= overAt && !menuView.open) openOverMenu();
   // Every point is shown again in slow motion; the replay ends on its own or as soon as the player swings again.
   if (autoReplay && !replay) startReplay();
   // Moods only show while the ball is dead; a new point brings everyone back to ready.

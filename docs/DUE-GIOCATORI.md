@@ -21,9 +21,12 @@ Si gioca in due davanti alla TV: il giocatore 1 (lato vicino alla telecamera) e 
 - Punteggio, messaggi («Perfetto!», «Punto tuo», «Hai vinto!») e avvisi arrivano a ogni telefono letti dal proprio punto di vista: sul Posto 2 «tu» è il giocatore 2.
 - Replay, viste, qualità e suoni funzionano come nella partita normale; i passi si sentono per entrambi i giocatori.
 
+## Menu per la TV
+
+Dal menu all'avvio (o con «Cambia impostazioni» a fine partita) si sceglie «Giocatori: 2 giocatori» senza scrivere `?giocatori=2` nell'indirizzo; la difficoltà resta spenta perché non c'è l'IA. Dettagli e comandi (anche dal telefono) in `docs/MENU-TV.md`.
+
 ## Cosa non c'è ancora (prossimi passi)
 
-- Menu per scegliere 1 o 2 giocatori senza scrivere `?giocatori=2` nell'indirizzo.
 - Pausa automatica della partita se un telefono si blocca o perde la linea (per ora il QR si riapre e il telefono rientra nel suo posto, ma il gioco va avanti).
 - Spostamento manuale del giocatore 2 con il telefono (per ora si muove da solo).
 - In partita a un giocatore il secondo telefono può collegarsi ma non ha una racchetta.
