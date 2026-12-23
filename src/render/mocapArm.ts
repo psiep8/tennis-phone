@@ -25,12 +25,35 @@ export function aimArm(f: Frame, p: 'r' | 'l', target: number[], w: number, maxM
   const nw: [number, number, number] = [S[0] + ax * d, S[1] + ay * d, S[2] + az * d];
   const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
   const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  // Elbow side: turn the captured elbow offset (from the captured shoulder-wrist line) by the smallest rotation
+  // that takes the captured line onto the new one (S -> nw). The elbow keeps the captured side and does not flip
+  // when its offset from the new line passes through zero (near-straight captured arm, as in the old projection).
   const ex = E[0] - S[0], ey = E[1] - S[1], ez = E[2] - S[2];
-  const dot = ex * ax + ey * ay + ez * az;
-  let px = ex - ax * dot, py = ey - ay * dot, pz = ez - az * dot;
-  const pl = Math.hypot(px, py, pz) || 1e-6;
-  px /= pl; py /= pl; pz /= pl;
-  f[`${p}Elbow`] = [S[0] + ax * a + px * h, S[1] + ay * a + py * h, S[2] + az * a + pz * h];
+  const rl = Math.hypot(W[0] - S[0], W[1] - S[1], W[2] - S[2]) || 1e-6;
+  const ux = (W[0] - S[0]) / rl, uy = (W[1] - S[1]) / rl, uz = (W[2] - S[2]) / rl; // captured shoulder -> wrist
+  const eu = ex * ux + ey * uy + ez * uz;
+  const bx = ex - ux * eu, by = ey - uy * eu, bz = ez - uz * eu; // captured elbow bend, perpendicular to the line
+  const c = ux * ax + uy * ay + uz * az;
+  const kx = uy * az - uz * ay, ky = uz * ax - ux * az, kz = ux * ay - uy * ax; // u x a
+  let px = 0, py = 0, pz = 0;
+  if (c > -0.99) {
+    // Rodrigues: rotate the bend by the smallest rotation from u to a (k = u x a, not normalized).
+    const q = 1 / (1 + c);
+    const cx = ky * bz - kz * by, cy = kz * bx - kx * bz, cz = kx * by - ky * bx;
+    px = bx + cx + (ky * cz - kz * cy) * q;
+    py = by + cy + (kz * cx - kx * cz) * q;
+    pz = bz + cz + (kx * cy - ky * cx) * q;
+  }
+  let pl = Math.hypot(px, py, pz);
+  if (pl < 1e-4) {
+    // Captured arm straight (or reversed line): project the captured upper arm on the new line's perpendicular plane.
+    const dot = ex * ax + ey * ay + ez * az;
+    px = ex - ax * dot; py = ey - ay * dot; pz = ez - az * dot;
+    pl = Math.hypot(px, py, pz);
+    if (pl < 1e-4) { px = ay; py = -ax; pz = 0; pl = Math.hypot(px, py); }
+    if (pl < 1e-4) { px = 1; py = 0; pz = 0; pl = 1; }
+  }
+  f[`${p}Elbow`] = [S[0] + ax * a + (px / pl) * h, S[1] + ay * a + (py / pl) * h, S[2] + az * a + (pz / pl) * h];
   f[`${p}Wrist`] = nw;
   if (T) f[`${p}Tip`] = [T[0] + nw[0] - W[0], T[1] + nw[1] - W[1], T[2] + nw[2] - W[2]];
 }

@@ -5,6 +5,7 @@ import { PLAYER } from '../src/config.ts';
 import { contactTarget } from '../src/render/anim.ts';
 import type { ClipSet, Frame } from '../src/render/mocapClips.ts';
 import { createMocapDriver } from '../src/render/mocapPlayer.ts';
+import type { StrokeName } from '../src/sim/stroke.ts';
 
 const load = (f: string): ClipSet => JSON.parse(readFileSync(new URL(`../public/mocap/${f}`, import.meta.url), 'utf8')) as ClipSet;
 const strokes = load('strokes.json');
@@ -89,4 +90,35 @@ test('mocap backhand two hands: the right elbow follows the clip smoothly, witho
     prevEl = r.frame.rElbow!;
   }
   assert.ok(worst < 0.035, `right elbow moves at most 3.5 cm per step (worst ${(worst * 100).toFixed(1)} cm at swingT ${at.toFixed(3)})`);
+});
+
+test('mocap strokes: the elbows move smoothly through the contact aim in forehand, one-handed backhand, serve, smash and volleys', () => {
+  const X = -12.35;
+  const DT = 1 / 240;
+  const cases: [StrokeName, number, number, 1 | 2][] = [
+    ['forehand', 1.0, 0.4, 2], ['backhand1', 1.0, -0.4, 1], ['serve', 0, 0, 2], ['smash', 2.0, 0.3, 2],
+    ['volleyFh', 1.0, 0.4, 2], ['volleyBh', 0.9, -0.15, 2], ['volleyBh', 1.2, -0.3, 2],
+  ];
+  for (const [stroke, y, z, bh] of cases) {
+    const d = createMocapDriver(strokes);
+    let t = 0;
+    let prev: Frame | null = null;
+    let worst = 0;
+    let at = 0;
+    for (let i = 0; i <= Math.round(0.6 * 240); i++) {
+      const r = d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: bh, swingT: i * DT, serveT: -1, incoming: false, stroke, ball: { x: X + 1, y, z } });
+      const f = r.frame;
+      if (!f) continue;
+      if (prev) {
+        const step = (j: 'rElbow' | 'lElbow'): number => Math.hypot(f[j]![0] - prev![j]![0], f[j]![1] - prev![j]![1], f[j]![2] - prev![j]![2]);
+        const m = Math.max(step('rElbow'), step('lElbow'));
+        if (m > worst) {
+          worst = m;
+          at = i * DT;
+        }
+      }
+      prev = f;
+    }
+    assert.ok(worst < 0.05, `${stroke} (ball y ${y} z ${z}): elbows move at most 5 cm per step (worst ${(worst * 100).toFixed(1)} cm at swingT ${at.toFixed(3)})`);
+  }
 });
