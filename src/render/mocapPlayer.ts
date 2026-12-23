@@ -1,6 +1,6 @@
 // Mocap stroke playback in the match (MOVIMENTI-E-STADI.md, M3): timing, blending and contact IK.
 // Reads public/mocap/strokes.json (built by tools/mocap/build_clips.py). Pure frame math, no three.js.
-import { PLAYER } from '../config.ts';
+import { PLAYER, SERVE } from '../config.ts';
 import type { StrokeName } from '../sim/stroke.ts';
 import { strokeSide } from '../sim/stroke.ts';
 import { contactTarget, ease } from './anim.ts';
@@ -63,6 +63,21 @@ function aimArm(f: Frame, p: 'r' | 'l', target: number[], w: number, maxMove: nu
   f[`${p}Elbow`] = [S[0] + ax * a + px * h, S[1] + ay * a + py * h, S[2] + az * a + pz * h];
   f[`${p}Wrist`] = nw;
   if (T) f[`${p}Tip`] = [T[0] + nw[0] - W[0], T[1] + nw[1] - W[1], T[2] + nw[2] - W[2]];
+}
+
+// Aim the right arm so the racket HEAD (rTip) points at `target` (upright character space: x forward, y up, z right).
+// The capture and our model differ in proportions, so only the direction from the shoulder is copied: the tip
+// keeps the captured reach from the shoulder. The wrist is then moved toward the point that puts the tip there.
+const SHOULDER_R: [number, number, number] = [0, 1.45, 0.2]; // upright right shoulder in character space (m)
+function aimTip(f: Frame, target: [number, number, number], w: number, maxMove: number): void {
+  const S = f.rShoulder, W = f.rWrist, T = f.rTip;
+  if (!S || !W || !T || w <= 0 || !f.rElbow) return;
+  const ax = target[0] - SHOULDER_R[0], ay = target[1] - SHOULDER_R[1], az = target[2] - SHOULDER_R[2];
+  const al = Math.hypot(ax, ay, az) || 1;
+  const reach = Math.hypot(T[0] - S[0], T[1] - S[1], T[2] - S[2]);
+  const tx = S[0] + (ax / al) * reach, ty = S[1] + (ay / al) * reach, tz = S[2] + (az / al) * reach;
+  // Racket direction (wrist -> tip) is kept, so moving the wrist by D moves the tip by the same D.
+  aimArm(f, 'r', [tx - (T[0] - W[0]), ty - (T[1] - W[1]), tz - (T[2] - W[2])], w, maxMove);
 }
 
 // Slice adaptation (doc 1.3): high preparation, low and forward exit, same base clip.
@@ -154,10 +169,17 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         if (r.stroke === 'forehandSlice' || r.stroke === 'backhandSlice') frame = sliceTweak(frame, fromImpact);
         if (Math.abs(fromImpact) < 0.1) {
           const bz = (r.ball.z - r.z) * r.facing;
-          const side = strokeSide(r.stroke, bz);
-          const ct = contactTarget(side, r.ball.y, bz);
           const w = 1 - Math.abs(fromImpact) / 0.1;
-          aimArm(frame, 'r', [ct.x, ct.y, ct.z], w, 0.35);
+          if (r.stroke === 'serve') {
+            // launchServe() puts the serve contact at 0.3 m in front, SERVE.hitHeight high, on the centre line.
+            aimTip(frame, [0.3, SERVE.hitHeight, 0], w, 0.35);
+          } else {
+            const side = strokeSide(r.stroke, bz);
+            const ct = contactTarget(side, r.ball.y, bz);
+            // contactTarget caps the height at 2.1 m (old rig reach); the smash is played above that.
+            if (r.stroke === 'smash') ct.y = Math.max(ct.y, Math.min(r.ball.y, 2.35));
+            aimTip(frame, [ct.x, ct.y, ct.z], w, 0.35);
+          }
           if (r.stroke === 'backhand2') {
             const W = frame.rWrist, T = frame.rTip;
             const len = T ? Math.hypot(T[0] - W[0], T[1] - W[1], T[2] - W[2]) || 1 : 1;
