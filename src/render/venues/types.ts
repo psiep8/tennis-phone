@@ -26,6 +26,8 @@ export type Style = {
   setback?: number; // concourse depth between two tiers (m)
   led?: boolean; // ad boards are LED panels (dot matrix and glow at night)
   glassRail?: boolean; // glass balustrades with steel handrails on the tier fronts
+  bench?: boolean; // stone benches along the rows instead of plastic seats
+  benchColor?: number; // bench stone colour (default: first seat colour)
 };
 
 export type VenueSpec = {

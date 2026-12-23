@@ -108,6 +108,25 @@ test('steel tube sweep: closed ring of quads round the axis, zero length adds no
   assert.equal(empty.length, 0);
 });
 
+test('Arena antica (terra): steep octagonal ring cut low behind the cameras, stone benches, arcade and garden', () => {
+  const c = VENUES.clay;
+  assert.equal(c.name, 'Arena antica');
+  assert.equal(c.plan, 'octagon');
+  for (const k of SIDES) {
+    assert.equal(c[k].tiers, 1, `${k}: one ring`);
+    assert.equal(c[k].rise, 0.55, `${k}: steep steps`);
+    assert.equal(c[k].roof, 'none', `${k}: no roof`);
+  }
+  assert.ok(c.near.rows < c.far.rows, 'camera side lower than the far side');
+  assert.equal(c.far.rows, c.left.rows, 'tall sides have the same rows');
+  assert.equal(c.left.rows, c.right.rows);
+  assert.equal(c.style.bench, true, 'stone benches instead of plastic seats');
+  for (const l of ['arcade', 'trees', 'umbrellas']) assert.ok(c.landmarks.includes(l), `landmark ${l}`);
+  assert.ok(!c.landmarks.includes('floodlights') && !c.landmarks.includes('scoreboard'), 'no modern landmarks');
+  assert.ok(!c.style.led && !c.style.glassRail, 'printed boards and iron railings');
+  assert.ok(c.overview && c.overview.r > 40 && c.overview.y > 22, 'replay orbit outside arcade and trees');
+});
+
 test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its style only', () => {
   assert.equal(ATLAS.cols * ATLAS.rows, ATLAS.cells);
   assert.equal(ATLAS.cells, 12);

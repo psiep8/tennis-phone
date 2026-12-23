@@ -15,7 +15,9 @@ export type Slot = { x: number; y: number; z: number; face: number; piece: strin
 export type BowlResult = {
   slots: Slot[];
   topY: number; // height of the last row on the far side
+  wallTop: number; // top of the back wall on the far side (topY + the back wall above the last row)
   outer: { x: number; z: number }; // back wall line: far end (x) and long sides (z)
+  outerOff: number; // back wall offset of the tall sides (m from the front wall line)
   towers: [number, number][]; // floodlight tower spots (x, z)
   screen: { x: number; y: number; z: number; yaw: number } | null; // big screen spot, bottom centre
 };
@@ -26,6 +28,7 @@ const SEAT_PITCH = 0.52;
 const AISLE_EVERY = 13;
 const WALL_UP = 1.05; // back wall above the last row (m)
 const SEAT_BACK = 0.16; // steel seat beam sits this far behind the seat centre (m)
+const BENCH_H = 0.42; // stone bench seat height above the step (m)
 
 type Tier = { base: number; y: number; rows: number; rise: number; top: number };
 
@@ -75,12 +78,15 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
   const fascia = st.fascia ?? 1.6;
   const setback = st.setback ?? 1.8;
   const glassRail = st.glassRail ?? false;
+  const bench = st.bench ?? false; // stone benches along the rows instead of plastic seats
+  const seatBase = bench ? BENCH_H : 0;
   const rnd = seeded(1201 + spec.name.length * 53);
   const tiers = planTiers(spec, fascia, setback);
   const steps: Pts = [];
   const walls: Pts = [];
   const steel: Pts = []; // railings, handrails, seat beams, wall trim
   const glass: Pts = [];
+  const benches: Pts = [];
   const slots: Slot[] = [];
   const seats: { x: number; y: number; z: number; face: number }[] = [];
 
@@ -137,8 +143,9 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
             const u = cursor / e.len;
             const x = e.ax + (e.bx - e.ax) * u;
             const z = e.az + (e.bz - e.az) * u;
-            seats.push({ x, y: top, z, face: e.face + (rnd() - 0.5) * 0.08 });
-            if (rnd() < 0.92) slots.push({ x, y: top, z, face: e.face, piece });
+            if (!bench) seats.push({ x, y: top, z, face: e.face + (rnd() - 0.5) * 0.08 });
+            const pick = rnd() < 0.92;
+            if (pick) slots.push({ x, y: top + seatBase, z, face: e.face, piece });
             cursor += SEAT_PITCH;
             inSection++;
             if (inSection === AISLE_EVERY) {
@@ -147,13 +154,18 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
             }
           }
         }
-        // Steel beam under the seat shells with pedestals down to the step.
-        for (const e of part(off + TREAD * 0.62 + SEAT_BACK, side)) {
-          box(steel, e.len + 0.03, 0.10, 0.06, e.mx, top + 0.355, e.mz, e.yaw);
-          const ped = Math.max(1, Math.round(e.len / 2.4));
-          for (let p = 0; p < ped; p++) {
-            const u = (p + 0.5) / ped;
-            box(steel, 0.08, 0.31, 0.08, e.ax + (e.bx - e.ax) * u, top + 0.155, e.az + (e.bz - e.az) * u, e.yaw);
+        if (bench) {
+          // Stone bench along the row (one block per edge); the spectators sit on its top.
+          for (const e of part(off + TREAD * 0.5, side)) box(benches, e.len + 0.03, BENCH_H, 0.42, e.mx, top + BENCH_H / 2, e.mz, e.yaw);
+        } else {
+          // Steel beam under the seat shells with pedestals down to the step.
+          for (const e of part(off + TREAD * 0.62 + SEAT_BACK, side)) {
+            box(steel, e.len + 0.03, 0.10, 0.06, e.mx, top + 0.355, e.mz, e.yaw);
+            const ped = Math.max(1, Math.round(e.len / 2.4));
+            for (let p = 0; p < ped; p++) {
+              const u = (p + 0.5) / ped;
+              box(steel, 0.08, 0.31, 0.08, e.ax + (e.bx - e.ax) * u, top + 0.155, e.az + (e.bz - e.az) * u, e.yaw);
+            }
           }
         }
       }
@@ -165,30 +177,36 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
     }
   }
 
-  // Oval only: close the ends of the tall rings where they drop to the low ring behind the cameras.
+  // Close the ends of taller rows where they meet the lower near side: oval at +-120 deg, octagon at the two
+  // corners beside the near side (so a steep single ring can also be cut low behind the cameras).
+  const nearTop = tiers.near[0]!.top;
+  const splits: [SideName, (off: number) => [number, number]][] = [];
   if (plan === 'oval') {
-    const lowTop = tiers.near[0]!.top;
-    for (const th of [OVAL_SPLIT, -OVAL_SPLIT]) {
-      const side: SideName = th > 0 ? 'left' : 'right';
-      for (let t = 0; t < tiers[side].length; t++) {
-        const T = tiers[side][t]!;
-        for (let r = 0; r < T.rows; r++) {
-          const top = T.y + r * T.rise;
-          if (top <= lowTop + 0.01) continue; // the lower rows continue into the near ring
-          const A = ovalPoint(T.base + r * TREAD, th);
-          const B = ovalPoint(T.base + (r + 1) * TREAD, th);
-          quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], top, B[1]], [A[0], top, A[1]]);
-        }
-        const next = tiers[side][t + 1];
-        if (next) {
-          const A = ovalPoint(T.base + T.rows * TREAD, th);
-          const B = ovalPoint(next.base, th);
-          quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], T.top, B[1]], [A[0], T.top, A[1]]);
-        }
-        const A = ovalPoint(T.base + T.rows * TREAD, th);
-        const B = ovalPoint(T.base + T.rows * TREAD + 0.3, th);
-        quad(walls, [A[0], T.top, A[1]], [B[0], T.top, B[1]], [B[0], T.top + WALL_UP, B[1]], [A[0], T.top + WALL_UP, A[1]]);
+    splits.push(['left', (off) => ovalPoint(off, OVAL_SPLIT)], ['right', (off) => ovalPoint(off, -OVAL_SPLIT)]);
+  } else if (plan === 'octagon') {
+    // Split vertex between the left (edge 2) / right (edge 6) straight and the near corner, taken from the loop.
+    splits.push(['left', (off) => { const e = loop(plan, off)[2]!; return [e.bx, e.bz]; }]);
+    splits.push(['right', (off) => { const e = loop(plan, off)[6]!; return [e.ax, e.az]; }]);
+  }
+  for (const [side, pt] of splits) {
+    for (let t = 0; t < tiers[side].length; t++) {
+      const T = tiers[side][t]!;
+      for (let r = 0; r < T.rows; r++) {
+        const top = T.y + r * T.rise;
+        if (top <= nearTop + 0.01) continue; // the lower rows continue into the near ring
+        const A = pt(T.base + r * TREAD);
+        const B = pt(T.base + (r + 1) * TREAD);
+        quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], top, B[1]], [A[0], top, A[1]]);
       }
+      const next = tiers[side][t + 1];
+      if (next) {
+        const A = pt(T.base + T.rows * TREAD);
+        const B = pt(next.base);
+        quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], T.top, B[1]], [A[0], T.top, A[1]]);
+      }
+      const A = pt(T.base + T.rows * TREAD);
+      const B = pt(T.base + T.rows * TREAD + 0.3);
+      quad(walls, [A[0], T.top, A[1]], [B[0], T.top, B[1]], [B[0], T.top + WALL_UP, B[1]], [A[0], T.top + WALL_UP, A[1]]);
     }
   }
 
@@ -206,38 +224,46 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
     if (gm) gm.renderOrder = 2;
   }
 
+  if (benches.length > 0) {
+    addMesh(court, benches, new THREE.MeshStandardMaterial({ color: st.benchColor ?? st.seats[0]![0], roughness: 0.88, metalness: 0 }), 'bowl-benches');
+  }
+
   // Seats: one instanced mesh of molded shells, colour picked by weight with a small brightness variation.
-  const im = new THREE.InstancedMesh(
-    seatGeometry(),
-    new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0, side: THREE.DoubleSide }),
-    Math.max(1, seats.length),
-  );
-  im.count = seats.length;
-  const M = new THREE.Matrix4();
-  const Q = new THREE.Quaternion();
-  const Y = new THREE.Vector3(0, 1, 0);
-  const P = new THREE.Vector3();
-  const S = new THREE.Vector3(1, 1, 1);
-  const C = new THREE.Color();
-  seats.forEach((s, i) => {
-    Q.setFromAxisAngle(Y, s.face);
-    P.set(s.x, s.y, s.z);
-    M.compose(P, Q, S);
-    im.setMatrixAt(i, M);
-    im.setColorAt(i, C.setHex(pickSeat()).multiplyScalar(0.88 + rnd() * 0.2));
-  });
-  im.instanceMatrix.needsUpdate = true;
-  if (im.instanceColor) im.instanceColor.needsUpdate = true;
-  im.castShadow = false;
-  im.receiveShadow = true;
-  im.name = 'bowl-seats';
-  im.computeBoundingSphere();
-  court.add(im);
+  // Benches take their place in the venues whose style asks for stone (no instanced seats there).
+  if (seats.length > 0) {
+    const im = new THREE.InstancedMesh(
+      seatGeometry(),
+      new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0, side: THREE.DoubleSide }),
+      seats.length,
+    );
+    const M = new THREE.Matrix4();
+    const Q = new THREE.Quaternion();
+    const Y = new THREE.Vector3(0, 1, 0);
+    const P = new THREE.Vector3();
+    const S = new THREE.Vector3(1, 1, 1);
+    const C = new THREE.Color();
+    seats.forEach((s, i) => {
+      Q.setFromAxisAngle(Y, s.face);
+      P.set(s.x, s.y, s.z);
+      M.compose(P, Q, S);
+      im.setMatrixAt(i, M);
+      im.setColorAt(i, C.setHex(pickSeat()).multiplyScalar(0.88 + rnd() * 0.2));
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.castShadow = false;
+    im.receiveShadow = true;
+    im.name = 'bowl-seats';
+    im.computeBoundingSphere();
+    court.add(im);
+  }
 
   const last = (s: SideName): Tier => tiers[s][tiers[s].length - 1]!;
   const outerFar = last('far').base + last('far').rows * TREAD;
   const outerZ = Math.max(last('left').base + last('left').rows * TREAD, last('right').base + last('right').rows * TREAD);
   const topY = last('far').top;
+  const wallTop = topY + WALL_UP;
+  const outerOff = Math.max(outerFar, outerZ);
   const outer = { x: INNER.x + outerFar, z: INNER.z + outerZ };
 
   // Cantilever roof over one long side of the oval.
@@ -264,6 +290,6 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
       towers.push([-33, -23], [-33, 23], [33, -23], [33, 23]);
     }
   }
-  const screen = spec.landmarks.includes('screen') ? { x: outer.x + 0.75, y: topY + WALL_UP, z: 0, yaw: -Math.PI / 2 } : null;
-  return { slots, topY, outer, towers, screen };
+  const screen = spec.landmarks.includes('screen') ? { x: outer.x + 0.75, y: wallTop, z: 0, yaw: -Math.PI / 2 } : null;
+  return { slots, topY, wallTop, outer, outerOff, towers, screen };
 }

@@ -7,6 +7,8 @@ import type { SurfaceName } from '../sim/ball.ts';
 import { buildBowl, type Slot } from './bowl.ts';
 import { venueFor } from './venues/index.ts';
 import { addBigScreen } from './screen.ts';
+import { addArcade } from './arcade.ts';
+import { addGarden, addUmbrellas } from './garden.ts';
 
 export type { Slot } from './bowl.ts';
 export type VenueView = { slots: Slot[] };
@@ -95,5 +97,10 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('screen') && bowl.screen) addBigScreen(court, bowl.screen.x, bowl.screen.y, bowl.screen.z, bowl.screen.yaw);
   // Floodlight towers just outside the bowl (spots come from the bowl builder).
   if (lm.includes('floodlights')) placeTowers(court, tower, bowl.towers);
+  // Arena antica (terra): brick arcade behind the tall sides, cypresses and pines, deck umbrellas.
+  const arena = { outerOff: bowl.outerOff, wallTop: bowl.wallTop };
+  if (lm.includes('arcade')) addArcade(court, spec, bowl.outerOff, bowl.wallTop);
+  if (lm.includes('trees')) addGarden(court, spec, arena);
+  if (lm.includes('umbrellas')) addUmbrellas(court, spec, arena);
   return { slots: bowl.slots };
 }
