@@ -4,14 +4,14 @@ Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pu
 
 | Ambiente | Indirizzo | Stato (23/12) |
 |---|---|---|
-| Anteprima | https://tennis-phone-dicqqb-preview.freebuff.site | pubblicato, aggiornato il 23/12 con movimento e nuove viste |
+| Anteprima | https://tennis-phone-dicqqb-preview.freebuff.site | pubblicato, aggiornato il 23/12 con 4 viste, stadi pieni e audio corretto (`main-DpTZnSGf.js`) |
 | Produzione | https://tennis-phone-dicqqb.freebuff.site | non pubblicato: il 23/12 l'utente ha scelto di tenere per ora solo l'anteprima |
 
 ## Cosa contiene il sito
 
 - `index.html`: il gioco per il PC (tre.js, modelli, audio, font).
 - `controller.html`: la pagina del telefono (telecomando). Sul sito `/controller.html?room=…` risponde con un redirect 307 a `/controller?room=…`, che funziona: il parametro `room` resta.
-- `fonts/`, `models/`, `audio/`, `assets/`: 116 file in tutto, circa 94 MB; il file più grande è `models/arena/arena-net.glb` (8,3 MB).
+- `fonts/`, `models/`, `audio/`, `assets/`: 116 file in tutto, circa 94 MB; il file più grande è `models/arena/arena-net.glb` (8,3 MB). I 14 modelli `models/stands/*.glb`, `arena/arena-stands.glb` e `stadium/seats-sf-arena.glb` sono ancora nel sito ma non vengono più caricati in partita (le tribune sono procedurali, `src/render/bowl.ts`).
 - I parametri dell'indirizzo sono gli stessi del gioco in locale: `?giocatori=2`, `?difficolta=`, `?superficie=terra|erba|indoor|outdoor`, `?qualita=bassa|media|alta`, `?vista=lontana|media|vicina|pov`, `?avvio=1`, `?stadio=0`, `?nomi=`, `?racchetta=`, …
 - **Telefono**: il QR mostra l'indirizzo pubblico del sito (`https://…/controller.html?room=…`), quindi il telefono lo apre da qualunque rete. Servono HTTPS per i sensori di movimento e WebRTC: sul sito pubblicato c'è. L'accoppiamento passa dal servizio pubblico PeerJS.
 
@@ -25,15 +25,14 @@ Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pu
 
 ## Prove fatte sul sito pubblicato (23/12)
 
-- `GET /` → 200 (la pagina carica `assets/main-B4DB4cpT.js` e `main-DQy-FVJR.css` del build di oggi); `/fonts/anybody-latin.woff2` → 200; `/models/stands/stands-racetrack.glb` → 200; pagina inesistente → 404.
+- Build di oggi: `assets/main-DpTZnSGf.js` e `main-DQy-FVJR.css`; `/audio/tennis.ogg` → 200, `audio/ogg`, 139.807 byte (lo sprite corretto in millisecondi).
 - `/controller.html?room=abc-123` → 307 → `/controller?room=abc-123` → 200.
-- Anteprima aperta in Chromium headless (1280×720, `?avvio=1&superficie=terra&vista=vicina&qualita=bassa`): font Anybody caricato, HUD e punteggio, pulsanti Lontana / Media / Bassa / Vicina / POV occhi / Replay / Qualità: bassa con «Vicina» attiva, riquadro Telefono con QR e indirizzo pubblico `…/controller.html?room=tp-jt6pmv7e`, nessun errore di rete (solo il solito `favicon.ico` 404).
-- Pagina telefono aperta senza `room`: mostra il messaggio «Senza stanza», font caricati, nessun errore.
-- I file di sviluppo (`window.cam`, `window.match`) non esistono nel sito pubblicato, come previsto.
+- Anteprima aperta in Edge headless (1280×720, `?avvio=1&superficie=terra&qualita=media`): pulsanti **Lontana / Media / Vicina / POV occhi** (nessuna Bassa), «Lontana» attiva, tribune nuove piene visibili, riquadro Telefono con QR e indirizzo pubblico `https://tennis-phone-dicqqb-preview.freebuff.site/controller.html?room=tp-…`, `/audio/tennis.ogg` scaricato (200). Dopo un clic e **Spazio** la pallina parte e compare la velocità in km/h, quindi partita e audio sono sbloccati. Nessuna risposta ≥ 400 nella seconda apertura (solo il solito `favicon.ico` 404 nella prima).
+- I file di sviluppo (`window.cam`, `window.match`, `window.audio`) non esistono nel sito pubblicato, come previsto.
 
 ## Non ancora provato
 
-- Una partita vera con il telefono che inquadra il QR del sito pubblicato (telefono e PC su reti diverse): è la prova da fare appena la produzione è online.
+- Una partita vera con il telefono che inquadra il QR del sito pubblicato: vedi la lista passo per passo in `docs/PROVA-TELEFONO.md`.
 - La pubblicazione in produzione (l'utente ha scelto di non farla per ora).
 
 ## File

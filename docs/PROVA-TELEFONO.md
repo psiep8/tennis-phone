@@ -1,0 +1,42 @@
+# Prova con un telefono vero (23/12)
+
+Sito da usare: **anteprima** https://tennis-phone-dicqqb-preview.freebuff.site (HTTPS, sensori e WebRTC attivi). La produzione non è pubblicata: quando si vorrà, basta pubblicare lo stesso manifesto con il via libera dell'utente.
+
+Cosa serve: PC con il gioco aperto, telefono con fotocamera e browser aggiornato (Safari su iPhone, Chrome su Android), telefono con spazio libero intorno. Il telefono può stare sulla stessa Wi-Fi del PC o su un'altra rete (il collegamento passa da Internet).
+
+## Prima di collegare il telefono: prove sul PC (2 minuti)
+
+1. **Audio**: clicca una volta sulla pagina (serve un clic o un tasto per sbloccare l'audio del browser) e premi **Spazio** per servire. Devi sentire: il colpo della pallina, il rimbalzo sulla terra, i passi, il brusio del pubblico, il boato dopo un punto bello. Prova anche **J** (slice), **K** (piatto), **L** (pallonetto), **I** (palla corta): ognuno ha un suono diverso.
+2. **Movimento**: con **W / S** (o frecce su / giù) il giocatore va avanti e indietro; con **A / D** (o frecce sinistra / destra) di lato. Senza telefono collegato il giocatore non si muove da solo. Senza premere nulla, non deve esserci autopilota.
+3. **Viste**: tasti **1**, **2**, **3**, **4** (o **C** per girare in cerchio) e pulsanti in basso: **Lontana**, **Media**, **Vicina**, **POV occhi**. Non c'è più la vista «Bassa». La Lontana deve guardare il circolo dall'alto e da lontano, senza teste o bandiere sul bordo basso; la Vicina deve stare al livello del campo; la POV dentro gli occhi del giocatore.
+4. **Venue**: in ogni superficie (`?superficie=terra|erba|indoor|outdoor`) le tribune sono piene su tutti i lati, con cartelloni generici sul muretto e bandiere sul bordo alto. In indoor si vedono due anelli e la vetrata con la città di notte.
+5. **Replay**: `R` (o pulsante Replay) deve mostrare le quattro inquadrature (venue dall'alto, lato rete, dietro il giocatore, dagli spalti) al rallentatore.
+
+## Collegamento del telefono (QR)
+
+6. Inquadra il QR del riquadro **Telefono** con la fotocamera del telefono e tocca il link che compare (si apre il browser, non un browser dentro un'app). In alternativa digita l'indirizzo scritto sotto il codice: `https://…/controller.html?room=tp-…`. La pagina del telefono deve dire **Connesso** in alto e sul PC al posto del QR deve comparire **Telefono collegato** (1 telefono).
+   - Se resta **Connessione…**: controlla che il telefono abbia Internet, ricarica la pagina del telefono, riprova. Spegni eventuali ad-blocker.
+7. Tocca **Attiva i sensori** tenendo il telefono in mano.
+   - **iPhone**: iOS chiede «Consentire l'accesso a movimento e orientamento?» → **Consenti**. Se hai negato: Impostazioni → Safari → Movimento e orientamento (oppure l'icona a sinistra nella barra dell'indirizzo → Impostazioni sito) → attiva e ricarica.
+   - **Android**: di solito nessuna richiesta; se il browser chiede il permesso ai sensori, consentilo.
+   - Se non compaiono i sensori, tocca **Usa le scivolate**: si colpisce scorrendo il dito in alto (colpo) e in basso (slice).
+8. **Calibrazione**: fai **3 prove di swing** (movimento del braccio come un dritto, con il telefono stretto in mano). Il telefono mostra «Prova 1/3», «Prova 2/3», «Prova 3/3» e poi **Pronto!** con una vibrazione. Se una prova non viene contata, falla più decisa.
+9. **Sicurezza**: il gioco deve dire «Fai spazio intorno a te e tieni il telefono saldo»; non ci sono cinturini, quindi niente oggetti vicini.
+
+## Partita con il telefono
+
+10. **Servizio**: quando il PC dice «Servizio: tu», fai lo swing del servizio al momento giusto (la barra del servizio sul PC). Il telefono vibra e suona per dirti la qualità del colpo (perfetto / buono / debole).
+11. **Risposta**: muovi il braccio quando arriva la palla. Il personaggio sul PC si muove da solo stile Wii (autopilota) e lo swing del telefono fa partire il colpo; se non fai nulla, il personaggio resta dove serve. Controlla che i colpi arrivino anche dopo 5–10 scambi e che il punteggio sul telefono sia uguale a quello sul PC.
+12. **Pausa e menu TV**: tocca **OK** (o le frecce) sul pad **Menu TV** del telefono: sul PC si apre il menu, la partita aspetta. Chiudi il menu con OK. Il telefono mostra «Partita in pausa».
+13. **Schermo del telefono**: durante il gioco lo schermo resta acceso; se blocchi il telefono o cambi scheda, al ritorno deve riprendere senza ricaricare (può comparire «Telefono scollegato dal PC: riprovo…» per qualche secondo).
+14. **Riconnessione**: allontana il telefono dalla Wi-Fi (dati mobili) o spegni e riaccendi il Wi-Fi: il PC deve mettere in pausa e riprendere quando il telefono torna collegato; la partita non deve bloccarsi.
+15. **Due giocatori** (`?giocatori=2` sul PC): un secondo telefono inquadra lo stesso QR (oppure il codice del Posto 2) → due telefoni compaiono sul PC, ognuno con il proprio punteggio; ogni telefono controlla il proprio giocatore.
+16. **Prima di giocare in produzione**: se va tutto bene, dire «pubblica» per aggiornare anche https://tennis-phone-dicqqb.freebuff.site.
+
+## Cosa guardare e cosa segnalare
+
+- Audio: silenzio totale, suoni che si sentono solo all'inizio, volume troppo basso o suoni che si accavallano.
+- Sensori: swing non riconosciuti, colpi che partono da soli mentre il telefono è fermo, ritardo tra braccio e colpo.
+- Viste: visuale che "salta" su e giù passando da una vista all'altra, campo coperto dal bordo, bordo inferiore della Lontana con teste o bandiere.
+- Collegamento: QR che porta su una pagina bianca, «Connessione…» che non finisce, telefono che si scollega da solo, ritardo tra telefono e PC.
+- Telefono: se un pulsante non risponde, annota modello, browser e versione.
