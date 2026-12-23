@@ -21,13 +21,31 @@ const el = (tag: string, cls: string, text?: string): HTMLElement => {
   return n;
 };
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** Chevron icon pointing left or right, drawn as SVG in the same stroke as the phone's Menu TV pad. */
+function chevron(dir: 'left' | 'right'): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', dir === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7');
+  svg.append(path);
+  return svg;
+}
+
 export function createMenuView(onCommand: (cmd: Exclude<MenuCommand, null>, choices: MenuChoices) => void): MenuView {
   const root = document.querySelector<HTMLElement>('#menu');
   if (!root) throw new Error('#menu not found');
+  const hud = document.querySelector<HTMLElement>('#hud');
   let state: MenuState | null = null;
 
   const render = (): void => {
     root.replaceChildren();
+    // While the menu covers the court, the HUD underneath cannot be used or read by a screen reader.
+    hud?.toggleAttribute('inert', state !== null);
+    hud?.classList.toggle('menu-open', state !== null);
     if (!state) {
       root.hidden = true;
       return;
@@ -43,18 +61,19 @@ export function createMenuView(onCommand: (cmd: Exclude<MenuCommand, null>, choi
       if (r.kind === 'option') {
         li.append(el('span', 'menu-label', r.label));
         const val = el('span', 'menu-value');
-        const arrow = (dir: 'left' | 'right', text: string): HTMLButtonElement => {
-          const b = el('button', 'menu-arrow', text) as HTMLButtonElement;
+        const arrow = (dir: 'left' | 'right'): HTMLButtonElement => {
+          const b = el('button', 'menu-arrow') as HTMLButtonElement;
           b.type = 'button';
           b.disabled = disabled;
           b.setAttribute('aria-label', `${dir === 'left' ? 'Diminuisci' : 'Aumenta'} ${r.label}`);
+          b.append(chevron(dir));
           b.addEventListener('click', () => {
             state = menuSelect(m, i);
             send(dir);
           });
           return b;
         };
-        val.append(arrow('left', '◀'), el('b', '', r.value), arrow('right', '▶'));
+        val.append(arrow('left'), el('b', '', r.value), arrow('right'));
         li.append(val);
       } else {
         const b = el('button', 'menu-action', r.label) as HTMLButtonElement;
@@ -74,10 +93,10 @@ export function createMenuView(onCommand: (cmd: Exclude<MenuCommand, null>, choi
     });
     const help =
       m.screen === 'over'
-        ? '▲ ▼ (o ◀ ▶) scelgono · Invio oppure OK sul telefono conferma'
+        ? 'Frecce (o ← →): scegli · Invio oppure OK sul telefono: conferma'
         : m.screen === 'pause'
-          ? (m.canSkip ? 'Invio oppure OK sul telefono per continuare con la tastiera' : '')
-          : '▲ ▼ spostano · ◀ ▶ cambiano · Invio oppure OK sul telefono conferma';
+          ? (m.canSkip ? 'Invio oppure OK sul telefono: continua con la tastiera' : '')
+          : 'Frecce su e giù: scegli · ← →: cambia · Invio oppure OK sul telefono: conferma';
     card.append(list);
     if (help) card.append(el('p', 'menu-help', help));
     root.append(card);

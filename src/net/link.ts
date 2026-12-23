@@ -184,7 +184,7 @@ export function createLink(handlers: LinkHandlers): PcLink {
 
     p.on('open', () => {
       if (peer !== p) return;
-      setStatus({ state: 'waiting', message: 'Inquadra il QR con la fotocamera del telefono.' });
+      setStatus({ state: 'waiting', message: 'Aspetto un telefono.' });
     });
 
     p.on('connection', (conn) => {

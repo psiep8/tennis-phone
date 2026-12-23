@@ -251,3 +251,8 @@ Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` (nessun file d
 ## Libreria condivisa
 
 `three.js` (MIT) e i suoi addon (`GLTFLoader`). Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
+
+## Font
+
+- **Anybody** (variable, weights 100–900, width 50–150%) — Étienne Ozeray / Google Fonts, https://fonts.google.com/specimen/Anybody — SIL Open Font License 1.1. File in gioco: `public/fonts/anybody-latin.woff2` e `public/fonts/anybody-latin-ext.woff2` (sottoinsiemi latin/latin-ext da fonts.gstatic.com), usati da TV (`src/style.css`) e telefono (`src/controller/style.css`).
+- Skill di design **Impeccable** (Paul Bakaus, https://github.com/pbakaus/impeccable, Apache-2.0): copiata in `.agents/skills/impeccable/` (manuali e strumenti); usata per la revisione grafica di menu, HUD e pagina telefono (regole anti-slop, controllo del contrasto, del font e dell'allineamento). Il motore `impeccable` non è nel repository: si scarica a parte.

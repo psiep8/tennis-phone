@@ -10,7 +10,7 @@
     <div id="hud">
       <div id="topleft">
         <div id="scoreboard" aria-label="Punteggio">
-          <div class="sb-clock"><span class="sb-live" aria-hidden="true"></span><span id="sb-clock">00:00</span></div>
+          <div class="sb-clock"><span class="sb-clock-label">Tempo</span><span id="sb-clock">00:00</span></div>
           <div class="sb-card">
             <div class="sb-row serving" id="sb-row-0">
               <div class="sb-name"><span class="sb-serve" aria-hidden="true"></span><span class="sb-text" id="sb-name-0">TU</span></div>
@@ -22,7 +22,6 @@
               <div class="sb-points" id="sb-points-1">0</div>
               <div class="sb-sets" id="sb-sets-1"></div>
             </div>
-            <div class="sb-foot"><span class="sb-ball" aria-hidden="true"></span>OPEN TENNIS TOURNAMENT</div>
           </div>
         </div>
         <div id="server">Servizio: tu · 1°</div>
@@ -30,16 +29,18 @@
       </div>
       <div id="speed"></div>
       <div id="message" data-tone="good" aria-live="polite"></div>
-      <div id="hint">← → muoviti · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–4 vista · R replay</div>
-      <div id="views" aria-label="Viste e replay">
-        <button type="button" data-view="lontana" class="on">Lontana</button>
-        <button type="button" data-view="media">Media</button>
-        <button type="button" data-view="vicina">Vicina</button>
-        <button type="button" data-view="pov">POV occhi</button>
-        <button type="button" id="replay-btn" class="replay">Replay</button>
-        <button type="button" id="quality-btn" class="quality" title="Qualità grafica (tasto Q)">Qualità: auto</button>
+      <div id="replay-banner" aria-live="off">REPLAY <b>×0,35</b> · <span id="replay-shot"></span></div>
+      <div id="bottombar">
+        <div id="views" aria-label="Viste e replay">
+          <button type="button" data-view="lontana" class="on">Lontana</button>
+          <button type="button" data-view="media">Media</button>
+          <button type="button" data-view="vicina">Vicina</button>
+          <button type="button" data-view="pov">POV occhi</button>
+          <button type="button" id="replay-btn" class="replay">Replay</button>
+          <button type="button" id="quality-btn" class="quality" title="Qualità grafica (tasto Q)">Qualità: auto</button>
+        </div>
+        <div id="hint">← → muoviti · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–4 vista · R replay</div>
       </div>
-      <div id="replay-banner" aria-live="off"><span id="replay-dot"></span>REPLAY <b>×0,35</b> · <span id="replay-shot"></span></div>
     </div>
     <!-- Pairing panel outside #hud: #hud is fixed and would trap it below the TV menu. -->
     <section id="pair" data-state="starting" aria-label="Collegamento telefono">
