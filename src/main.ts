@@ -126,15 +126,15 @@ function updateHint(): void {
   const hint = document.querySelector<HTMLElement>('#hint');
   if (!hint) return;
   hint.textContent = twoPlayer
-    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–5 viste · R replay'
-    : '← → laterale · ↑ ↓ avanti/indietro · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–5 viste · R replay';
+    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · R replay'
+    : '← → laterale · ↑ ↓ avanti/indietro · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–4 viste · R replay';
 }
 updateHint();
 const menuView = createMenuView(onMenuCommand); // TV menu: setup at start, screen at the end of the match, phone pause
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
 
-// ---- Camera views (far / medium / low / close / POV) and slow-motion replays ----
+// ---- Camera views (far / medium / close / POV) and slow-motion replays ----
 const REPLAY_SPEED = 0.35; // slow motion: recorded time advances at 35%
 const REC_N = 1200; // history ring: 5 s at 240 Hz
 const REC_WINDOW = 440; // replay window: about 1.8 s of play
@@ -211,7 +211,7 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
+  const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
   if (digit >= 0) setCamMode(CAMERA_MODES[digit]!);
   else if (e.code === 'KeyC') setCamMode(CAMERA_MODES[(CAMERA_MODES.indexOf(camMode) + 1) % CAMERA_MODES.length]!);
   else if (e.code === 'KeyR') {

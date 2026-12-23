@@ -205,8 +205,6 @@ export const RENDER = {
   views: {
     // 'lontana': far telephoto, high behind the baseline (Monte Carlo-like): whole venue in view, small players.
     lontana: { pos: { x: -45, y: 15, z: 0 }, look: { x: -4, y: 0.5, z: 0 }, fov: 16.5 },
-    // 'bassa': far telephoto with a flatter pitch (Paris-like): depth is compressed and the court looks squat and square.
-    bassa: { pos: { x: -36, y: 11, z: 0 }, look: { x: -1.2, y: 0, z: 0 }, fov: 24.5 },
     // 'vicina': court level right behind the player (Madrid-like); follows his depth and sideways position.
     vicina: { behind: 3.3, height: 2.05, sideZ: 0.35, followZ: 0.9, lookAhead: 7.5, lookY: 1.0, lookSideZ: 0.9, fov: 46 },
   },

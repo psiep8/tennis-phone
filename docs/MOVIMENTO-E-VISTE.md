@@ -1,6 +1,6 @@
 # Movimento e viste (23/12)
 
-Il giocatore ora si muove anche in avanti e indietro, e le telecamere sono cinque, rifatte su quattro riferimenti video.
+Il giocatore ora si muove anche in avanti e indietro, e le telecamere sono quattro (la vecchia «Bassa» è stata tolta: era una copia della «Lontana», più vicina e più alta).
 
 ## Comandi
 
@@ -10,7 +10,7 @@ Il giocatore ora si muove anche in avanti e indietro, e le telecamere sono cinqu
 | `↑` o `W` | avanti, verso la rete |
 | `↓` o `S` | indietro, verso il fondo campo |
 | `Spazio`, `J`, `K`, `L`, `I` | colpi (invariati: vedi `docs/COLPI.md`) |
-| `1`–`5` o `C` | vista: Lontana, Media, Bassa, Vicina, POV occhi |
+| `1`–`4` o `C` | vista: Lontana, Media, Vicina, POV occhi |
 | `R` | replay slow motion on/off |
 | mouse / dito | pulsanti in basso: viste, Replay, qualità, pausa |
 
@@ -26,32 +26,31 @@ Tastiera e telefono si possono usare insieme: i tasti vincono sempre sul movimen
 - **Colpire da dentro il campo**: la racchetta colpisce dove si trova il personaggio. Avanzando si prendono le palle corte e si colpisce prima; anche la linea della «palla persa» segue il giocatore (1,2 m dietro di lui, `FEED.behind`).
 - Il colpo, la qualità e il timing non cambiano con il movimento: restano quelli di `docs/COLPI.md`.
 
-## Le cinque viste
+## Le quattro viste
 
-Le posizioni e le ottiche sono in `RENDER.views` (`src/config.ts`), il codice in `src/render/cameras.ts`. Si scelgono con i tasti `1`–`5`, con il tasto `C` (gira in tondo), con i pulsanti in basso o con `?vista=lontana|media|bassa|vicina|pov`. La scelta resta memorizzata.
+Le posizioni e le ottiche sono in `RENDER.views` (`src/config.ts`), il codice in `src/render/cameras.ts`. Si scelgono con i tasti `1`–`4`, con il tasto `C` (gira in tondo), con i pulsanti in basso o con `?vista=lontana|media|vicina|pov`.
 
 | Tasto | Vista | Da dove guarda | Ottica | Riferimento |
 |---|---|---|---|---|
 | `1` | **Lontana** | (−45; 15; 0), guarda (−4; 0,5; 0) | fov 16,5° | Monte Carlo: teleobiettivo alto e lontano, si vede tutto il circolo, giocatori piccoli (~15% dell'altezza) |
 | `2` | **Media** | (−24; 7,5; 0), guarda (−4; 0; 0) | fov 36° | è la vecchia «Lontana», invariata |
-| `3` | **Bassa** | (−36; 11; 0), guarda (−1,2; 0; 0) | fov 24,5° | Paris 2026 (indoor): teleobiettivo più basso e vicino, il campo appare schiacciato e quasi quadrato |
-| `4` | **Vicina** | 3,3 m dietro il giocatore, 2,05 m d'altezza, un filo spostata di lato; guarda 7,5 m davanti a lui | fov 46° | Madrid 2025 court-level: il giocatore è grande (~60–75% del fotogramma), si vede il campo dalla sua parte |
-| `5` | **POV occhi** | occhi del giocatore (1,62 m), 0,27 m davanti al corpo; guarda la pallina e il campo avversario | fov 62° | invariata |
+| `3` | **Vicina** | 3,3 m dietro il giocatore, 2,05 m d'altezza, un filo spostata di lato; guarda 7,5 m davanti a lui | fov 46° | Madrid 2025 court-level: il giocatore è grande (~60–75% del fotogramma), si vede il campo dalla sua parte |
+| `4` | **POV occhi** | occhi del giocatore (1,62 m), 0,27 m davanti al corpo; guarda la pallina e il campo avversario | fov 62° | invariata |
 
-- **Lontana, Media e Bassa sono fisse**: non seguono il giocatore, come le telecamere TV.
+- **Lontana e Media sono fisse**: non seguono il giocatore, come le telecamere TV.
 - **Vicina e POV seguono il giocatore** in avanti/indietro e di lato (prima seguivano solo il lato). Avanzando verso la rete la telecamera si avvicina con te.
 - **Replay** (`R` o dopo ogni punto): quattro inquadrature invariate (venue dall'alto, campo dal lato rete, bassa dietro il giocatore, dagli spalti). L'inquadratura «bassa dietro il giocatore» ora parte dalla posizione reale del giocatore.
-- **Per far entrare le viste lontane**: la sala indoor è stata ingrandita (112 × 72 m, 20 m d'altezza) e il piano del terreno portato a 130 × 84 m. Le viste da −45 m e −36 m stanno dentro la sala e non toccano le tribune vicine (le gradinate dietro la linea di fondo sono sotto il bordo inferiore del fotogramma).
+- **Per far entrare le viste lontane**: la sala indoor è stata ingrandita (112 × 72 m, 20 m d'altezza) e il piano del terreno portato a 130 × 84 m. La vista da −45 m sta dentro la sala e non tocca le tribune vicine (le gradinate dietro la linea di fondo sono sotto il bordo inferiore del fotogramma).
 
 ## Prove fatte
 
-- **Test automatici** (`npm test`): nuovo `tests/movement.test.ts`, 6 test:
+- **Test automatici** (`npm test`): `tests/cameras.test.ts` (2 test: quattro viste distinte, Lontana più lontana e più alta di Media e fissa, Vicina e POV seguono il giocatore) e `tests/movement.test.ts`, 6 test:
   - con la tastiera sola il personaggio non si muove da solo (né in battuta né con la palla in arrivo); con il telefono (`auto`) l'autopilota lo muove;
   - i tasti spostano a 7,0 m/s su entrambi gli assi e si fermano ai limiti (−14,5 / −6,4 / ±4,6);
   - con il telefono torna da solo a −12,35; con la tastiera resta dove lo lasci; ogni nuovo punto riporta a −12,35;
   - da x = −8 la racchetta colpisce una palla che dalla linea di fondo è fuori portata;
   - la linea della palla persa segue il giocatore.
-- **Prova nel browser** (Chromium headless, 1280×720, dev server): partita senza telefono (`avvio=1`), servizio con `Spazio`, poi `↑` e `D` tenuti premuti: il personaggio avanza e si sposta a destra, la vista Vicina lo segue; fermo senza tasti; `S` lo porta indietro; `W` in avanti. Misurate le posizioni delle cinque viste e del POV con il giocatore in tre punti del campo. Nessun errore in pagina.
+- **Prova nel browser** (Chromium headless, 1280×720, dev server): partita senza telefono (`avvio=1`), servizio con `Spazio`, poi `↑` e `D` tenuti premuti: il personaggio avanza e si sposta a destra, la vista Vicina lo segue; fermo senza tasti; `S` lo porta indietro; `W` in avanti. Misurate le posizioni delle viste e del POV con il giocatore in tre punti del campo. Nessun errore in pagina.
 - **Schermate** (1280×720, guardate a una a una): Lontana, Bassa e Vicina su terra, erba, indoor e outdoor; Vicina con il giocatore spostato in avanti e di lato; POV con il giocatore spostato; Lontana con il giocatore spostato; replay. In Bassa non compare più la fascia di gradinate in fondo al fotogramma.
 - **Non provato**: una partita con un telefono vero collegato (l'autopilota è verificato dai test sulla simulazione e dal codice, non in browser con un telefono); le viste Vicina/POV in due giocatori; la resa su TV vera.
 
@@ -59,5 +58,5 @@ Le posizioni e le ottiche sono in `RENDER.views` (`src/config.ts`), il codice in
 
 1. `npm run dev` e apri `http://127.0.0.1:5173/?avvio=1&superficie=terra&vista=lontana` (senza telefono).
 2. `Spazio` per servire; tieni `↑`/`W` per avanzare, `↓`/`S` per tornare indietro, `←`/`→` per il lato: senza telefono il personaggio sta fermo se non tocchi i tasti.
-3. Tasti `1`–`5` (o `C`) per girare le viste: `1` Lontana, `2` Media, `3` Bassa, `4` Vicina, `5` POV. Prova `4` e `5` muovendoti: la telecamera segue.
+3. Tasti `1`–`4` (o `C`) per girare le viste: `1` Lontana, `2` Media, `3` Vicina, `4` POV. Prova `3` e `4` muovendoti: la telecamera segue.
 4. Per provare il movimento automatico, collega un telefono al Posto 1: senza tasti il personaggio si muove da solo.
