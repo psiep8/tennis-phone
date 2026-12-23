@@ -66,3 +66,27 @@ test('mocap backhand two hands: at contact the racket head reaches the ball targ
     assert.ok(worstHand < 0.03, `left hand on the handle for the whole swing, ball y ${y} z ${z} (worst gap ${(worstHand * 100).toFixed(1)} cm)`);
   }
 });
+
+test('mocap backhand two hands: the right elbow follows the clip smoothly, without a flick before contact', () => {
+  const d = createMocapDriver(strokes);
+  const X = -12.35;
+  const DT = 1 / 240; // one recorded sim step
+  let t = 0;
+  let prevEl: number[] | null = null;
+  let worst = 0;
+  let at = 0;
+  for (let i = 0; i <= Math.round(0.6 * 240); i++) {
+    const r = d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: 2, swingT: i * DT, serveT: -1, incoming: false, stroke: 'backhand2', ball: { x: X + 1, y: 1.0, z: -0.4 } });
+    if (!r.frame) continue;
+    if (prevEl) {
+      const e = r.frame.rElbow!;
+      const step = Math.hypot(e[0] - prevEl[0], e[1] - prevEl[1], e[2] - prevEl[2]);
+      if (step > worst) {
+        worst = step;
+        at = i * DT;
+      }
+    }
+    prevEl = r.frame.rElbow!;
+  }
+  assert.ok(worst < 0.035, `right elbow moves at most 3.5 cm per step (worst ${(worst * 100).toFixed(1)} cm at swingT ${at.toFixed(3)})`);
+});

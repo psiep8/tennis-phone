@@ -5,6 +5,7 @@ import type { StrokeName } from '../sim/stroke.ts';
 import { strokeSide } from '../sim/stroke.ts';
 import { contactTarget, ease } from './anim.ts';
 import { mixFrames, sampleStroke, type ClipSet, type Frame } from './mocapClips.ts';
+import { aimArm, twoHands, twoHandsAim } from './mocapArm.ts';
 
 const MIX = 0.12; // cross-fade between states (s)
 const PREP_START = 0.7; // start the preparation when the ball is closer than this (s)
@@ -36,35 +37,6 @@ export async function loadStrokes(url: string): Promise<ClipSet | null> {
   }
 }
 
-// Two-bone IK in joint space: move the wrist toward `target` (limited), keeping arm lengths; tip follows the wrist.
-function aimArm(f: Frame, p: 'r' | 'l', target: number[], w: number, maxMove: number): void {
-  const S = f[`${p}Shoulder`], E = f[`${p}Elbow`], W = f[`${p}Wrist`], T = f[`${p}Tip`];
-  if (!S || !E || !W || w <= 0) return;
-  const dx = target[0] - W[0], dy = target[1] - W[1], dz = target[2] - W[2];
-  const dist = Math.hypot(dx, dy, dz);
-  if (dist < 1e-6) return;
-  const move = Math.min(dist, maxMove) * w;
-  const L1 = Math.hypot(E[0] - S[0], E[1] - S[1], E[2] - S[2]);
-  const L2 = Math.hypot(W[0] - E[0], W[1] - E[1], W[2] - E[2]);
-  let ax = W[0] + (dx / dist) * move - S[0];
-  let ay = W[1] + (dy / dist) * move - S[1];
-  let az = W[2] + (dz / dist) * move - S[2];
-  const ad = Math.hypot(ax, ay, az) || 1e-6;
-  ax /= ad; ay /= ad; az /= ad;
-  const d = Math.min(Math.max(ad, Math.abs(L1 - L2) + 0.01), L1 + L2 - 0.005);
-  const nw: [number, number, number] = [S[0] + ax * d, S[1] + ay * d, S[2] + az * d];
-  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-  const ex = E[0] - S[0], ey = E[1] - S[1], ez = E[2] - S[2];
-  const dot = ex * ax + ey * ay + ez * az;
-  let px = ex - ax * dot, py = ey - ay * dot, pz = ez - az * dot;
-  const pl = Math.hypot(px, py, pz) || 1e-6;
-  px /= pl; py /= pl; pz /= pl;
-  f[`${p}Elbow`] = [S[0] + ax * a + px * h, S[1] + ay * a + py * h, S[2] + az * a + pz * h];
-  f[`${p}Wrist`] = nw;
-  if (T) f[`${p}Tip`] = [T[0] + nw[0] - W[0], T[1] + nw[1] - W[1], T[2] + nw[2] - W[2]];
-}
-
 // Aim the right arm so the racket HEAD (rTip) points at `target` (upright character space: x forward, y up, z right).
 // The capture and our model differ in proportions, so only the direction from the shoulder is copied: the tip
 // keeps the captured reach from the shoulder. The wrist is then moved toward the point that puts the tip there.
@@ -78,88 +50,6 @@ function aimTip(f: Frame, target: [number, number, number], w: number, maxMove: 
   const tx = S[0] + (ax / al) * reach, ty = S[1] + (ay / al) * reach, tz = S[2] + (az / al) * reach;
   // Racket direction (wrist -> tip) is kept, so moving the wrist by D moves the tip by the same D.
   aimArm(f, 'r', [tx - (T[0] - W[0]), ty - (T[1] - W[1]), tz - (T[2] - W[2])], w, maxMove);
-}
-
-const GRIP = 0.12; // left hand on the handle, this far along the shaft from the right wrist
-
-// Handle point where the left hand grips, just above the right hand.
-function gripPoint(f: Frame): [number, number, number] {
-  const W = f.rWrist!, T = f.rTip;
-  if (!T) return [W[0], W[1], W[2]];
-  const len = Math.hypot(T[0] - W[0], T[1] - W[1], T[2] - W[2]) || 1;
-  return [W[0] + ((T[0] - W[0]) / len) * GRIP, W[1] + ((T[1] - W[1]) / len) * GRIP, W[2] + ((T[2] - W[2]) / len) * GRIP];
-}
-
-// Reference point in front of the left hip: at contact the racket points from here to the ball (natural stroke).
-const BH_BASE: [number, number, number] = [0.15, 1.0, -0.28];
-
-// Two-handed backhand at contact: the racket head (rTip) goes to the contact target and the left hand stays on the
-// handle. The captured racket direction would leave the grip out of the left arm's reach, so the racket turns
-// toward the ball from the left hip (BH_BASE) and, only if needed, more until the right wrist and the grip are in
-// reach of their shoulders. w = 0 far from contact (captured pose), 1 at contact.
-function twoHandsAim(f: Frame, target: number[], w: number): void {
-  const S = f.rShoulder, lS = f.lShoulder;
-  if (!S || !lS || !f.rWrist || !f.rTip || !f.rElbow || !f.lElbow) return;
-  const L = Math.hypot(f.rTip[0] - f.rWrist[0], f.rTip[1] - f.rWrist[1], f.rTip[2] - f.rWrist[2]) || 0.5;
-  const reach = (p: string, P: number[]): number =>
-    Math.hypot(f[`${p}Elbow`][0] - P[0], f[`${p}Elbow`][1] - P[1], f[`${p}Elbow`][2] - P[2]) +
-    Math.hypot(f[`${p}Wrist`][0] - f[`${p}Elbow`][0], f[`${p}Wrist`][1] - f[`${p}Elbow`][1], f[`${p}Wrist`][2] - f[`${p}Elbow`][2]);
-  const u0 = [(f.rTip[0] - f.rWrist[0]) / L, (f.rTip[1] - f.rWrist[1]) / L, (f.rTip[2] - f.rWrist[2]) / L];
-  const u = [target[0] - BH_BASE[0], target[1] - BH_BASE[1], target[2] - BH_BASE[2]];
-  const ul = Math.hypot(u[0], u[1], u[2]) || 1;
-  u[0] /= ul; u[1] /= ul; u[2] /= ul;
-  const lim: [number, number[], number][] = [[L, S, reach('r', S) - 0.012], [L - GRIP, lS, reach('l', lS) - 0.012]];
-  for (let i = 0; i < 40; i++) {
-    let moved = false;
-    for (const [a, P, cap] of lim) {
-      const d = [target[0] - a * u[0] - P[0], target[1] - a * u[1] - P[1], target[2] - a * u[2] - P[2]];
-      const dist = Math.hypot(d[0], d[1], d[2]);
-      if (dist > cap) {
-        const k = (0.9 * (dist - cap)) / (a * dist);
-        u[0] += k * d[0]; u[1] += k * d[1]; u[2] += k * d[2];
-        moved = true;
-      }
-    }
-    const n = Math.hypot(u[0], u[1], u[2]) || 1;
-    u[0] /= n; u[1] /= n; u[2] /= n;
-    if (!moved) break;
-  }
-    // Blend from the captured pose to the aimed one by w: the racket direction turns at constant angular speed
-  // (slerp) and the wrist moves with it, so the racket head sweeps to the ball without jerks.
-  const cosA = Math.min(1, Math.max(-1, u0[0] * u[0] + u0[1] * u[1] + u0[2] * u[2]));
-  const ang = Math.acos(cosA);
-  let d: number[];
-  if (ang < 1e-4) d = [...u];
-  else if (ang > Math.PI - 1e-3) d = [u0[0] + (u[0] - u0[0]) * w, u0[1] + (u[1] - u0[1]) * w, u0[2] + (u[2] - u0[2]) * w];
-  else {
-    const k0 = Math.sin((1 - w) * ang) / Math.sin(ang), k1 = Math.sin(w * ang) / Math.sin(ang);
-    d = [u0[0] * k0 + u[0] * k1, u0[1] * k0 + u[1] * k1, u0[2] * k0 + u[2] * k1];
-  }
-  const dl = Math.hypot(d[0], d[1], d[2]) || 1;
-  const W = f.rWrist;
-  const tgt = [0, 1, 2].map((i) => W[i] + (target[i] - L * u[i] - W[i]) * w);
-  f.rTip = [W[0] + (L * d[0]) / dl, W[1] + (L * d[1]) / dl, W[2] + (L * d[2]) / dl];
-  aimArm(f, 'r', tgt, 1, 2);
-  aimArm(f, 'l', gripPoint(f), 1, 2);
-}
-
-// Two-handed backhand: the left hand stays on the handle for the whole stroke (doc 1.10 n. 2). In the capture
-// the left wrist floats 13-19 cm off the handle. When the left arm cannot reach the handle (follow-through),
-// the right hand brings the racket toward the left shoulder until both hands meet.
-function twoHands(f: Frame): void {
-  if (!f.rWrist || !f.lWrist || !f.lElbow) return;
-  for (let i = 0; i < 2; i++) {
-    const g = gripPoint(f);
-    aimArm(f, 'l', g, 1, 0.35); // safety net: the left hand never leaves the handle
-    const L = f.lWrist!;
-    const dx = L[0] - g[0], dy = L[1] - g[1], dz = L[2] - g[2];
-    const gap = Math.hypot(dx, dy, dz);
-    if (gap < 0.01) return;
-    // Move the right hand (racket included) by the missing gap toward the left hand, then re-aim the left.
-    const W = f.rWrist!;
-    aimArm(f, 'r', [W[0] + dx, W[1] + dy, W[2] + dz], 1, 0.25);
-  }
-  aimArm(f, 'l', gripPoint(f), 1, 0.35);
 }
 
 // Slice adaptation (doc 1.3): high preparation, low and forward exit, same base clip.
