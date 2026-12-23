@@ -198,3 +198,12 @@ export const RENDER = {
   cameraPos: { x: -24, y: 7.5, z: 0 },
   cameraLook: { x: -4, y: 0, z: 0 },
 } as const;
+
+// Graphics quality tiers (render/quality.ts): render height cap, shadow map size (0 = no shadows), crowd,
+// grass tufts, persistent clay bounce marks, light bloom. Chosen automatically from the first seconds of frame
+// time, or forced with ?qualita=bassa|media|alta / the "Qualità" button / key Q.
+export const QUALITY = {
+  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 160, realCrowd: 0, tufts: false, clayMarks: false, bloom: false },
+  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 0, realCrowd: 40, tufts: true, clayMarks: false, bloom: false },
+  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 0, realCrowd: 72, tufts: true, clayMarks: true, bloom: true },
+} as const;

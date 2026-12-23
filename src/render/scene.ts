@@ -1,6 +1,7 @@
 // Renderer, scene, camera, lights and resize handling for the PC view.
 import * as THREE from 'three';
-import { RENDER } from '../config.ts';
+import { QUALITY, RENDER } from '../config.ts';
+import { pixelRatioFor, type QualityTier } from './quality.ts';
 
 export type Stage = {
   renderer: THREE.WebGLRenderer;
@@ -8,13 +9,18 @@ export type Stage = {
   camera: THREE.PerspectiveCamera;
   key: THREE.DirectionalLight; // the one shadow-casting light
   hemi: THREE.HemisphereLight;
+  setQuality(tier: QualityTier): void; // resolution cap + shadow map size of the tier
   dispose(): void;
 };
 
-export function createStage(canvas: HTMLCanvasElement): Stage {
+export function createStage(canvas: HTMLCanvasElement, initialTier: QualityTier = 'media'): Stage {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.pixelRatioCap));
-  renderer.setSize(window.innerWidth, window.innerHeight, false); // CSS keeps the canvas full screen
+  let tier: QualityTier = initialTier;
+  const applyResolution = (): void => {
+    renderer.setPixelRatio(pixelRatioFor(tier, window.devicePixelRatio || 1, window.innerHeight));
+    renderer.setSize(window.innerWidth, window.innerHeight, false); // CSS keeps the canvas full screen
+  };
+  applyResolution();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -33,7 +39,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
   key.position.set(6, 20, 9);
   key.castShadow = true;
-  key.shadow.mapSize.set(RENDER.shadowMap, RENDER.shadowMap);
+  key.shadow.mapSize.set(QUALITY[tier].shadowMap || 1024, QUALITY[tier].shadowMap || 1024);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.025;
   const shadowCam = key.shadow.camera;
@@ -50,10 +56,31 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const onResize = () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER.pixelRatioCap));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    applyResolution();
   };
   window.addEventListener('resize', onResize);
+
+  const setQuality = (t: QualityTier): void => {
+    tier = t;
+    applyResolution();
+    const size = QUALITY[t].shadowMap;
+    const want = size > 0;
+    if (key.castShadow !== want || (want && key.shadow.mapSize.x !== size)) {
+      key.castShadow = want;
+      if (want) {
+        key.shadow.mapSize.set(size, size);
+        key.shadow.map?.dispose();
+        key.shadow.map = null;
+      }
+      // Shadows on/off change the shader defines: refresh every material once.
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (Array.isArray(m)) for (const x of m) x.needsUpdate = true;
+        else if (m) m.needsUpdate = true;
+      });
+    }
+  };
+  if (initialTier !== 'media') setQuality(initialTier);
 
   return {
     renderer,
@@ -61,6 +88,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     camera,
     key,
     hemi,
+    setQuality,
     dispose() {
       window.removeEventListener('resize', onResize);
       renderer.dispose();

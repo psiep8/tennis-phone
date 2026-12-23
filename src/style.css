@@ -487,6 +487,18 @@ body {
   border-color: #ffc489;
 }
 
+#views button.quality {
+  border-color: rgba(130, 185, 255, 0.55);
+}
+
+#views button.quality[data-tier='bassa'] {
+  color: #ffd9a0;
+}
+
+#views button.quality[data-tier='alta'] {
+  color: #b9f6ca;
+}
+
 #replay-banner {
   position: absolute;
   top: 2.4vh;

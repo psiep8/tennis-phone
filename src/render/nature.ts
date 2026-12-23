@@ -11,7 +11,7 @@ import { COURT } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawMarkings } from './court.ts';
 
-export type NatureView = { dispose(): void };
+export type NatureView = { dispose(): void; setTufts(on: boolean): void };
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -102,7 +102,7 @@ function addMarkings(court: THREE.Group, added: THREE.Mesh[], surface: 'clay' | 
 async function dressClay(court: THREE.Group, base: string): Promise<NatureView> {
   const loader = new GLTFLoader();
   const clay = await loadGround(loader, base, 'ground-clay.glb');
-  if (!clay) return { dispose() {} };
+  if (!clay) return { dispose() {}, setTufts() {} };
   hideDrawnGround(court);
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [clay];
@@ -190,6 +190,7 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
       crumbsMesh.dispose();
       for (const d of disposed) d.dispose();
     },
+    setTufts() {},
   };
 }
 
@@ -199,7 +200,7 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
     loadGround(loader, base, 'ground-lawn.glb'),
     loader.loadAsync(`${base}models/nature/grass-tufts.glb`).catch(() => null),
   ]);
-  if (!lawn) return { dispose() {} };
+  if (!lawn) return { dispose() {}, setTufts() {} };
   hideDrawnGround(court);
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [lawn];
@@ -346,11 +347,14 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
       for (const im of inst) court.remove(im);
       for (const d of disposed) d.dispose();
     },
+    setTufts(on: boolean) {
+      for (const im of inst) im.visible = on;
+    },
   };
 }
 
 export async function dressNature(court: THREE.Group, base: string, surface: SurfaceName): Promise<NatureView> {
   if (surface === 'grass') return dressGrass(court, base);
   if (surface === 'clay') return dressClay(court, base);
-  return { dispose() {} };
+  return { dispose() {}, setTufts() {} };
 }

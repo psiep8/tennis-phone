@@ -14,7 +14,7 @@ export type EffectsInput = {
   dt: number;
   camera: THREE.Camera;
 };
-export type EffectsView = { update(a: EffectsInput): void };
+export type EffectsView = { update(a: EffectsInput): void; setMarks(on: boolean): void };
 
 const TRAIL_N = 26;
 const TRAIL_AGE = 0.24; // seconds a trail point lives
@@ -51,6 +51,7 @@ function radialTexture(inner: number, soft: boolean): THREE.CanvasTexture {
 }
 
 export function createEffects(scene: THREE.Scene, surface: SurfaceName): EffectsView {
+  let marksOn = true; // persistent clay marks only on the high quality tier (setMarks)
   // ---- Trail ribbon ----
   const trailPos = new Float32Array(TRAIL_N * 2 * 3);
   const trailCol = new Float32Array(TRAIL_N * 2 * 4);
@@ -141,7 +142,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
           r: rnd(0.62, 0.76), gcol: rnd(0.30, 0.38), b: rnd(0.2, 0.26),
         });
       }
-      mark(x, z, 0.72, 7, 0.34 + 0.16 * k, 0.62, 0.3, 0.22);
+      if (marksOn) mark(x, z, 0.72, 7, 0.34 + 0.16 * k, 0.62, 0.3, 0.22);
     } else if (surface === 'grass') {
       const blades = Math.round(5 + 5 * k);
       for (let i = 0; i < blades; i++) {
@@ -310,7 +311,12 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
     }
   };
 
-  return { update };
+  return {
+    update,
+    setMarks(on: boolean) {
+      marksOn = on;
+    },
+  };
 }
 
 const Q_ID = new THREE.Quaternion();

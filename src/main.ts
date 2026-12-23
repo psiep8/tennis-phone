@@ -8,6 +8,8 @@ import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent } from './sim/matchTypes.ts';
 import { AI_X, isDifficulty } from './sim/ai.ts';
 import { createStage } from './render/scene.ts';
+import { createPost } from './render/post.ts';
+import { createQualityControl, isQuality } from './render/quality.ts';
 import { createCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
@@ -36,16 +38,20 @@ import { createPairing } from './ui/pairing.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
-import { AI, NET, PLAYER } from './config.ts';
+import { AI, NET, PLAYER, QUALITY } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
 
 const stage = createStage(canvas);
+const post = createPost(stage);
 const base = import.meta.env.BASE_URL;
 const query = new URLSearchParams(location.search);
 // Court surface: ?superficie=terra|erba|indoor|outdoor (default outdoor cement).
 const surfaceParam = (query.get('superficie') ?? '').toLowerCase();
+// Graphics quality: ?qualita=bassa|media|alta forces a tier; otherwise it is picked from the first seconds of frame time.
+const qualityParam = (query.get('qualita') ?? '').toLowerCase();
+const forcedQuality = isQuality(qualityParam) ? qualityParam : null;
 const surface: SurfaceName =
   surfaceParam === 'terra' || surfaceParam === 'clay' ? 'clay'
   : surfaceParam === 'erba' || surfaceParam === 'grass' ? 'grass'
@@ -77,7 +83,7 @@ const backdropPromise = dressBackdrop(stage.scene, base, surface);
 // Courtside dressing: benches, umbrellas, planters, TV camera, ball kids and neutral boards (Sketchfab CC BY 4.0).
 const courtsidePromise = dressCourtside(court, base, surface);
 // Realistic human models (Renderpeople and others, see assets/CREDITS.md). Same skeleton and poses for both players.
-const [ballView, playerView, aiView, , venueView, , , , ] = await Promise.all([
+const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
@@ -87,7 +93,15 @@ const [ballView, playerView, aiView, , venueView, , , , ] = await Promise.all([
   backdropPromise,
   courtsidePromise,
 ]);
-const stadiumView: StadiumView | null = stadiumOn ? await dressAudience(court, base, venueView.slots) : null;
+const stadiumView: StadiumView | null = stadiumOn ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media') : null;
+// Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts and clay marks.
+const quality = createQualityControl(forcedQuality, (tier) => {
+  stage.setQuality(tier);
+  post.setBloom(QUALITY[tier].bloom);
+  stadiumView?.setQuality(tier);
+  natureView.setTufts(QUALITY[tier].tufts);
+  fx.setMarks(QUALITY[tier].clayMarks);
+});
 void isSurfaceName; // (type guard kept exported by the sim for callers)
 const keys = createKeyboard();
 const hud = createHud();
@@ -213,7 +227,7 @@ const sendState = (text: string | null, tone: FeedbackTone | 'none'): void => {
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
     cam: {
       setCamMode, startReplay, stopReplay,
@@ -227,6 +241,7 @@ if (import.meta.env.DEV) {
 stage.renderer.setAnimationLoop(() => {
   timer.update();
   const frameDt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+  quality.tick(frameDt);
   const frameWall = nowMs();
   const keyShot = keys.consumeSwing();
   if (keyShot) {
@@ -356,5 +371,5 @@ stage.renderer.setAnimationLoop(() => {
   if (fb) sendState(fb.text, fb.tone);
   else if (nowMs() - stateSentAt >= NET.stateMs) sendState(null, 'none');
 
-  stage.renderer.render(stage.scene, stage.camera);
+  post.render();
 });

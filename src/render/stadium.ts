@@ -6,9 +6,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { QUALITY } from '../config.ts';
+import type { QualityTier } from './quality.ts';
 import type { Slot } from './stands.ts';
 
-export type StadiumView = { update(dt: number): void };
+export type StadiumView = {
+  update(dt: number): void;
+  setQuality(tier: QualityTier): void; // low: flat cards crowd; medium: fewer real spectators; high: all
+};
 
 type SkinnedKind = 'sophia' | 'nathan';
 type StaticKind =
@@ -130,7 +135,65 @@ function tintClone(person: THREE.Object3D, rnd: () => number): void {
   });
 }
 
-export async function dressAudience(court: THREE.Group, base: string, slots: Slot[]): Promise<StadiumView> {
+// Flat impostor card crowd for the low quality tier: one InstancedMesh of coloured person silhouettes on the seats.
+function cardTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.arc(32, 14, 8.5, 0, Math.PI * 2); // head
+  g.fill();
+  g.beginPath();
+  g.moveTo(9, 64);
+  g.quadraticCurveTo(10, 27, 32, 25);
+  g.quadraticCurveTo(54, 27, 55, 64);
+  g.closePath();
+  g.fill(); // shoulders and torso
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const CARD_COLORS = [0x2f6fb5, 0xc94f4f, 0xe8e2d4, 0xe0b23c, 0x3f8f6a, 0x6a5b8f, 0xd97b2b, 0x4d5a6b];
+
+function cardsCrowd(slots: Slot[], rnd: () => number): THREE.InstancedMesh {
+  const n = Math.min(slots.length, QUALITY.bassa.crowdCount);
+  const geo = new THREE.PlaneGeometry(0.5, 0.76);
+  geo.translate(0, 0.38, 0);
+  const mesh = new THREE.InstancedMesh(
+    geo,
+    new THREE.MeshBasicMaterial({ map: cardTexture(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }),
+    Math.max(1, n),
+  );
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion();
+  const P = new THREE.Vector3();
+  const S = new THREE.Vector3();
+  const C = new THREE.Color();
+  const Y = new THREE.Vector3(0, 1, 0);
+  const step = slots.length / Math.max(1, n);
+  for (let i = 0; i < n; i++) {
+    const s = slots[Math.floor(i * step) % slots.length]!;
+    const k = 0.86 + rnd() * 0.24;
+    P.set(s.x, s.y, s.z);
+    Q.setFromAxisAngle(Y, s.face);
+    S.set(k, k, k);
+    M.compose(P, Q, S);
+    mesh.setMatrixAt(i, M);
+    mesh.setColorAt(i, C.setHex(CARD_COLORS[Math.floor(rnd() * CARD_COLORS.length)]!));
+  }
+  mesh.count = n;
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.name = 'audience-cards';
+  return mesh;
+}
+
+export async function dressAudience(court: THREE.Group, base: string, slots: Slot[], tier: QualityTier = 'media'): Promise<StadiumView> {
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
   const staticIds = Object.keys(STATIC) as StaticKind[];
@@ -141,6 +204,10 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
     ...staticIds.map((id) => load(STATIC[id].file)),
   ]);
   const mixers: { mixer: THREE.AnimationMixer; rate: number }[] = [];
+  const real = new THREE.Group(); // all real spectators: hidden on the low tier in favour of the cards
+  real.name = 'audience-real';
+  court.add(real);
+  const people: THREE.Object3D[] = [];
   const rnd = seeded(4411 + slots.length * 17);
   const v3 = new THREE.Vector3();
 
@@ -205,7 +272,8 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
       person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
       tintClone(person, rnd);
       setShadows(person, false, false);
-      court.add(person);
+      real.add(person);
+      people.push(person);
       if (clip) {
         if (animated) {
           const mixer = new THREE.AnimationMixer(person);
@@ -248,7 +316,8 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
       person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
       tintClone(person, rnd);
       setShadows(person, false, false);
-      court.add(person);
+      real.add(person);
+      people.push(person);
     }
   };
   staticIds.forEach((id, i) => {
@@ -273,8 +342,22 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
     court.add(holder);
   }
 
+  // ---- Low tier crowd: flat cards on a sample of the seat slots (the umpire stays a real figure) ----
+  const cards = cardsCrowd(slots, rnd);
+  court.add(cards);
+
+  const applyTier = (t: QualityTier): void => {
+    real.visible = t !== 'bassa';
+    cards.visible = t === 'bassa';
+    const max = QUALITY[t].realCrowd;
+    for (let i = 0; i < people.length; i++) people[i]!.visible = i < max;
+  };
+  applyTier(tier);
+
   return {
+    setQuality: applyTier,
     update(dt: number) {
+      if (!real.visible) return;
       for (const m of mixers) m.mixer.update(dt * m.rate);
     },
   };
