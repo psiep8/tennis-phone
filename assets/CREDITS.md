@@ -244,6 +244,16 @@ Tutti CC BY 4.0, ottimizzati con `optg.mjs` (texture WebP 1024, semplificazione 
 
 Cartelli a bordo campo: disegnati in codice su canvas (`TENNIS`, `FAIR PLAY`), nessun marchio. Scaricati e scartati: Cafe umbrella with chairs (myhalchuk2000, https://sketchfab.com/3d-models/59328da272ba4aa1b814cd704047cc7d — bounding box nulla, modello rotto), CitrusTV Camera Model (gbradbury99, https://sketchfab.com/3d-models/c59303dfc78f480cbf10c2eceb825f20 — scansione con lastra di muro), Patio Umbrella (Andreea.Radion, https://sketchfab.com/3d-models/53f6b514220a4a6ea055c31e56ea4290 — 581 k facce, scartato per l'ombrellone bianco più pulito), Parasol Open Close (Sungebob, https://sketchfab.com/3d-models/8a7e221fcc434c2e8013a6466878a59b — aperto e chiuso insieme).
 
+## Movimenti (motion capture, 23/12, `public/mocap/`)
+
+File generati da `tools/mocap/build_clips.py` con `tools/mocap/bvh.py` (codice nostro, nessuna dipendenza oltre a numpy). I file BVH e glTF di origine non sono copiati nel progetto: gli script li leggono da cloni temporanei dei tre repository indicati.
+
+| File in gioco | Contenuto | Fonte | Licenza | Obblighi / note |
+| --- | --- | --- | --- | --- |
+| `public/mocap/strokes.json` | 7 colpi: diritto, rovescio a una mano, rovescio a due mani, servizio, smash, volée di diritto e di rovescio (registrazioni `jgacosta_Derecha`, `astrejos_Reves`, `jarua_Reves`, `jgacosta_Servicio`, `jarua_Remate`, `jarua_VDerecha`, `jarua_VReves`) | **Tennis-MoCap** — https://github.com/jdpulgarin/Tennis-MoCap | **CC BY-SA 3.0** | Cita Pulgarin-Giraldo et al., 2017 (https://doi.org/10.1007/978-3-319-52277-7_38). Il file derivato `strokes.json` resta CC BY-SA 3.0. Nella cattura non ci sono marcatori di racchetta: la racchetta è ricostruita in codice da `RACKET_AT_CONTACT` e dal polso registrato |
+| `public/mocap/gait.json` (camminata e corsetta indietro e laterale) | `walkBack`, `jogBack`, `walkRight`, `walkLeft`, `jogLeft`, `jogRight` | **100STYLE** di Ian Mason — https://ianxmason.github.io/100style/ ; cicli BVH ritagliati in **rcssmonitor-web** — https://github.com/hidehisaakiyama/rcssmonitor-web (`src/view/render3d/figures/models/`) | **CC BY 4.0** | Cita Ian Mason, 100STYLE. Da `rcssmonitor-web` sono presi solo i file BVH: il suo codice è GPL-3.0 e non è stato copiato |
+| `public/mocap/gait.json` (camminata, corsa, scatto in avanti, attesa) | `walkFwd`, `jogFwd`, `sprintFwd`, `idle` | **Universal Animation Library** di Quaternius — https://quaternius.com/packs/universalanimationlibrary.html ; copia glTF https://github.com/J-Ponzo/gltf-universal-animation-library (`AnimationLibrary_Godot_Standard.gltf`) | **CC0 1.0** | Nessun obbligo di attribuzione (citato per cortesia) |
+
 ## Audio
 
 Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 33 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, mormorio del pubblico e tre applausi. Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
