@@ -98,6 +98,7 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     difficulty,
     surface,
     lastSpeedKmh: 0,
+    netPing: { id: 0, kind: 'net', z: 0, y: 0, side: 1, speed: 0 },
     events: [],
     eventSeq: 0,
   };
@@ -282,6 +283,18 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   }
 
   const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);
+  if (res.net !== 'none') {
+    // Report the contact to the renderer (the net dents and springs back, the tape dips and whips, the post leans).
+    const pv = s.prev;
+    s.netPing = {
+      id: s.netPing.id + 1,
+      kind: res.net,
+      z: b.p.z,
+      y: b.p.y,
+      side: pv.p.x < 0 ? -1 : 1,
+      speed: Math.hypot(pv.v.x, pv.v.y, pv.v.z),
+    };
+  }
   if (res.net === 'net') {
     // Net body: the ball dies on the hitter's side.
     if (s.isServe) fault(s);

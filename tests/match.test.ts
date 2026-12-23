@@ -183,6 +183,50 @@ test('rally rules: out, net body and a ball bounced twice', () => {
   assert.equal(evs.some((e) => e.type === 'call' && e.kind === 'out'), false);
 });
 
+test('net contacts report kind, point, side and speed in match.netPing', () => {
+  const rally = (p: [number, number, number], v: [number, number, number]): MatchState => {
+    const s = newMatchState(9, 'easy');
+    s.phase = 'rally';
+    s.isServe = false;
+    s.serveUnreturned = false;
+    s.lastHitBy = 0;
+    s.bounces = 0;
+    setBall(s, p, v);
+    return s;
+  };
+  const untilPing = (s: MatchState): void => {
+    for (let i = 0; i < 240 && s.netPing.id === 0; i++) stepMatch(s, NONE, DT);
+  };
+
+  // Net body: ball from +x going toward -x at z = 2.5.
+  const s = rally([3, 0.5, 2.5], [-18, 0, 0]);
+  assert.equal(s.netPing.id, 0, 'no contact before the ball reaches the net');
+  untilPing(s);
+  assert.equal(s.netPing.kind, 'net');
+  assert.equal(s.netPing.id, 1);
+  assert.equal(s.netPing.side, 1);
+  assert.ok(Math.abs(s.netPing.z - 2.5) < 0.15, `z=${s.netPing.z}`);
+  assert.ok(s.netPing.y > 0.25 && s.netPing.y < 0.6, `y=${s.netPing.y}`);
+  assert.ok(s.netPing.speed > 15, `speed=${s.netPing.speed}`);
+
+  // Cord: ball from -x clips the upper half of the tape at z = -2.
+  const yTape = netHeight(-2, NET_SPEC) - NET_SPEC.bandHeight / 2 + 0.075;
+  const c = rally([-2, yTape, -2], [20, 0, 0]);
+  untilPing(c);
+  assert.equal(c.netPing.kind, 'cord');
+  assert.equal(c.netPing.side, -1);
+  assert.ok(Math.abs(c.netPing.z + 2) < 0.15, `z=${c.netPing.z}`);
+  assert.ok(c.netPing.speed > 17, `speed=${c.netPing.speed}`);
+
+  // Post: ball straight at the post at z = +halfWidth.
+  const p = rally([-1.5, 0.6, NET_SPEC.halfWidth], [16, 0, 0]);
+  untilPing(p);
+  assert.equal(p.netPing.kind, 'post');
+  assert.equal(p.netPing.side, -1);
+  assert.ok(Math.abs(p.netPing.z - NET_SPEC.halfWidth) < 0.1, `z=${p.netPing.z}`);
+  assert.ok(p.netPing.speed > 14, `speed=${p.netPing.speed}`);
+});
+
 test('a serve left alone by the receiver bounces twice: ace for the server', () => {
   const s = newMatchState(3);
   while (s.phase === 'serve') stepMatch(s, { move: 0, swing: s.serveT >= SERVE.sweet - DT * 0.5 }, DT);

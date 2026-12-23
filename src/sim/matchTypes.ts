@@ -12,6 +12,9 @@ export type HitLabel = 'perfect' | 'good' | 'weak';
 export type PointReason = 'ace' | 'winner' | 'out' | 'net' | 'doubleFault';
 export type CallKind = 'fault' | 'let' | 'out' | 'net' | 'doubleFault' | 'ace';
 
+/** Last contact of the ball with the net (for the net, tape and post animation). id grows on every contact. */
+export type NetPing = { id: number; kind: 'net' | 'cord' | 'post'; z: number; y: number; side: -1 | 1; speed: number };
+
 export type MatchEvent =
   | { type: 'hit'; by: Player; quality: number; label: HitLabel; speedKmh: number; serve: boolean }
   | { type: 'call'; kind: CallKind }
@@ -66,6 +69,7 @@ export type MatchState = {
   difficulty: Difficulty;
   surface: SurfaceName; // court surface for the bounce physics and shot solving
   lastSpeedKmh: number;
+  netPing: NetPing; // last net contact (post, tape or mesh); id 0 = none yet
   events: MatchEvent[];
   eventSeq: number;
 };

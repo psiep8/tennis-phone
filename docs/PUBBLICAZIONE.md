@@ -11,7 +11,7 @@ Il gioco è un sito statico: si costruisce con `npm run build` (`dist/`) e si pu
 
 - `index.html`: il gioco per il PC (tre.js, modelli, audio, font).
 - `controller.html`: la pagina del telefono (telecomando). Sul sito `/controller.html?room=…` risponde con un redirect 307 a `/controller?room=…`, che funziona: il parametro `room` resta.
-- `fonts/`, `models/`, `audio/`, `assets/`: 116 file in tutto, circa 94 MB; il file più grande è `models/arena/arena-net.glb` (8,3 MB). I 14 modelli `models/stands/*.glb`, `arena/arena-stands.glb` e `stadium/seats-sf-arena.glb` sono ancora nel sito ma non vengono più caricati in partita (le tribune sono procedurali, `src/render/bowl.ts`).
+- `fonts/`, `models/`, `audio/`, `assets/`: 116 file in tutto, circa 94 MB; il file più grande è `models/arena/arena-net.glb` (8,3 MB). I 14 modelli `models/stands/*.glb`, `arena/arena-stands.glb`, `stadium/seats-sf-arena.glb`, `arena/arena-net.glb`, `net/net-3dassets.glb` e `net/net-mint.glb` sono ancora nel sito ma non vengono più caricati in partita (tribune e rete sono in codice: `src/render/bowl.ts`, `src/render/net.ts`).
 - I parametri dell'indirizzo sono gli stessi del gioco in locale: `?giocatori=2`, `?difficolta=`, `?superficie=terra|erba|indoor|outdoor`, `?qualita=bassa|media|alta`, `?vista=lontana|media|vicina|pov`, `?avvio=1`, `?stadio=0`, `?nomi=`, `?racchetta=`, …
 - **Telefono**: il QR mostra l'indirizzo pubblico del sito (`https://…/controller.html?room=…`), quindi il telefono lo apre da qualunque rete. Servono HTTPS per i sensori di movimento e WebRTC: sul sito pubblicato c'è. L'accoppiamento passa dal servizio pubblico PeerJS.
 

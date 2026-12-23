@@ -5,16 +5,15 @@ import { DT, type SurfaceName } from './sim/ball.ts';
 import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
 import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
-import type { MatchEvent, MatchInput } from './sim/matchTypes.ts';
+import type { MatchEvent, MatchInput, NetPing } from './sim/matchTypes.ts';
 import { AI_X, type Difficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
 import { createQualityControl } from './render/quality.ts';
-import { createCourt } from './render/court.ts';
+import { createCourt, dressCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
 import { RACKETS } from './render/racket.ts';
-import { dressCourt } from './render/court.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
 import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
@@ -71,7 +70,9 @@ const query = new URLSearchParams(location.search);
 const startChoices = choicesFromQuery(location.search);
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
 const surface: SurfaceName = startChoices.surface;
-const court = createCourt(surface);
+const courtView = createCourt(surface);
+const court = courtView.group;
+const netView = courtView.net; // net, tape and posts: they bend when the ball hits them
 stage.scene.add(court);
 applyVenue(stage, court, surface);
 const fx = createEffects(stage.scene, surface);
@@ -143,10 +144,12 @@ type Rec = {
   bx: number; by: number; bz: number; bvx: number; bvy: number; bvz: number;
   px: number; pz: number; az: number; pSw: number; aSw: number; pSv: number; aSv: number; hitBy: number; inPlay: number; t: number;
   pStroke: StrokeName; aStroke: StrokeName;
+  npId: number; npKind: NetPing['kind'] | ''; npZ: number; npY: number; npSide: number; npSpeed: number; // net contact (for the replay)
 };
 const hist: Rec[] = Array.from({ length: REC_N }, () => ({
   bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, px: PLAYER.x, pz: 0, az: 0, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
   pStroke: 'forehand', aStroke: 'forehand',
+  npId: 0, npKind: '', npZ: 0, npY: 0, npSide: 1, npSpeed: 0,
 }));
 let histN = 0;
 const recordStep = (): void => {
@@ -167,6 +170,8 @@ const recordStep = (): void => {
   r.hitBy = match.lastHitBy ?? -1;
   r.inPlay = match.phase === 'serveFlight' || match.phase === 'rally' ? 1 : 0;
   r.t = match.t;
+  const np = match.netPing;
+  r.npId = np.id; r.npKind = np.id ? np.kind : ''; r.npZ = np.z; r.npY = np.y; r.npSide = np.side; r.npSpeed = np.speed;
   histN++;
 };
 let camMode: CameraMode = 'lontana';
@@ -182,6 +187,8 @@ viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.datase
 type ReplayState = { from: number; to: number; cursor: number; shot: ReplayShot };
 let replay: ReplayState | null = null;
 let replayShotIdx = 0;
+let lastLiveNet = 0; // last net contact already played live (match.netPing.id)
+let lastReplayNet = 0; // last net contact already played in the slow-motion replay
 function startReplay(shot?: ReplayShot): void {
   if (histN < 30) return;
   const to = histN;
@@ -190,14 +197,22 @@ function startReplay(shot?: ReplayShot): void {
   const s = shot ?? REPLAY_SHOTS[replayShotIdx % REPLAY_SHOTS.length]!;
   replayShotIdx++;
   replay = { from, to, cursor: from, shot: s };
+  lastReplayNet = from > 0 ? hist[(from - 1) % REC_N]!.npId : 0; // only contacts inside the replay window play
   replayShotEl.textContent = REPLAY_LABEL[s];
   replayBanner.classList.add('show');
   replayBtn.classList.add('on');
 }
 function stopReplay(): void {
   replay = null;
+  lastLiveNet = match.netPing.id; // whatever happened during the replay is not played again live
   replayBanner.classList.remove('show');
   replayBtn.classList.remove('on');
+}
+/** Play a net contact recorded in the replay history (step r). */
+function replayNet(r: Rec): void {
+  lastReplayNet = r.npId;
+  if (r.npKind === '') return;
+  netView.hit({ id: r.npId, kind: r.npKind, z: r.npZ, y: r.npY, side: r.npSide < 0 ? -1 : 1, speed: r.npSpeed });
 }
 replayBtn.addEventListener('click', () => (replay ? stopReplay() : startReplay()));
 window.addEventListener('keydown', (e) => {
@@ -393,7 +408,7 @@ if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
 if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView,
-    views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS,
+    views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView,
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing at the current time).
     swing: (slot: number, shot: SwingType = 'topspin') => phoneSwings.push({ slot, t: nowMs(), shot, power: 0.8, direction: 0, elevation: 0 }),
     cam: {
@@ -496,6 +511,11 @@ stage.renderer.setAnimationLoop(() => {
       if (e.type === 'match') overAt = nowMs() + OVER_MENU_DELAY;
     }
   }
+  // Net contact just happened live: the net dents, the tape dips or the post leans (in replay the recorded contacts play).
+  if (!replay && match.netPing.id !== lastLiveNet) {
+    lastLiveNet = match.netPing.id;
+    netView.hit(match.netPing);
+  }
   if (cheer) {
     audio.cheer(cheer.level);
     stadiumView?.cheer(cheer.strength);
@@ -517,14 +537,16 @@ stage.renderer.setAnimationLoop(() => {
     const f = c - i0;
     const r0 = hist[i0 % REC_N];
     const r1 = hist[Math.min(i0 + 1, replay.to - 1) % REC_N];
+    if (r0.npId !== lastReplayNet) replayNet(r0); // a net contact falls inside this replay frame
     const L = (a: number, b: number) => a + (b - a) * f;
     const rbx = L(r0.bx, r1.bx), rby = L(r0.by, r1.by), rbz = L(r0.bz, r1.bz);
     const rvx = L(r0.bvx, r1.bvx), rvy = L(r0.bvy, r1.bvy), rvz = L(r0.bvz, r1.bvz);
     const rt = L(r0.t, r1.t);
-    const rBall = { x: rbx, y: rby, z: rbz };
+    const rbxO = rbx + netView.ballOffsetX(rby, rbz); // the ball presses into the net pocket
+    const rBall = { x: rbxO, y: rby, z: rbz };
     const rPlay = r0.inPlay === 1;
-    ballView.update(rbx, rby, rbz);
-    fx.update({ x: rbx, y: rby, z: rbz, vy: rvy, prevVy: r0.bvy, prevY: r0.by, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
+    ballView.update(rbxO, rby, rbz);
+    fx.update({ x: rbxO, y: rby, z: rbz, vy: rvy, prevVy: r0.bvy, prevY: r0.by, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
     playerView.update({
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
       serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0,
@@ -542,8 +564,9 @@ stage.renderer.setAnimationLoop(() => {
     const bx = pb.p.x + (ball.p.x - pb.p.x) * alpha;
     const by = pb.p.y + (ball.p.y - pb.p.y) * alpha;
     const bz = pb.p.z + (ball.p.z - pb.p.z) * alpha;
-    ballView.update(bx, by, bz);
-    fx.update({ x: bx, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
+    const bxO = bx + netView.ballOffsetX(by, bz); // the ball presses into the net pocket
+    ballView.update(bxO, by, bz);
+    fx.update({ x: bxO, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
     // Bounce sound: same condition the effects use to launch the bounce debris.
     if (pb.v.y < -0.6 && ball.v.y > 0.05 && pb.p.y <= 0.45 && ball.p.y <= 0.2) audio.bounce(surface, Math.min(1.5, -pb.v.y / 9));
     playerView.update({
@@ -596,5 +619,7 @@ stage.renderer.setAnimationLoop(() => {
     sendState(paused ? PAUSE_TEXT : null, 'none', paused ? PAUSE_LINE : undefined);
   }
 
+  // Net, tape and posts settle; they move in slow motion during a replay and stay frozen while the TV menu is open.
+  if (!menuView.open) netView.update(replay ? frameDt * REPLAY_SPEED : frameDt);
   post.render();
 });

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { COURT } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
+import { createNet, type NetView } from './net.ts';
 
 const TEXTURE_W = 4096;
 const TEXTURE_H = 2048;
@@ -258,92 +259,9 @@ export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
   return canvas;
 }
 
-function netTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = '#0f171d';
-  for (let i = 0; i < 64; i += 8) {
-    g.fillRect(i, 0, 2, 64);
-    g.fillRect(0, i, 64, 2);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+export type CourtView = { group: THREE.Group; net: NetView };
 
-/** Vertical strip along z between z = -zPost and +zPost, from bottom(z) to top(z). */
-function makeStrip(
-  zPost: number,
-  bottom: (z: number) => number,
-  top: (z: number) => number,
-  material: THREE.Material,
-  cell = 0.3,
-): THREE.Mesh {
-  const N = 32;
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const idx: number[] = [];
-  for (let i = 0; i <= N; i++) {
-    const z = -zPost + (2 * zPost * i) / N;
-    const u = z / cell;
-    pos.push(0, bottom(z), z, 0, top(z), z);
-    uv.push(u, bottom(z) / cell, u, top(z) / cell);
-    if (i < N) {
-      const a = i * 2;
-      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return new THREE.Mesh(geo, material);
-}
-
-function createNet(): THREE.Group {
-  const group = new THREE.Group();
-  const zPost = COURT.doublesWidth / 2 + COURT.netPostOffset;
-  const height = (z: number) => COURT.netCentre + (COURT.netPost - COURT.netCentre) * (z / zPost) ** 2;
-
-  const mesh = makeStrip(zPost, () => 0.04, height, new THREE.MeshStandardMaterial({
-    map: netTexture(),
-    alphaTest: 0.5,
-    side: THREE.DoubleSide,
-    roughness: 0.9,
-  }));
-  mesh.name = 'netMesh'; // procedural net sheet (hidden when an imported net mesh is used)
-  group.add(mesh);
-
-  const tape = makeStrip(zPost, height, (z) => height(z) + 0.055, new THREE.MeshStandardMaterial({
-    color: 0xf2f4f0,
-    side: THREE.DoubleSide,
-    roughness: 0.7,
-  }));
-  group.add(tape);
-
-  const postMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.5, metalness: 0.2 });
-  const postGeo = new THREE.CylinderGeometry(0.045, 0.045, COURT.netPost, 12);
-  for (const side of [-1, 1]) {
-    const post = new THREE.Mesh(postGeo, postMat);
-    post.position.set(0, COURT.netPost / 2, side * zPost);
-    post.castShadow = true;
-    group.add(post);
-  }
-  const strap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.03, COURT.netCentre, 0.05),
-    new THREE.MeshStandardMaterial({ color: 0xf2f4f0, roughness: 0.7 }),
-  );
-  strap.position.set(0, COURT.netCentre / 2, 0);
-  group.add(strap);
-  return group;
-}
-
-export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
+export function createCourt(surface: SurfaceName = 'hard'): CourtView {
   const group = new THREE.Group();
   const pal = PALETTES[surface];
 
@@ -370,86 +288,17 @@ export function createCourt(surface: SurfaceName = 'hard'): THREE.Group {
   ground.userData.groundLayer = true;
   group.add(ground);
 
+  // Net, tape and posts built in code (src/render/net.ts): bold cords, no gap under the tape, and they move on hits.
   const net = createNet();
-  net.userData.proceduralNet = true;
-  group.add(net);
-  return group;
+  group.add(net.group);
+  return { group, net };
 }
 
 const loader = new GLTFLoader();
 
-/** Net, umpire chair and imported net meshes: the net sheet comes from "Tennis Arena" (Sketchfab, CC BY 4.0), reshaped to the ITF catenary between our posts; tape, posts and centre strap stay procedural. */
+/** Umpire chair from Sketchfab (CC BY 4.0, see assets/CREDITS.md). The net is built in code (src/render/net.ts). */
 export async function dressCourt(court: THREE.Group, base: string, chairFile = 'umpire-chair/chair-mint.glb'): Promise<void> {
-  const [arenaNetGltf, netGltf, chairGltf] = await Promise.all([
-    loader.loadAsync(`${base}models/arena/arena-net.glb`).catch(() => null),
-    loader.loadAsync(`${base}models/net/net-3dassets.glb`).catch(() => null),
-    loader.loadAsync(`${base}models/${chairFile}`).catch(() => null),
-  ]);
-  // Arena net sheet: raw model spans z -5.935..+5.935 m and is 1.06 m tall, straight. Stretch it across our two posts
-  // and bend its height to the same catenary as the procedural net (centre 0.914 m, posts 1.07 m).
-  let arenaNetUsed = false;
-  if (arenaNetGltf) {
-    const zPost = COURT.doublesWidth / 2 + COURT.netPostOffset;
-    const heightAt = (z: number) => COURT.netCentre + (COURT.netPost - COURT.netCentre) * (z / zPost) ** 2;
-    const RAW_HALF = 5.935;
-    const RAW_TOP = 1.06;
-    const kz = zPost / RAW_HALF;
-    arenaNetGltf.scene.updateMatrixWorld(true);
-    const holder = new THREE.Group();
-    arenaNetGltf.scene.traverse((n) => {
-      const m = n as THREE.Mesh;
-      if (!m.isMesh) return;
-      const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
-      geo.deleteAttribute('uv');
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const z = pos.getZ(i) * kz;
-        pos.setXYZ(i, pos.getX(i), (pos.getY(i) / RAW_TOP) * heightAt(z), z);
-      }
-      pos.needsUpdate = true;
-      geo.computeVertexNormals();
-      const mat = (m.material as THREE.MeshStandardMaterial).clone();
-      mat.side = THREE.DoubleSide;
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = true; // real net shadow on the court
-      mesh.receiveShadow = true;
-      holder.add(mesh);
-    });
-    if (holder.children.length > 0) {
-      court.add(holder);
-      arenaNetUsed = true;
-      // Keep the procedural tape, posts and centre strap; hide only the procedural net sheet.
-      for (const c of court.children) {
-        if (!c.userData.proceduralNet) continue;
-        c.visible = true;
-        c.traverse((n) => {
-          if ((n as THREE.Mesh).name === 'netMesh') (n as THREE.Mesh).visible = false;
-        });
-      }
-    }
-  }
-  if (netGltf && !arenaNetUsed) {
-    const o = netGltf.scene;
-    o.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(o);
-    const size = box.getSize(new THREE.Vector3());
-    const k = (2 * (COURT.doublesWidth / 2 + COURT.netPostOffset)) / Math.max(size.x, size.z); // net spans the two posts
-    o.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1);
-    const holder = new THREE.Group();
-    holder.add(o);
-    holder.scale.setScalar(k);
-    holder.position.y = (size.y * k) / 2; // bottom on the ground
-    holder.rotation.y = size.x >= size.z ? Math.PI / 2 : 0; // long axis across the court (z)
-    o.traverse((n) => {
-      const m = n as THREE.Mesh;
-      if (m.isMesh) {
-        m.castShadow = true; // real net shadow on the court (alpha-tested mesh keeps the holes open)
-        m.receiveShadow = true;
-      }
-    });
-    court.add(holder);
-    for (const c of court.children) if (c.userData.proceduralNet) c.visible = false;
-  }
+  const chairGltf = await loader.loadAsync(`${base}models/${chairFile}`).catch(() => null);
   if (chairGltf) {
     const o = chairGltf.scene;
     o.traverse((n) => {
