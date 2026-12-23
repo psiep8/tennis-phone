@@ -154,7 +154,9 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
             else aimTip(frame, [ct.x, ct.y, ct.z], w, 0.35);
           }
         }
-        if (r.stroke === 'backhand2') twoHands(frame);
+        // Inside the aim window twoHandsAim already puts the left hand on the handle (or as close as it reaches,
+        // for a ball too high for the left arm): twoHands would pull the racket head off the ball there.
+        if (r.stroke === 'backhand2' && Math.abs(fromImpact) >= 0.1) twoHands(frame);
       } else if (mode === 'prep' && clip) {
         frame = sampleStroke(set, clip, Math.max(prepFrom, -BEFORE[clip]));
         if (clip === 'backhand2') twoHands(frame);

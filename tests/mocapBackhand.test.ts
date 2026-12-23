@@ -122,3 +122,44 @@ test('mocap strokes: the elbows move smoothly through the contact aim in forehan
     assert.ok(worst < 0.05, `${stroke} (ball y ${y} z ${z}): elbows move at most 5 cm per step (worst ${(worst * 100).toFixed(1)} cm at swingT ${at.toFixed(3)})`);
   }
 });
+
+test('mocap backhand two hands: high balls (1.25 m and up) keep the racket head on the target and the left hand on the handle, with no elbow flick', () => {
+  const DT = 1 / 240;
+  const X = -12.35;
+  const contactT = PLAYER.swing.contactSweet;
+  const cases: [number, number, boolean][] = [
+    [1.25, -0.4, true], [1.4, -0.1, true], [1.55, -0.3, true], [1.65, -0.1, true], [1.7, -0.1, true], [1.7, -0.5, true],
+    [1.8, -0.3, false], // too high for the left arm: racket head on the ball, left hand as close as it reaches
+  ];
+  for (const [y, z, reachable] of cases) {
+    const d = createMocapDriver(strokes);
+    const ct = contactTarget(-1, y, z);
+    const goal = [ct.x, ct.y, ct.z];
+    let t = 0;
+    let prev: Frame | null = null;
+    let worstHand = 0;
+    let worstRight = 0;
+    let worstLeft = 0;
+    for (let i = 0; i <= Math.round(0.6 * 240); i++) {
+      const r = d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: 2, swingT: i * DT, serveT: -1, incoming: false, stroke: 'backhand2', ball: { x: X + 1, y, z } });
+      const f = r.frame;
+      if (!f) continue;
+      const fi = i * DT - contactT;
+      if (Math.abs(fi) < 0.1) worstHand = Math.max(worstHand, leftHandToGrip(f));
+      if (prev && Math.abs(fi) < 0.105) {
+        const step = (j: 'rElbow' | 'lElbow'): number => Math.hypot(f[j]![0] - prev![j]![0], f[j]![1] - prev![j]![1], f[j]![2] - prev![j]![2]);
+        worstRight = Math.max(worstRight, step('rElbow'));
+        worstLeft = Math.max(worstLeft, step('lElbow'));
+      }
+      prev = f;
+    }
+    const c = d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: 2, swingT: contactT, serveT: -1, incoming: false, stroke: 'backhand2', ball: { x: X + 1, y, z } }).frame!;
+    const gap = Math.hypot(c.rTip![0] - goal[0], c.rTip![1] - goal[1], c.rTip![2] - goal[2]);
+    const hand = leftHandToGrip(c);
+    assert.ok(gap < 0.01, `racket head at the contact target for ball y ${y} z ${z} (gap ${(gap * 100).toFixed(1)} cm)`);
+    assert.ok(hand < (reachable ? 0.03 : 0.06), `left hand on the handle at contact for ball y ${y} z ${z} (gap ${(hand * 100).toFixed(1)} cm)`);
+    if (reachable) assert.ok(worstHand < 0.03, `left hand on the handle through the swing for ball y ${y} z ${z} (worst gap ${(worstHand * 100).toFixed(1)} cm)`);
+    assert.ok(worstRight < 0.05, `right elbow moves at most 5 cm per step for ball y ${y} z ${z} (worst ${(worstRight * 100).toFixed(1)} cm)`);
+    assert.ok(worstLeft < 0.08, `left elbow moves at most 8 cm per step for ball y ${y} z ${z} (worst ${(worstLeft * 100).toFixed(1)} cm)`);
+  }
+});

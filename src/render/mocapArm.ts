@@ -7,7 +7,9 @@ export const GRIP = 0.12; // left hand on the handle, this far along the shaft f
 const len3 = (a: number[], b: number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // Two-bone IK in joint space: move the wrist toward `target` (limited), keeping arm lengths; tip follows the wrist.
-export function aimArm(f: Frame, p: 'r' | 'l', target: number[], w: number, maxMove: number): void {
+// `natural` ignores the captured elbow bend and puts the elbow on the arm's natural side (down and a little out):
+// use it when the captured arm is almost straight, so its elbow offset is only noise.
+export function aimArm(f: Frame, p: 'r' | 'l', target: number[], w: number, maxMove: number, natural = false): void {
   const S = f[`${p}Shoulder`], E = f[`${p}Elbow`], W = f[`${p}Wrist`], T = f[`${p}Tip`];
   if (!S || !E || !W || w <= 0) return;
   const dx = target[0] - W[0], dy = target[1] - W[1], dz = target[2] - W[2];
@@ -36,17 +38,41 @@ export function aimArm(f: Frame, p: 'r' | 'l', target: number[], w: number, maxM
   const c = ux * ax + uy * ay + uz * az;
   const kx = uy * az - uz * ay, ky = uz * ax - ux * az, kz = ux * ay - uy * ax; // u x a
   let px = 0, py = 0, pz = 0;
-  if (c > -0.99) {
-    // Rodrigues: rotate the bend by the smallest rotation from u to a (k = u x a, not normalized).
-    const q = 1 / (1 + c);
-    const cx = ky * bz - kz * by, cy = kz * bx - kx * bz, cz = kx * by - ky * bx;
-    px = bx + cx + (ky * cz - kz * cy) * q;
-    py = by + cy + (kz * cx - kx * cz) * q;
-    pz = bz + cz + (kx * cy - ky * cx) * q;
+  if (natural) {
+    // Natural elbow side: the pole turns around the arm line from "down and a little out" (low ball: a, the line's
+    // perpendicular in the vertical plane) to "out to the side" (-a), through "forward" (-b, b = q x a), as the
+    // aimed wrist rises. A plain "down" reference is antipodal to an arm pointing up, where its projection flips;
+    // this pole is exact (already perpendicular to the line) and smooth all the way up the backhand.
+    const t = Math.min(1, Math.max(0, (S[1] + ay * d - 1.15) / 0.35));
+    const ts = t * t * (3 - 2 * t);
+    const th = Math.PI * ts, cs = Math.cos(th), sn = Math.sin(th);
+    const sg = p === 'r' ? 1 : -1;
+    const qx = ax, qy = ay, qz = sg * az; // mirrored for the left arm
+    const hz = Math.max(Math.hypot(qy, qz), 0.3);
+    px = sn * hz;
+    py = cs * (qz / hz) - sn * ((qx * qy) / hz);
+    pz = sg * (cs * (-qy / hz) - sn * ((qx * qz) / hz));
+  } else {
+    if (c > -0.99) {
+      // Rodrigues: rotate the captured bend by the smallest rotation from u to a (k = u x a, not normalized).
+      const q = 1 / (1 + c);
+      const cx = ky * bz - kz * by, cy = kz * bx - kx * bz, cz = kx * by - ky * bx;
+      px = bx + cx + (ky * cz - kz * cy) * q;
+      py = by + cy + (kz * cx - kx * cz) * q;
+      pz = bz + cz + (kx * cy - ky * cx) * q;
+    }
+    // A small pull toward the arm's natural side (down and a little out; out to the side when the line is nearly
+    // vertical) keeps the elbow side defined when the captured bend is close to zero, without outweighing a real one.
+    let rfx = 0, rfy = -1, rfz = p === 'r' ? 0.3 : -0.3;
+    const rd = rfx * ax + rfy * ay + rfz * az;
+    rfx -= ax * rd; rfy -= ay * rd; rfz -= az * rd;
+    const rpl = Math.hypot(rfx, rfy, rfz);
+    if (rpl < 0.05) { rfx = 0; rfy = 0; rfz = p === 'r' ? 1 : -1; }
+    px += rfx * 0.045; py += rfy * 0.045; pz += rfz * 0.045;
   }
   let pl = Math.hypot(px, py, pz);
   if (pl < 1e-4) {
-    // Captured arm straight (or reversed line): project the captured upper arm on the new line's perpendicular plane.
+    // Reversed line: project the captured upper arm on the new line's perpendicular plane.
     const dot = ex * ax + ey * ay + ez * az;
     px = ex - ax * dot; py = ey - ay * dot; pz = ez - az * dot;
     pl = Math.hypot(px, py, pz);
@@ -70,74 +96,107 @@ export function gripPoint(f: Frame): [number, number, number] {
 const BH_BASE: [number, number, number] = [0.15, 1.0, -0.28];
 
 // Two-handed backhand at contact: the racket head (rTip) goes to the contact target and the left hand stays on the
-// handle. The right arm keeps its captured upper arm, so the elbow follows the mocap clip (no IK elbow flip or
-// jerk); the racket direction u (wrist -> tip) is turned from "ball from the left hip" only as much as needed so
-// that the wrist stays one forearm from the elbow and the grip one left arm from the left shoulder. If the ball
-// is out of reach from the captured elbow (high ball), the upper arm swings toward the ball just enough.
+// handle. The racket direction u (wrist -> tip) starts from "ball from the left hip" and turns only as much as
+// needed so that the wrist (L from the ball) is in reach of the right arm and the grip (L - GRIP from the ball) is
+// in reach of the left arm: two caps on the direction, solved by alternating projections (no iteration that
+// oscillates at the edge of reach). The right elbow then keeps the captured upper arm (see aimArm), so it follows
+// the mocap clip without an IK flick. If the ball is too high for the left hand to reach the handle, the racket
+// head stays on the ball and the left hand goes as close as it can.
 // w = 0 far from contact (captured pose), 1 at contact.
+const dot3 = (a: number[], b: number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit3 = (v: number[]): [number, number, number] => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
+// Closest point to the unit vector u inside the spherical cap {x unit : x . axis >= cosH} (axis unit).
+function inCap(u: number[], axis: number[], cosH: number): [number, number, number] {
+  const c = dot3(u, axis);
+  if (c >= cosH) return [u[0], u[1], u[2]];
+  let px = u[0] - axis[0] * c, py = u[1] - axis[1] * c, pz = u[2] - axis[2] * c;
+  let pl = Math.hypot(px, py, pz);
+  if (pl < 1e-6) { px = axis[1]; py = -axis[0]; pz = 0; pl = Math.hypot(px, py); }
+  if (pl < 1e-6) { px = 1; py = 0; pz = 0; pl = 1; }
+  const s = Math.sqrt(Math.max(0, 1 - cosH * cosH)) / pl;
+  return [axis[0] * cosH + px * s, axis[1] * cosH + py * s, axis[2] * cosH + pz * s];
+}
+
 export function twoHandsAim(f: Frame, target: number[], w: number): void {
   const S = f.rShoulder, E = f.rElbow, W = f.rWrist, T = f.rTip, lS = f.lShoulder;
   if (!S || !E || !W || !T || !lS || !f.lElbow || !f.lWrist) return;
   const L1 = len3(E, S), L2 = len3(W, E), L = len3(T, W) || 0.5;
+  const Rg = L - GRIP; // grip: this far from the ball along the racket
   const lCap = len3(f.lElbow, lS) + len3(f.lWrist, f.lElbow) - 0.02;
-  let u = [target[0] - BH_BASE[0], target[1] - BH_BASE[1], target[2] - BH_BASE[2]];
-  const ul0 = Math.hypot(u[0], u[1], u[2]) || 1;
-  u = [u[0] / ul0, u[1] / ul0, u[2] / ul0];
-  // Push u until the wrist (racket length from the target) and the grip (L - GRIP from the target) are in reach.
-  const solve = (Ea: number[]): number => {
-    let worst = 0;
-    const lim: [number, number[], number][] = [[L, Ea, L2 - 0.014], [L - GRIP, lS, lCap]];
-    for (let i = 0; i < 40; i++) {
-      worst = 0;
-      for (const [a, P, cap] of lim) {
-        const d = [target[0] - a * u[0] - P[0], target[1] - a * u[1] - P[1], target[2] - a * u[2] - P[2]];
-        const dist = Math.hypot(d[0], d[1], d[2]);
-        worst = Math.max(worst, dist - cap);
-        if (dist > cap) {
-          const k = (0.9 * (dist - cap)) / (a * dist);
-          u = [u[0] + k * d[0], u[1] + k * d[1], u[2] + k * d[2]];
-        }
-      }
-      const n = Math.hypot(u[0], u[1], u[2]) || 1;
-      u = [u[0] / n, u[1] / n, u[2] / n];
-      if (worst <= 0) break;
-    }
-    return worst;
-  };
-  let Ea = E;
-  if (solve(E) > 0.004) {
-    // Out of reach from the captured elbow: turn the upper arm toward the ball, in the plane of the captured
-    // upper arm and the shoulder-target line, up to the point where the tip can reach the ball almost straight.
-    const ts = [target[0] - S[0], target[1] - S[1], target[2] - S[2]];
-    const D = Math.hypot(ts[0], ts[1], ts[2]) || 1;
-    const ue = [(E[0] - S[0]) / L1, (E[1] - S[1]) / L1, (E[2] - S[2]) / L1];
-    const cmin = (D * D + L1 * L1 - (L2 + L - 0.03) ** 2) / (2 * D * L1);
-    const c = (ts[0] * ue[0] + ts[1] * ue[1] + ts[2] * ue[2]) / D;
-    if (c < cmin && cmin < 1) {
-      const px = ue[0] - (ts[0] / D) * c, py = ue[1] - (ts[1] / D) * c, pz = ue[2] - (ts[2] / D) * c;
-      const pl = Math.hypot(px, py, pz) || 1, s = Math.sqrt(1 - cmin * cmin);
-      Ea = [S[0] + L1 * ((ts[0] / D) * cmin + (px / pl) * s), S[1] + L1 * ((ts[1] / D) * cmin + (py / pl) * s), S[2] + L1 * ((ts[2] / D) * cmin + (pz / pl) * s)];
-      solve(Ea);
+  const v1 = [target[0] - S[0], target[1] - S[1], target[2] - S[2]];
+  const v2 = [target[0] - lS[0], target[1] - lS[1], target[2] - lS[2]];
+  const D1 = Math.hypot(v1[0], v1[1], v1[2]) || 1e-6, D2 = Math.hypot(v2[0], v2[1], v2[2]) || 1e-6;
+  // Cap halves: cos of the largest angle between u and the ball direction that keeps the wrist / grip in reach.
+  const h1 = Math.min(1, (D1 * D1 + L * L - (L1 + L2 - 0.01) ** 2) / (2 * D1 * L));
+  const h2 = Math.min(1, (D2 * D2 + Rg * Rg - lCap * lCap) / (2 * D2 * Rg));
+  const a1 = unit3(v1), a2 = unit3(v2);
+  // Preferred direction: from the left hip to the ball; keep the wrist (L from the ball) within right-arm reach.
+  let u: number[] = unit3([target[0] - BH_BASE[0], target[1] - BH_BASE[1], target[2] - BH_BASE[2]]);
+  if (h1 > -1) u = inCap(u, a1, h1);
+  // Left arm: pointing straight from the left shoulder gives the slack (metres still free to the grip, L - GRIP
+  // from the ball). The racket turns from the left-hip direction toward the left shoulder only as far as the slack
+  // allows (cap half-angle beta), with a soft factor slack / (slack + 0.25): the exact boundary would swing the
+  // racket (and the elbow) around in a single frame where the slack first appears; with the soft factor the left
+  // hand still stays on the handle (within a centimetre of the grip). With no slack the racket points straight
+  // from the left shoulder (racket head on the ball first, left hand as close as it reaches).
+  if (h2 > -1) {
+    const slack = lCap - (D2 - Rg);
+    const cu = Math.min(1, Math.max(-1, dot3(u, a2)));
+    const theta = Math.acos(cu);
+    const beta = h2 >= 1 ? 0 : Math.acos(h2);
+    const gamma = slack <= 0 ? 0 : Math.min(theta, (beta * slack) / (slack + 0.25));
+    if (theta > gamma) {
+      let px = u[0] - a2[0] * cu, py = u[1] - a2[1] * cu, pz = u[2] - a2[2] * cu;
+      let pl = Math.hypot(px, py, pz);
+      if (pl < 1e-6) { px = a2[1]; py = -a2[0]; pz = 0; pl = Math.hypot(px, py); }
+      if (pl < 1e-6) { px = 1; py = 0; pz = 0; pl = 1; }
+      const sb = Math.sin(gamma) / pl;
+      u = [a2[0] * Math.cos(gamma) + px * sb, a2[1] * Math.cos(gamma) + py * sb, a2[2] * Math.cos(gamma) + pz * sb];
+      if (h1 > -1) u = inCap(u, a1, h1);
     }
   }
+  // Contact pose: wrist L from the ball; the right elbow keeps the captured upper arm (aimArm).
+  const Wa: [number, number, number] = [target[0] - L * u[0], target[1] - L * u[1], target[2] - L * u[2]];
+  const arm: Frame = { ...f };
+  aimArm(arm, 'r', Wa, 1, 10, true);
+  const Ea = arm.rElbow!;
   // Blend from the captured pose to the aimed one by w: elbow and wrist move with it, and the racket direction
-  // turns at constant angular speed (slerp) so the racket head sweeps to the ball without a jerk.
-  const Wa = [target[0] - L * u[0], target[1] - L * u[1], target[2] - L * u[2]];
+  // turns from the captured one u0 to the aimed one u by azimuth (around the vertical axis, the short way) and
+  // elevation, both linear in w: a steady sweep, with no unstable rotation axis when the two are nearly opposite
+  // (a constant-speed rotation around u0 x u whips the racket around there).
   const u0 = [(T[0] - W[0]) / L, (T[1] - W[1]) / L, (T[2] - W[2]) / L];
-  const ang = Math.acos(Math.min(1, Math.max(-1, u0[0] * u[0] + u0[1] * u[1] + u0[2] * u[2])));
-  let d: number[];
-  if (ang < 1e-4) d = [...u];
-  else if (ang > Math.PI - 0.01) d = [u0[0] + (u[0] - u0[0]) * w, u0[1] + (u[1] - u0[1]) * w, u0[2] + (u[2] - u0[2]) * w];
-  else {
-    const k0 = Math.sin((1 - w) * ang) / Math.sin(ang), k1 = Math.sin(w * ang) / Math.sin(ang);
-    d = [u0[0] * k0 + u[0] * k1, u0[1] * k0 + u[1] * k1, u0[2] * k0 + u[2] * k1];
-  }
-  const dl = Math.hypot(d[0], d[1], d[2]) || 1;
+  const az1 = Math.atan2(u[2], u[0]), el1 = Math.asin(Math.max(-1, Math.min(1, u[1])));
+  const el0 = Math.asin(Math.max(-1, Math.min(1, u0[1])));
+  const az0 = Math.abs(u0[1]) > 0.999 ? az1 : Math.atan2(u0[2], u0[0]); // straight up: no azimuth of its own
+  let daz = az1 - az0;
+  if (daz > Math.PI) daz -= 2 * Math.PI;
+  else if (daz < -Math.PI) daz += 2 * Math.PI;
+  // Coming from behind, sweep around the side where the racket is (through the left for a left azimuth), not
+  // across the body.
+  if (Math.abs(az0) > Math.PI / 2 && daz * az0 > 0) daz = daz > 0 ? daz - 2 * Math.PI : daz + 2 * Math.PI;
+  const az = az0 + daz * w, el = el0 + (el1 - el0) * w;
+  const cel = Math.cos(el);
+  const d = [cel * Math.cos(az), Math.sin(el), cel * Math.sin(az)];
   f.rElbow = [E[0] + (Ea[0] - E[0]) * w, E[1] + (Ea[1] - E[1]) * w, E[2] + (Ea[2] - E[2]) * w];
   const Wn: [number, number, number] = [W[0] + (Wa[0] - W[0]) * w, W[1] + (Wa[1] - W[1]) * w, W[2] + (Wa[2] - W[2]) * w];
   f.rWrist = Wn;
-  f.rTip = [Wn[0] + (L * d[0]) / dl, Wn[1] + (L * d[1]) / dl, Wn[2] + (L * d[2]) / dl];
-  aimArm(f, 'l', gripPoint(f), 1, 2);
+  f.rTip = [Wn[0] + L * d[0], Wn[1] + L * d[1], Wn[2] + L * d[2]];
+  aimArm(f, 'l', gripPoint(f), 1, 2); // left hand on the handle (or as close as the arm reaches)
+  // When the grip swings out of the left arm's reach (end of the follow-through start, or a ball too high for the
+  // left arm), pull the right hand toward the left hand like twoHands, fading out toward contact so the racket head
+  // stays on the ball there: no hop at the edge of the aim window.
+  const g = gripPoint(f);
+  const dx = f.lWrist![0] - g[0], dy = f.lWrist![1] - g[1], dz = f.lWrist![2] - g[2];
+  const gap = Math.hypot(dx, dy, dz);
+  if (gap >= 0.01 && w < 1) {
+    const Wn = f.rWrist!;
+    aimArm(f, 'r', [Wn[0] + dx, Wn[1] + dy, Wn[2] + dz], 1, Math.min(0.25, gap * (1 - w)));
+    aimArm(f, 'l', gripPoint(f), 1, 2);
+  }
 }
 
 // Two-handed backhand: the left hand stays on the handle for the whole stroke (doc 1.10 n. 2). In the capture
