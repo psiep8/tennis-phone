@@ -4,12 +4,14 @@ import type * as THREE from 'three';
 import { PLAYER } from '../config.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
-import { HOP_TIME, type Mood } from './anim.ts';
+import { HOP_TIME, ease, type Mood } from './anim.ts';
 import { poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
+import { createRunDriver, type RunDriver } from './mocapRun.ts';
 
-export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string };
+const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
+export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string };
 
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {
@@ -32,11 +34,15 @@ export type PlayerView = { update(input: PlayerInput): void; readonly root: THRE
 
 export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptions): Promise<PlayerView> {
   // Mocap strokes in the match; ?pose=vecchie (no mocapUrl) keeps the old three-point poses.
-  const [human, strokes] = await Promise.all([
+  const [human, strokes, gait] = await Promise.all([
     createHuman(scene, opts),
     opts.mocapUrl ? loadStrokes(opts.mocapUrl) : Promise.resolve(null),
+    opts.gaitUrl ? loadStrokes(opts.gaitUrl) : Promise.resolve(null),
   ]);
   const driver = strokes ? createMocapDriver(strokes) : null;
+  const run: RunDriver | null = strokes && gait ? createRunDriver(gait, strokes) : null;
+  let runEnter = 0; // 0..1 ramp when the mocap run replaces the procedural pose
+  let runLeave = 0; // seconds left of the cross-fade back to the procedural pose
 
   const baseX = opts.x;
   let lastX = baseX;
@@ -118,8 +124,28 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
         swingT: inp.swingT, serveT: inp.serveT, incoming: inp.incoming, stroke, ball: inp.ball,
       });
-      if (m?.frame) human.applyFrame(m.frame, m.blend);
-      else human.apply(pose, m ? m.blend : 1);
+      if (m?.frame) {
+        human.applyFrame(m.frame, m.blend);
+        runEnter = 0;
+        runLeave = 0;
+      } else {
+        // M4: mocap run while the ball is not being played (no serve stance, split-step hop or mood).
+        const free = inp.swingT < 0 && inp.serveT < 0 && inp.mood === 'none' && hop <= 0 && (!m || m.blend >= 1);
+        const r = free && run ? run.update({ t: inp.t, forward: vx * opts.facing, right: vz * opts.facing }) : null;
+        if (r && r.moving && r.weight > 0.001) {
+          runEnter = Math.min(1, runEnter + dt / MIX);
+          runLeave = MIX;
+          human.applyMix(pose, r.frame, r.weight * ease(runEnter));
+        } else if (runLeave > 0) {
+          const b = 1 - runLeave / MIX;
+          runLeave = Math.max(0, runLeave - dt);
+          runEnter = 0;
+          human.apply(pose, Math.max(m ? m.blend : 1, b));
+        } else {
+          runEnter = 0;
+          human.apply(pose, m ? m.blend : 1);
+        }
+      }
     },
   };
 }

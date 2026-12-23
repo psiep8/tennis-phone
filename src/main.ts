@@ -100,11 +100,12 @@ const courtsidePromise = dressCourtside(court, base, surface);
 // Realistic human models (Renderpeople and others, see assets/CREDITS.md). Same skeleton and poses for both players.
 // Mocap strokes in the match; ?pose=vecchie keeps the old three-point poses.
 const mocapUrl = query.get('pose') === 'vecchie' ? undefined : `${base}mocap/strokes.json`;
+const gaitUrl = mocapUrl ? `${base}mocap/gait.json` : undefined; // M4 run clips
 const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
-  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, backhand: backhandHands, mocapUrl, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
-  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [] }),
   naturePromise,

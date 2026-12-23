@@ -8,7 +8,14 @@ import { createRetargeter } from './retarget.ts';
 import type { Frame } from './mocapClips.ts';
 
 export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string };
-export type Human = { root: THREE.Group; apply(pose: Pose, blend?: number): void; applyFrame(frame: Frame, blend?: number): void; triangles: number };
+export type Human = {
+  root: THREE.Group;
+  apply(pose: Pose, blend?: number): void;
+  applyFrame(frame: Frame, blend?: number): void;
+  /** Mix: u = 0 procedural pose, u = 1 mocap frame (used while running). */
+  applyMix(pose: Pose, frame: Frame, u: number): void;
+  triangles: number;
+};
 
 const HEIGHT = 1.8; // every character is scaled to the reference height the pose math assumes
 const UP = new THREE.Vector3(0, 1, 0);
@@ -20,6 +27,8 @@ const IDENTITY = new THREE.Quaternion();
 const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
 // Bones driven by the mocap retargeter (includes the toes); used for the 0.12 s cross-fade.
 const RIG_BONES = [...BONES, 'LeftToeBase', 'RightToeBase'];
+// Bones that the procedural poses do not touch: reset to rest so a previous mocap frame cannot bend the torso.
+const REST_BONES = ['Spine02', 'Spine01', 'Spine', 'LeftShoulder', 'RightShoulder', 'LeftToeBase', 'RightToeBase'];
 
 // Torso delta in canonical space: lean forward, twist right, roll right, pitch head up.
 function qc(lean: number, twist: number, roll: number, pitch = 0): THREE.Quaternion {
@@ -85,6 +94,15 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     restPos[n] = bones[n].getWorldPosition(new THREE.Vector3());
     restQ[n] = bones[n].getWorldQuaternion(new THREE.Quaternion());
   }
+  const restObjs: THREE.Object3D[] = [];
+  const restLocal: THREE.Quaternion[] = [];
+  for (const n of REST_BONES) {
+    const o = model.getObjectByName(n);
+    if (o) {
+      restObjs.push(o);
+      restLocal.push(o.quaternion.clone());
+    }
+  }
   const armature = bones.Hips.parent as THREE.Object3D;
   const armatureRestQ = armature.getWorldQuaternion(new THREE.Quaternion());
   const armatureScale = armature.getWorldScale(new THREE.Vector3()).y;
@@ -141,21 +159,20 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     racket.quaternion.slerpQuaternions(oldRacketQ, racket.quaternion, u);
   };
 
-  function applyFrame(frame: Frame, blend = 1): void {
-    if (blend < 1) capture();
+  function setFrame(frame: Frame): void {
     rig.apply(frame, { travel: false });
     const { grip, dir } = rig.racket();
     racket.position.copy(grip);
     racket.quaternion.setFromUnitVectors(UP, dir);
+  }
+  function applyFrame(frame: Frame, blend = 1): void {
+    if (blend < 1) capture();
+    setFrame(frame);
     if (blend < 1) blendFrom(blend);
   }
 
-  return {
-    root,
-    triangles,
-    applyFrame,
-    apply(pose: Pose, blend = 1) {
-      if (blend < 1) capture();
+  function setPose(pose: Pose): void {
+      for (let i = 0; i < restObjs.length; i++) restObjs[i]!.quaternion.copy(restLocal[i]!);
       const { torsoLean: L, torsoTwist: T, torsoRoll: R, headPitch: HP, headYaw: HY } = pose;
       const drop = new THREE.Vector3(0, pose.rootY, 0);
       bones.Hips.position.copy(hipsRestLocal).add(drop.clone().applyQuaternion(armatureRestQ.clone().invert()).divideScalar(armatureScale));
@@ -224,7 +241,27 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       };
       solveLeg('Left', pose.legL);
       solveLeg('Right', pose.legR);
-      if (blend < 1) blendFrom(blend);
+  }
+
+  function apply(pose: Pose, blend = 1): void {
+    if (blend < 1) capture();
+    setPose(pose);
+    if (blend < 1) blendFrom(blend);
+  }
+
+  return {
+    root,
+    triangles,
+    applyFrame,
+    apply,
+    applyMix(pose, frame, u) {
+      if (u <= 0) return apply(pose, 1);
+      if (u >= 1) return applyFrame(frame, 1);
+      capture(); // previous on-screen skeleton
+      setPose(pose); // procedural target
+      capture(); // cross-fade from the procedural pose toward the mocap frame
+      setFrame(frame);
+      blendFrom(u);
     },
   };
 }
