@@ -4,17 +4,18 @@ import * as THREE from 'three';
 import type { Stage } from './scene.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 
-// Arena-sized hall: far enough for the high telephoto views (Lontana, Bassa) to stay inside the building.
-const HALL = { halfX: 56, halfZ: 36, height: 20 };
+// Arena-sized hall: far enough for the Lontana camera (x = -45) to stay inside the building, and wide enough
+// for the two-tier indoor bowl (outer edge ~35 x 26 m).
+const HALL = { halfX: 48, halfZ: 30, height: 20 };
 
 function buildHall(court: THREE.Group): void {
   const hall = new THREE.Group();
   hall.name = 'indoorHall';
-  // Room shell seen from inside (back faces), floor is the court itself. The walls stop at 5.3 m and resume at
-  // 8.3 m: in between a glazed band (mullions + faint glass) shows the lit night city outside (see backdrop.ts).
+  // Room shell seen from inside (back faces), floor is the court itself. The walls stop at 10.2 m and resume at
+  // 16.2 m: in between a glazed band (mullions + faint glass) shows the lit night city outside (see backdrop.ts).
   const shellMat = new THREE.MeshStandardMaterial({ color: 0x252d36, roughness: 1, side: THREE.BackSide });
-  const W0 = 4.2; // top of the lower walls
-  const W1 = 9.6; // bottom of the upper walls
+  const W0 = 10.2; // top of the lower walls
+  const W1 = 16.2; // bottom of the upper walls
   const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = shellMat) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
@@ -53,24 +54,27 @@ function buildHall(court: THREE.Group): void {
     for (let i = 0; i <= panesZ; i++) addBox(0.5, bandH, 0.24, s * HX, mid, -HZ + (i * 2 * HZ) / panesZ, mullionMat);
     for (let i = 0; i <= panesX; i++) addBox(0.24, bandH, 0.5, -HX + (i * 2 * HX) / panesX, mid, s * HZ, mullionMat);
   }
-  // Ceiling light strips (unlit white planes facing down, like the ceiling): rows along the court, two per row.
+  // Ceiling light strips (unlit white planes facing down, like the ceiling): rows along the court, four per row
+  // so the two-tier stands are lit too.
   const stripGeo = new THREE.PlaneGeometry(0.55, 5.6);
   stripGeo.rotateX(Math.PI / 2);
   const stripMat = new THREE.MeshBasicMaterial({ color: 0xfff6e2 });
   const rows = Math.round((2 * HX) / 7); // one row every ~7 m along the whole hall
   for (let i = 0; i < rows; i++) {
-    for (const z of [-5.2, 5.2]) {
+    for (const z of [-13, -4.5, 4.5, 13]) {
       const strip = new THREE.Mesh(stripGeo, stripMat);
       strip.position.set(-HX + ((i + 0.5) * 2 * HX) / rows, HALL.height - 0.32, z);
       hall.add(strip);
     }
   }
-  // One dark cross beam to break up the ceiling (plane facing down, culled from above).
-  const beamGeo = new THREE.PlaneGeometry(HALL.halfX * 2, 0.4);
-  beamGeo.rotateX(Math.PI / 2);
-  const beam = new THREE.Mesh(beamGeo, new THREE.MeshStandardMaterial({ color: 0x161b21, roughness: 1 }));
-  beam.position.set(0, HALL.height - 0.24, 0);
-  hall.add(beam);
+  // Dark roof trusses across the hall (boxes) to break up the ceiling.
+  const trussMat = new THREE.MeshStandardMaterial({ color: 0x161b21, roughness: 1 });
+  const trussGeo = new THREE.BoxGeometry(0.45, 0.5, HZ * 2);
+  for (let i = 0; i < 7; i++) {
+    const truss = new THREE.Mesh(trussGeo, trussMat);
+    truss.position.set(-HX + ((i + 0.5) * 2 * HX) / 7, HALL.height - 0.45, 0);
+    hall.add(truss);
+  }
   court.add(hall);
 }
 

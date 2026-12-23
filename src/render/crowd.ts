@@ -21,22 +21,33 @@ function cardTexture(): THREE.CanvasTexture {
   c.width = 64;
   c.height = 64;
   const g = c.getContext('2d')!;
+  // Seated spectator silhouette: head, shoulders, torso and lap. White, tinted per instance.
   g.fillStyle = '#fff';
   g.beginPath();
-  g.arc(32, 14, 8.5, 0, Math.PI * 2); // head
+  g.ellipse(32, 12, 8.5, 9.5, 0, 0, Math.PI * 2); // head
   g.fill();
   g.beginPath();
-  g.moveTo(9, 64);
-  g.quadraticCurveTo(10, 27, 32, 25);
-  g.quadraticCurveTo(54, 27, 55, 64);
+  g.moveTo(8, 64);
+  g.quadraticCurveTo(9, 26, 32, 23);
+  g.quadraticCurveTo(55, 26, 56, 64);
   g.closePath();
-  g.fill(); // shoulders and torso
+  g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.16)'; // shaded center fold so the crowd is not a flat block of colour
+  g.fillRect(30, 30, 4, 34);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
-const CARD_COLORS = [0x2f6fb5, 0xc94f4f, 0xe8e2d4, 0xe0b23c, 0x3f8f6a, 0x6a5b8f, 0xd97b2b, 0x4d5a6b];
+// Mostly everyday clothes (white, navy, denim, grey, beige, burgundy, olive) with a few brighter spots.
+const CARD_COLORS = [
+  0xe6e1d5, 0x26364d, 0x3d5f8f, 0x8a9bb0, 0x8f2f36, 0x4f6b4a, 0xcdb993, 0x2f3a45,
+  0x5b7fa8, 0xa64a3a, 0xd9d2c3, 0x3c6e6a, 0x7a5a86, 0xc98a36, 0x1f2a3a, 0x6d7b5c,
+  0xb7c4d2, 0x9c3f58, 0xefe9dc, 0x2f6f8f,
+];
+
+// A seated spectator's head sits about 0.2 m above the step (the card base is lifted in the geometry).
+const CARD_LIFT = 0.2;
 
 export type Crowd = {
   mesh: THREE.InstancedMesh; // card crowd, shown only on the low tier
@@ -46,9 +57,12 @@ export type Crowd = {
 };
 
 export function createCrowd(real: THREE.Group, people: THREE.Object3D[], slots: Slot[], rnd: () => number, tier: QualityTier): Crowd {
-  const n = Math.min(slots.length, QUALITY.bassa.crowdCount);
+  // Seats taken by scanned 3D people get no card; every other seat gets a coloured card spectator.
+  const free = slots.filter((s) => !s.taken);
+  const maxCards = [QUALITY.bassa.crowdCount, QUALITY.media.crowdCount, QUALITY.alta.crowdCount].reduce((a, b) => Math.max(a, b), 0);
+  const n = Math.min(free.length, maxCards);
   const geo = new THREE.PlaneGeometry(0.5, 0.76);
-  geo.translate(0, 0.38, 0);
+  geo.translate(0, 0.38 + CARD_LIFT, 0);
   const cards = new THREE.InstancedMesh(
     geo,
     new THREE.MeshBasicMaterial({ map: cardTexture(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }),
@@ -61,9 +75,9 @@ export function createCrowd(real: THREE.Group, people: THREE.Object3D[], slots: 
   const S = new THREE.Vector3();
   const C = new THREE.Color();
   const Y = new THREE.Vector3(0, 1, 0);
-  const step = slots.length / Math.max(1, n);
+  const step = free.length / Math.max(1, n);
   for (let i = 0; i < n; i++) {
-    const s = slots[Math.floor(i * step) % slots.length]!;
+    const s = free[Math.floor(i * step) % free.length]!;
     base.push({ x: s.x, y: s.y, z: s.z, face: s.face, k: 0.86 + rnd() * 0.24 });
     cards.setColorAt(i, C.setHex(CARD_COLORS[Math.floor(rnd() * CARD_COLORS.length)]!));
   }
@@ -92,8 +106,10 @@ export function createCrowd(real: THREE.Group, people: THREE.Object3D[], slots: 
   let amp = 1;
 
   const applyTier = (t: QualityTier): void => {
-    real.visible = t !== 'bassa';
-    cards.visible = t === 'bassa';
+    // Cards fill the stands on every tier; scanned people join the front rows on medium and high.
+    cards.count = Math.min(n, QUALITY[t].crowdCount);
+    cards.visible = cards.count > 0;
+    real.visible = QUALITY[t].realCrowd > 0;
     const max = QUALITY[t].realCrowd;
     for (let i = 0; i < people.length; i++) people[i]!.visible = i < max;
   };

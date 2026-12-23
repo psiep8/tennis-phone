@@ -204,7 +204,8 @@ export const RENDER = {
   // Other live views (render/cameras.ts). 'media' is cameraPos/cameraLook/cameraFov above, the old far camera.
   views: {
     // 'lontana': far telephoto, high behind the baseline (Monte Carlo-like): whole venue in view, small players.
-    lontana: { pos: { x: -45, y: 15, z: 0 }, look: { x: -4, y: 0.5, z: 0 }, fov: 16.5 },
+    // y = 17 / look y = 1.0 clear the top of the near stand (back wall + crowd) along the bottom edge of the frame.
+    lontana: { pos: { x: -45, y: 17, z: 0 }, look: { x: -4, y: 1.0, z: 0 }, fov: 16.5 },
     // 'vicina': court level right behind the player (Madrid-like); follows his depth and sideways position.
     vicina: { behind: 3.3, height: 2.05, sideZ: 0.35, followZ: 0.9, lookAhead: 7.5, lookY: 1.0, lookSideZ: 0.9, fov: 46 },
   },
@@ -213,8 +214,10 @@ export const RENDER = {
 // Graphics quality tiers (render/quality.ts): render height cap, shadow map size (0 = no shadows), crowd,
 // grass tufts, persistent clay bounce marks, light bloom. Chosen automatically from the first seconds of frame
 // time, or forced with ?qualita=bassa|media|alta / the "Qualità" button / key Q.
+// Crowd: `crowdCount` coloured card spectators fill the stands on every tier (one instanced draw call);
+// `realCrowd` scanned 3D people sit in the front rows on medium and high.
 export const QUALITY = {
-  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 160, realCrowd: 0, tufts: false, clayMarks: false, bloom: false },
-  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 0, realCrowd: 40, tufts: true, clayMarks: false, bloom: false },
-  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 0, realCrowd: 72, tufts: true, clayMarks: true, bloom: true },
+  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 1400, realCrowd: 0, tufts: false, clayMarks: false, bloom: false },
+  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 2300, realCrowd: 40, tufts: true, clayMarks: false, bloom: false },
+  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 3000, realCrowd: 72, tufts: true, clayMarks: true, bloom: true },
 } as const;

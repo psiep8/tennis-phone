@@ -12,8 +12,8 @@ Le dimensioni sono quelle reali dopo la normalizzazione. I file grossi sono stat
 | Racchetta avversaria | `rackets/racket-sf-rhcreations.glb` (Sketchfab, 2.881 triangoli, bianca) | `?avversaria=<id>` |
 | Rete | `net/net-3dassets.glb` (12,8 m, con pali) | sostituisce da sola la rete procedurale |
 | Sedia arbitro | `umpire-chair/chair-mint.glb` (20k triangoli) | `?sedia=sketchfab` per la sedia Batrish (vista in anteprima: proporzioni e posizione a posto) |
-| Tribune (Sketchfab) | `stands/*.glb` (14 modelli: 6 vecchi + 7 iyaroslavm + 1 liftybones) + `arena/arena-stands.glb` + `stadium/seats-sf-arena.glb`: una venue diversa per ogni superficie, solo attorno al campo, ogni tribuna rivolta verso il campo | vedi sotto, "Quattro venue" e "Quarto blocco" |
-| Pubblico (Sketchfab) | `people/sophia.glb`, `nathan.glb`, `dennis.glb`, `fabienne.glb` + 11 scansioni fotogrammetriche restore50 (`cane`, `seated`, `burgundy`, `denim`, `windowpane`, `casual`, `phone`, `stride`, `groom`, `leather`, `hands`): 32 persone realistiche e colorate per venue | incluso nel kit stadio |
+| Tribune | **Anello procedurale** `src/render/bowl.ts` (23/12): gradinate, seggiolini, cartelloni, ringhiere, bandiere; una palette e un numero di file per superficie | vedi sotto, "Stadi pieni" |
+| Pubblico | `people/sophia.glb`, `nathan.glb`, `dennis.glb`, `fabienne.glb` + 11 scansioni fotogrammetriche restore50 (`cane`, `seated`, `burgundy`, `denim`, `windowpane`, `casual`, `phone`, `stride`, `groom`, `leather`, `hands`): 72 persone realistiche nelle prime file (40 in qualità media, 0 in bassa) + folla di cartoncini colorati su tutti i posti | incluso nel kit stadio |
 | Viste e replay | `src/render/cameras.ts`: 4 viste (Lontana, Media, Vicina, POV occhi del giocatore) + replay slow motion ×0,35 con 4 inquadrature (venue dall'alto, campo dal lato rete, bassa dietro il giocatore, dagli spalti) | tasti `1`–`4`, `C`, `R`, pulsanti a schermo, `?vista=lontana|media|vicina|pov` (vedi `docs/MOVIMENTO-E-VISTE.md`) |
 | Arbitro (Sketchfab) | `stadium/umpire-figure-sf.glb`: figura in piedi accanto alla sedia arbitro, braccia abbassate | incluso nel kit stadio |
 
@@ -203,6 +203,21 @@ Richiesta: aggiungere spettatori anche sui nuovi pezzi di spalti (soccer, Sndoor
   - Schermate guardate: 4 venue dall'alto, da lontano, in vista Media e primi piani sui pezzi nuovi (terra: `soccerCorner`, `houA`, `ufcUpper`, `ufcGrand`; erba: `ufcUpper`, `soccerCorner`, `sndoorStand`, `houA`/`houB`; indoor: `sndoorStand`, `soccerBowl`, `soccerCorner`, `ufcFloor`; outdoor: anello + `houA` + `ufcGrand`): ogni lato ha spettatori, nessuno sul campo o sospeso in aria. Unico errore di rete: `GET /favicon.ico` 404 (già così prima).
   - Prestazioni misurate (vista di gioco, `renderer.info`): outdoor 159 chiamate / 1,219 M triangoli (prima 142 / 0,997 M); terra 124 / 1,292 M (108 / 1,074 M); erba 195 / 1,695 M (180 / 1,484 M); indoor 143 / 1,259 M (122 / 0,950 M). Circa +15–30% di triangoli, tutte sotto 200 chiamate di disegno.
   - Schermate aggiornate in `docs/screenshots/` (01–16).
+
+## Stadi pieni e coerenti (23/12, dodicesimo blocco)
+
+Richiesta: ampliare e riempire le venue nella maniera più realistica possibile, dopo aver tolto la vista duplicata.
+
+- **Anello procedurale** (`src/render/bowl.ts`, nuovo; `buildBowl`): un solo costruttore parametrico per tutte e quattro le venue. La tribuna è un ottagono (lati dritti + angoli smussati a 45°) attorno al campo, con file di gradoni in cemento (alzata 0,42 m, pedata 0,82 m), muretto frontale con cartelloni pubblicitari generici ("FAIR PLAY", "TERRA ROSSA", "THE LAWN", "CENTRE COURT", …), ringhiera sulla prima fila, muro di fondo, seggiolini di plastica colorati (un `InstancedMesh`) e bandiere che sventolano sul bordo alto.
+- **Misure per venue**: terra 11 file (muro di fondo a ~6,1 m), erba 9 file, outdoor (cemento) 12 file, indoor 10 file + fascia + 7 file del secondo anello (due livelli, come un palazzetto). La sala indoor ora è 96 × 60 × 20 m (prima 112 × 72 × 20) con vetrata più in alto (10,2–16,2 m), quattro file di strisce luminose sul soffitto e sette capriate scure; il tabellone sta sopra la tribuna di fondo.
+- **Pubblico**: i cartoncini colorati riempiono quasi tutti i posti su **tutti** i livelli di qualità (1.400 in bassa, 2.300 in media, 3.000 in alta; prima solo 160 in bassa e niente in media/alta). Le 72 persone realistiche (scansioni 3D) stanno nelle prime file dei lati lunghi, dove le telecamere le vedono; i loro posti restano senza cartoncino. Palette dei cartoncini con colori di vestiti quotidiani (bianco, blu, jeans, grigio, bordeaux, oliva) e qualche colore acceso.
+- **Versioni per superficie**: terra = cemento caldo, muri terracotta, seggiolini crema/rosso; erba = cemento chiaro, muri verde scuro, seggiolini verdi/crema; outdoor = cemento grigio-azzurro, muri blu, seggiolini blu/azzurro/giallo/bianco; indoor = cemento antracite, muri blu notte, seggiolini blu/azzurro/oro.
+- **Vista Lontana**: la telecamera è salita di 2 m (y 15 → 17, punto guardato 0,5 → 1,0) per guardare sopra il bordo alto della tribuna dietro di sé: prima le teste dell'ultima fila spuntavano sul bordo basso del fotogramma. Il campo e i giocatori restano grandi uguali. L'inquadratura replay «Venue dall'alto» ora passa più in alto (13,5–15,5 m, raggio 33 m) sopra bandiere e tribune.
+- **Non più caricati**: i 14 modelli `stands/*.glb`, `arena/arena-stands.glb` e `stadium/seats-sf-arena.glb` restano in `public/models/` e in `assets/CREDITS.md` ma non vengono più caricati in partita (la venue è tutta in codice); il tabellone e le torri faro restano.
+- **Verifiche** (Playwright headless 1280×720, dev server 127.0.0.1:5173):
+  - `npm test` 105 test passati, `npm run typecheck` e `npm run build` puliti.
+  - Schermate guardate: le 4 venue nella vista Lontana, Media, Vicina, POV; qualità bassa, media e alta; replay «Venue dall'alto» e «Dagli spalti»; `?stadio=0` senza errori. Nessun errore in pagina.
+  - Prestazioni misurate (`renderer.info`, qualità media, per fotogramma): outdoor 141 chiamate / 1,33 M triangoli; terra 157 / 1,52 M; erba 159 / 1,74 M; indoor 168 / 1,45 M; terra in qualità bassa 95 / 0,68 M, in alta 183 / 1,67 M. Simili a prima (quando si caricavano le tribune Sketchfab) e con l'arena più piena.
 
 ## Arredo a bordo campo (22/12, nono blocco)
 

@@ -74,11 +74,11 @@ export function applyReplayCamera(camera: THREE.PerspectiveCamera, shot: ReplayS
   }
   switch (shot) {
     case 'venue': {
-      // Slow crane/orbit high above the stands, showing the whole venue and the court.
+      // Slow crane/orbit above the stands, showing the whole venue and the court (above flags and roofs).
       const a = -2.35 + u * 0.55;
-      const r = 31;
-      camera.position.set(-1.5 + Math.cos(a) * r, 12.5 - u * 2.5, Math.sin(a) * r);
-      camera.lookAt(-1 + at.ball.x * 0.12, 0.6, at.ball.z * 0.3);
+      const r = 33;
+      camera.position.set(-1.5 + Math.cos(a) * r, 15.5 - u * 2, Math.sin(a) * r);
+      camera.lookAt(-1 + at.ball.x * 0.12, 0.8, at.ball.z * 0.3);
       break;
     }
     case 'court': {

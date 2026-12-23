@@ -32,15 +32,15 @@ Le posizioni e le ottiche sono in `RENDER.views` (`src/config.ts`), il codice in
 
 | Tasto | Vista | Da dove guarda | Ottica | Riferimento |
 |---|---|---|---|---|
-| `1` | **Lontana** | (−45; 15; 0), guarda (−4; 0,5; 0) | fov 16,5° | Monte Carlo: teleobiettivo alto e lontano, si vede tutto il circolo, giocatori piccoli (~15% dell'altezza) |
+| `1` | **Lontana** | (−45; 17; 0), guarda (−4; 1,0; 0) | fov 16,5° | Monte Carlo: teleobiettivo alto e lontano, si vede tutto il circolo, giocatori piccoli (~15% dell'altezza); l'altezza 17 guarda sopra la tribuna dietro la telecamera |
 | `2` | **Media** | (−24; 7,5; 0), guarda (−4; 0; 0) | fov 36° | è la vecchia «Lontana», invariata |
 | `3` | **Vicina** | 3,3 m dietro il giocatore, 2,05 m d'altezza, un filo spostata di lato; guarda 7,5 m davanti a lui | fov 46° | Madrid 2025 court-level: il giocatore è grande (~60–75% del fotogramma), si vede il campo dalla sua parte |
 | `4` | **POV occhi** | occhi del giocatore (1,62 m), 0,27 m davanti al corpo; guarda la pallina e il campo avversario | fov 62° | invariata |
 
 - **Lontana e Media sono fisse**: non seguono il giocatore, come le telecamere TV.
 - **Vicina e POV seguono il giocatore** in avanti/indietro e di lato (prima seguivano solo il lato). Avanzando verso la rete la telecamera si avvicina con te.
-- **Replay** (`R` o dopo ogni punto): quattro inquadrature invariate (venue dall'alto, campo dal lato rete, bassa dietro il giocatore, dagli spalti). L'inquadratura «bassa dietro il giocatore» ora parte dalla posizione reale del giocatore.
-- **Per far entrare le viste lontane**: la sala indoor è stata ingrandita (112 × 72 m, 20 m d'altezza) e il piano del terreno portato a 130 × 84 m. La vista da −45 m sta dentro la sala e non tocca le tribune vicine (le gradinate dietro la linea di fondo sono sotto il bordo inferiore del fotogramma).
+- **Replay** (`R` o dopo ogni punto): quattro inquadrature (venue dall'alto, campo dal lato rete, bassa dietro il giocatore, dagli spalti). L'inquadratura «bassa dietro il giocatore» parte dalla posizione reale del giocatore; «Venue dall'alto» ora passa più in alto (13,5–15,5 m) sopra bandiere e tribune.
+- **Per far entrare la vista lontana**: la sala indoor è 96 × 60 m, 20 m d'altezza, e il piano del terreno è 130 × 84 m. La vista da −45 m sta dentro la sala e guarda sopra la tribuna dietro di sé (le gradinate sono tutte sotto il bordo inferiore del fotogramma).
 
 ## Prove fatte
 

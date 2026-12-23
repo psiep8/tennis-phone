@@ -159,35 +159,15 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
     const j = Math.floor(rnd() * (i + 1));
     [PLAN[i], PLAN[j]] = [PLAN[j]!, PLAN[i]!];
   }
-  // Spread the audience over EVERY stand piece: shuffle the slots inside each piece, then hand out slots
-  // round-robin, so even the smallest piece gets spectators and the big stands get the most.
-  const byPiece = new Map<string, Slot[]>();
-  for (const s of slots) {
-    const arr = byPiece.get(s.piece);
-    if (arr) arr.push(s);
-    else byPiece.set(s.piece, [s]);
-  }
-  const pools: Slot[][] = [];
-  for (const arr of byPiece.values()) {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      [arr[i], arr[j]] = [arr[j]!, arr[i]!];
-    }
-    pools.push(arr.reverse()); // pop() takes from the front of the shuffled list
-  }
-  const chosen: Slot[] = [];
-  let more = true;
-  while (more && chosen.length < PLAN.length) {
-    more = false;
-    for (const pool of pools) {
-      if (chosen.length >= PLAN.length) break;
-      const s = pool.pop();
-      if (s) {
-        chosen.push(s);
-        more = true;
-      }
-    }
-  }
+  // Real scans stand in the front rows where the cameras see them: lowest steps first with a little jitter,
+  // so the 3D people sit among the first rows instead of hiding high in the stand. Their seats get no card.
+  const keyed = slots
+    .filter((s) => !s.taken)
+    // rank 0: straights beside the court, 1: the stand behind the far camera, 2: corners.
+    .map((slot) => ({ slot, key: slot.y + rnd() * 0.55, corner: slot.piece.includes('c') ? 2 : slot.piece.endsWith('b') ? 1 : 0 }))
+    .sort((a, b) => a.corner - b.corner || a.key - b.key);
+  const chosen = keyed.slice(0, Math.min(PLAN.length, keyed.length)).map((k) => k.slot);
+  for (const s of chosen) s.taken = true;
   const byKind: Record<Kind, Slot[]> = {} as Record<Kind, Slot[]>;
   for (const kind of ['sophia', 'nathan', ...staticIds] as Kind[]) byKind[kind] = [];
   chosen.forEach((slot, i) => {
