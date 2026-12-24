@@ -6,6 +6,7 @@ import { strokeSide } from '../sim/stroke.ts';
 import { contactTarget, ease } from './anim.ts';
 import { mixFrames, sampleStroke, type ClipSet, type Frame } from './mocapClips.ts';
 import { aimArm, twoHands, twoHandsAim } from './mocapArm.ts';
+import type { AimTarget } from './retarget.ts';
 
 const MIX = 0.12; // cross-fade between states (s)
 const PREP_START = 0.7; // start the preparation when the ball is closer than this (s)
@@ -24,9 +25,8 @@ export type MocapRequest = {
   swingT: number; serveT: number; incoming: boolean; stroke: StrokeName;
   ball: { x: number; y: number; z: number };
 };
-/** A1: mira di contatto in spazio personaggio (x avanti, y su, z destra, metri). target null = solo mano sinistra sul manico. */
-export type AimInfo = { target: [number, number, number] | null; w: number; twoHand: boolean };
-export type MocapResult = { frame: Frame | null; blend: number; aim?: AimInfo; clip?: string };
+// A1: `aim` è la mira di contatto in spazio personaggio (x avanti, y su, z destra, metri), tipo AimTarget di retarget.ts.
+export type MocapResult = { frame: Frame | null; blend: number; aim?: AimTarget; clip?: string };
 export type MocapDriver = { update(req: MocapRequest): MocapResult };
 
 export async function loadStrokes(url: string): Promise<ClipSet | null> {
@@ -138,7 +138,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
       }
 
       let frame: Frame | null = null;
-      let aim: AimInfo | undefined;
+      let aim: AimTarget | undefined;
       if (mode === 'swing' && clip) {
         frame = sampleStroke(set, clip, fromImpact);
         if (r.stroke === 'forehandSlice' || r.stroke === 'backhandSlice') frame = sliceTweak(frame, fromImpact);

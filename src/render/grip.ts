@@ -1,7 +1,7 @@
 // A1 — impugnatura e racchetta: geometria pura (nessun three.js) di manico, socket e dita.
 // Sistema di riferimento della mano (modello "hands.glb", vedi tools/hands/build_hands.py):
 //   origine = articolazione del polso, +Y verso le dita, +Z normale del palmo, +X verso il pollice (destra).
-// Per la mano sinistra X è specchiato (pollice a -X). Unita' in metri, mano normalizzata lunga 0.19 m.
+// Per la mano sinistra X è specchiato (pollice a -X). Unità in metri, mano normalizzata lunga 0.19 m.
 // Il manico (raggio 1.75 cm, circonferenza ~11 cm) attraversa il palmo in diagonale: il tappo sporge dal lato
 // mignolo contro il tallone della mano, il fusto esce fra pollice e indice. Il punto di presa (8 cm sopra il
 // tappo) è il centro del socket: lì si aggancia la racchetta (origine del GLB racchetta = punto di presa).
@@ -19,7 +19,6 @@ export const RACKET_REACH = 0.42; // punto di presa -> centro del piatto corde
 export const HAND_LENGTH = 0.19; // polso -> punta del medio della mano normalizzata
 export const HAND_SCALE = 0.74; // lunghezza della mano / lunghezza dell'avambraccio (proporzione reale)
 export const LEFT_HANDLE_OFFSET = 0.045; // due mani: palmo sinistro 4.5 cm sopra il destro, sul manico
-export const LEFT_BEVEL_TWO_HAND = 6; // due mani: mano sinistra sopra il bevel 6 (doc A1)
 
 // Manico nel riferimento della mano destra: c = punto di presa, h = asse verso la testa della racchetta.
 export const HANDLE: Record<HandSide, { c: V3; h: V3 }> = {
@@ -34,7 +33,7 @@ export const GRIP_BEVEL: Record<GripName, number> = {
   eastern: 3,
   semiWestern: 4,
   easternBackhand: 1,
-  twoHandBack: 2, // destra continental; la sinistra sta sopra (LEFT_BEVEL_TWO_HAND)
+  twoHandBack: 2, // destra continental; la sinistra sta 4.5 cm più in alto sul manico (LEFT_HANDLE_OFFSET)
 };
 
 /** Impugnatura per un colpo: si cambia in preparazione (doc A1). */

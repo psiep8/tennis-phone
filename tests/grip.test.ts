@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import {
-  GRIP_BEVEL, GRIP_POSE, HANDLE, HANDLE_R, HAND_JOINTS, LEFT_BEVEL_TWO_HAND, LEFT_HANDLE_OFFSET, RACKET_REACH,
+  GRIP_BEVEL, GRIP_POSE, HANDLE, HANDLE_R, HAND_JOINTS, LEFT_HANDLE_OFFSET, RACKET_REACH,
   buttPoint, cross, curledFinger, dot, gripFor, handleDistance, handlePoint, norm, racketQuat, restJoint, socketBasis, sub, type FingerName, type GripName,
 } from '../src/render/grip.ts';
 import { createRetargeter } from '../src/render/retarget.ts';
@@ -43,7 +43,6 @@ test('A1 impugnature: bevel per colpo, racchetta ruotata attorno al manico, pres
   );
   for (const s of ['serve', 'smash', 'volleyFh', 'volleyBh', 'forehandSlice', 'backhandSlice', 'recover'] as const) assert.equal(gripFor(s), 'continental', s);
   assert.deepEqual(GRIP_BEVEL, { continental: 2, eastern: 3, semiWestern: 4, easternBackhand: 1, twoHandBack: 2 });
-  assert.equal(LEFT_BEVEL_TWO_HAND, 6, 'due mani: la sinistra sta sopra il bevel 6');
   assert.ok(LEFT_HANDLE_OFFSET > 0.03 && LEFT_HANDLE_OFFSET < 0.06, 'mano sinistra sopra la destra sul manico');
   for (const g of Object.keys(GRIP_BEVEL) as GripName[]) {
     const q = racketQuat(g);

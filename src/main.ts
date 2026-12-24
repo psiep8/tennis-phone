@@ -42,7 +42,7 @@ import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, type Fee
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
-import { loadCharacter, saveCharacter, RACKET_COLORS, CHARACTER_MODELS, modelOf } from './character/character.ts';
+import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
 import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type MenuCommand } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
@@ -131,7 +131,7 @@ const playerModel = modelOf(profile);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerModel.file}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
-  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, tint: CHARACTER_MODELS.find((m) => m.file === 'opponent.glb')?.skin, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined }),
   naturePromise,

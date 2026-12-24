@@ -1,15 +1,17 @@
 // A1 — mani articolate (GLB "hands.glb", CC BY 4.0 Rogue Developer, vedi assets/CREDITS.md) agganciate allo scheletro
 // dei personaggi. Le ossa delle dita (wrist/hand/dita) vengono messe sotto RightHand/LeftHand del personaggio; le mesh
-// skin si aggiungono alla SCENA con bind identita' (skin = osso.matrixWorld * IBM * vertice). Il socket del manico
-// (gripSocketR/L) è figlio dell'osso del palmo: la racchetta si aggancia lì, non al polso.
+// skin hanno bind identità (skin = osso.matrixWorld * IBM * vertice) e vanno aggiunte alla scena dal chiamante
+// (scene.add(hands.root)). Il socket del manico (gripSocketR/L) è figlio dell'osso del palmo: la racchetta si aggancia
+// lì, non al polso.
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { gltfLoader } from './gltf.ts';
 import { HANDLE, HAND_LENGTH, HAND_SCALE, gripRotations, racketQuat, socketBasis, type GripName, type HandSide } from './grip.ts';
+import type { HandRig } from './retarget.ts';
 
 export type HandPose = 'grip' | 'open';
 export type HandsInfo = {
-  root: THREE.Group; // mesh skin delle mani (nella scena, non sotto il personaggio)
+  root: THREE.Group; // mesh skin delle mani: da aggiungere alla scena con scene.add(hands.root)
   socket: Record<HandSide, THREE.Object3D>; // gripSocketR / gripSocketL (figli di hand_R / hand_L)
   /** Aggancia la racchetta al socket destro: origine nel punto di presa, bevel dell'impugnatura attorno all'asse. */
   holdRacket(racket: THREE.Object3D, grip: GripName): void;
@@ -17,19 +19,22 @@ export type HandsInfo = {
   setGrip(grip: GripName): void;
   /** Chiude le dita attorno al manico ('grip') o le lascia aperte ('open'). */
   setPose(side: HandSide, pose: HandPose): void;
-  /** Dati della mano per il retarget: asse del manico a riposo, frame mano->modello; km = unità modello per metro di mano, mw = unità modello per metro nel mondo (racchetta). */
-  rest: { axisR: THREE.Vector3; quatR: THREE.Quaternion; quatL: THREE.Quaternion; k: number; km: number; mw: number };
+  /** Dati della mano per il retarget (retarget.ts): asse del manico a riposo, frame mano->modello, scale. */
+  rest: HandRig;
 };
 
 const TEMPLATE = 'models/characters/hands.glb';
 let template: Promise<THREE.Group> | null = null;
 
 /** Carica una sola volta il GLB delle mani (rest pose, frame canonico). */
-export function loadHandsTemplate(url = TEMPLATE): Promise<THREE.Group> {
+function loadHandsTemplate(): Promise<THREE.Group> {
   if (!template) {
-    template = gltfLoader().loadAsync(url).then((g) => {
+    template = gltfLoader().loadAsync(TEMPLATE).then((g) => {
       g.scene.updateMatrixWorld(true);
       return g.scene;
+    }).catch((e) => {
+      template = null; // un errore di rete non resta in cache per sempre
+      throw e;
     });
   }
   return template;
@@ -56,8 +61,7 @@ function handWeights(mesh: THREE.SkinnedMesh, names: Set<string>): Float32Array 
 }
 
 /** Toglie dal personaggio le vecchie mani (triangoli con peso medio sulle ossa Hand > 0.6): restano i polsi. */
-export function stripOldHands(model: THREE.Object3D): number {
-  let removed = 0;
+function stripOldHands(model: THREE.Object3D): void {
   const names = new Set(['LeftHand', 'RightHand']);
   model.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
@@ -69,12 +73,13 @@ export function stripOldHands(model: THREE.Object3D): number {
     const kept: number[] = [];
     for (let t = 0; t < src.length; t += 3) {
       const a = src[t]!, b = src[t + 1]!, d = src[t + 2]!;
-      if ((hw[a]! + hw[b]! + hw[d]!) / 3 > 0.6) removed++;
-      else kept.push(a, b, d);
+      if ((hw[a]! + hw[b]! + hw[d]!) / 3 <= 0.6) kept.push(a, b, d);
     }
-    if (kept.length !== src.length) mesh.geometry.setIndex(kept.length > 65535 ? new THREE.Uint32BufferAttribute(kept, 1) : new THREE.Uint16BufferAttribute(kept, 1));
+    if (kept.length !== src.length) {
+      // Stesso tipo di indice del file originale (Uint16 o Uint32): i valori restano quelli di prima.
+      mesh.geometry.setIndex(new THREE.BufferAttribute(src instanceof Uint32Array ? new Uint32Array(kept) : new Uint16Array(kept), 1));
+    }
   });
-  return removed;
 }
 
 // Direzione delle dita nella posa a riposo: dal polso verso la parte più lontana della vecchia mano (spazio mondo).
@@ -107,14 +112,14 @@ function fingersDir(model: THREE.Object3D, joint: THREE.Vector3, side: 'Left' | 
 export type AttachOptions = {
   scale: number; // scala radice del personaggio (metri / unità modello)
   tint?: number; // colore pelle (moltiplica la texture della mano)
-  strip?: boolean; // togli le vecchie mani dal personaggio (default true)
 };
 
 /**
- * Aggancia le due mani al personaggio in posa a riposo. `scene` riceve le mesh skin (bind identita', mondo = ossa),
- * `model` è la scena GLB del personaggio (già dentro il suo holder). Va chiamata prima di animare.
+ * Aggancia le due mani al personaggio in posa a riposo e toglie le vecchie mani del GLB. `model` è la scena GLB
+ * del personaggio (già dentro il suo holder). Va chiamata prima di animare; le mesh delle mani vanno aggiunte alla
+ * scena dal chiamante (scene.add(hands.root)) e tolte insieme al personaggio quando non serve più.
  */
-export async function attachHands(scene: THREE.Object3D, model: THREE.Object3D, opts: AttachOptions): Promise<HandsInfo> {
+export async function attachHands(model: THREE.Object3D, opts: AttachOptions): Promise<HandsInfo> {
   const tpl = await loadHandsTemplate();
   const clone = skeletonClone(tpl);
   const all: Record<string, THREE.Object3D> = {};
@@ -129,10 +134,9 @@ export async function attachHands(scene: THREE.Object3D, model: THREE.Object3D, 
 
   const root = new THREE.Group();
   root.name = 'Hands';
-  scene.add(root);
 
   const socket = {} as Record<HandSide, THREE.Object3D>;
-  const rest = { axisR: new THREE.Vector3(0, 1, 0), quatR: new THREE.Quaternion(), quatL: new THREE.Quaternion(), k: 1, km: 1, mw: 1 };
+  const rest: HandRig = { axisR: new THREE.Vector3(0, 1, 0), quatR: new THREE.Quaternion(), quatL: new THREE.Quaternion(), km: 1, mw: 1 };
   let k = 1;
 
   for (const side of ['R', 'L'] as HandSide[]) {
@@ -184,7 +188,6 @@ export async function attachHands(scene: THREE.Object3D, model: THREE.Object3D, 
       rest.axisR.set(H.h.x, H.h.y, H.h.z).applyQuaternion(qMapModel).normalize();
     } else rest.quatL.copy(qMapModel);
   }
-  rest.k = k;
   rest.km = k / opts.scale;
   rest.mw = 1 / opts.scale; // unità modello per metro nel mondo (la racchetta è in metri veri)
 
@@ -223,7 +226,7 @@ export async function attachHands(scene: THREE.Object3D, model: THREE.Object3D, 
   };
   setPose('R', 'grip');
   setPose('L', 'open');
-  if (opts.strip !== false) stripOldHands(model);
+  stripOldHands(model);
 
   let racketRef: THREE.Object3D | null = null;
   const setGrip = (grip: GripName): void => {
@@ -238,6 +241,7 @@ export async function attachHands(scene: THREE.Object3D, model: THREE.Object3D, 
     setPose,
     setGrip,
     holdRacket(racket, grip) {
+      if (racketRef && racketRef !== racket) racketRef.removeFromParent(); // una racchetta sola per volta
       racketRef = racket;
       socket.R.add(racket);
       racket.position.set(0, 0, 0);

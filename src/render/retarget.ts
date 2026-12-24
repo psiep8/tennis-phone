@@ -7,11 +7,10 @@ import { HANDLE, LEFT_HANDLE_OFFSET, RACKET_REACH } from './grip.ts';
 const V = THREE.Vector3;
 type Q = THREE.Quaternion;
 type Side = 'Left' | 'Right';
-const PALM = 0.075; // wrist -> middle of the palm (m)
 
 // Mani articolate (hands.ts): frame mano -> modello a riposo, scala (unità modello per metro di mano), raggi.
 export type HandRig = { axisR: THREE.Vector3; quatR: THREE.Quaternion; quatL: THREE.Quaternion; km: number; mw: number };
-/** Miraggio in spazio modello (unità del modello): centro del piatto sul bersaglio, mano sinistra sul manico. */
+/** Mira in spazio modello (unità del modello): target null = nessuna mira alla racchetta; twoHand = mano sinistra sul manico. */
 export type AimTarget = { target: [number, number, number] | null; w: number; twoHand: boolean };
 const NAMES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'head_end',
   ...(['Left', 'Right'] as Side[]).flatMap((s) => ['Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase'].map((n) => s + n))];
@@ -19,13 +18,8 @@ const NAMES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'head_end'
 export type Retargeter = {
   /** ankleRest: ankle height of the source skeleton when standing (m); aim: mira di contatto (A1). */
   apply(frame: Frame, opts?: { ankleRest?: number; travel?: boolean; aim?: AimTarget }): void;
-  /** Right wrist position and racket shaft direction in the model's local space, after apply(). */
-  racket(): { grip: THREE.Vector3; dir: THREE.Vector3 };
   /** Mani articolate: l'asse del manico sostituisce la direzione avambraccio->mano e abilita la mira rig-space. */
   setHands(h: HandRig): void;
-  /** Dopo apply(): centro del piatto corde e socket del manico (spazio mondo). */
-  head(): THREE.Vector3;
-  socket(side: Side): THREE.Vector3;
 };
 
 // IK a due ossa: gomito dalla parte di `pole`, polso il più vicino possibile a `want` (spazio modello).
@@ -81,8 +75,6 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
   const pelvisRest = basis(dir('Hips', 'Spine'), dir('RightUpLeg', 'LeftUpLeg'));
   const chestRest = basis(dir('Spine', 'neck'), dir('RightArm', 'LeftArm'));
   const rigLeg = len('LeftUpLeg', 'LeftLeg') + len('LeftLeg', 'LeftFoot');
-  const racketGrip = new V();
-  const racketDir = new V(0, 1, 0);
   let hand: HandRig | null = null;
   // Ossa del palmo nel frame mano: il polso è in 0, l'osso hand sta a 7.1 cm, il socket (presa) è in c.
   const hR = HANDLE.R.h, cR = HANDLE.R.c, hL = HANDLE.L.h, cL = HANDLE.L.c;
@@ -109,20 +101,6 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
   // --- A1: mira nello spazio del rig (ossa vere, proporzioni del personaggio) ---
   const posM = (n: string): THREE.Vector3 => model.worldToLocal(bones[n]!.getWorldPosition(new V()));
   const frameOf = (d: THREE.Quaternion, side: Side): THREE.Quaternion => d.clone().multiply(side === 'Right' ? hand!.quatR : hand!.quatL); // frame mano -> modello
-  const socketModel = (side: Side): THREE.Vector3 => {
-    const d = delta.get(bones[`${side}Hand`]) ?? new THREE.Quaternion();
-    const f = frameOf(d, side);
-    const c = side === 'Right' ? cR : cL;
-    const j = side === 'Right' ? jR : jL;
-    return posM(`${side}Hand`).addScaledVector(new V(j.x + c.x, j.y + c.y, j.z + c.z).applyQuaternion(f), hand!.km);
-  };
-  const headModel = (): THREE.Vector3 => {
-    const d = delta.get(bones.RightHand) ?? new THREE.Quaternion();
-    const f = frameOf(d, 'Right');
-    const reach = new V(hR.x, hR.y, hR.z).applyQuaternion(f).multiplyScalar(RACKET_REACH * hand!.mw);
-    return socketModel('Right').add(reach);
-  };
-
   function aim(a: AimTarget): void {
     if (!hand) return;
     const km = hand.km;
@@ -257,23 +235,10 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
       bones.Hips.position.copy(hips.applyMatrix4(toHipsLocal));
 
       model.updateWorldMatrix(true, true);
-      // Grip in the model's own space: butt end in the palm, shaft along the hand/racket direction.
-      racketDir.copy(frame.rTip ? d('rWrist', 'rTip') : d('rElbow', 'rWrist'));
-      racketGrip.copy(model.worldToLocal(bones.RightHand.getWorldPosition(new V())));
-      racketGrip.addScaledVector(racketDir, PALM); // the handle sits in the palm, past the wrist
       if (opts.aim && hand) aim(opts.aim);
     },
-    racket: () => ({ grip: racketGrip, dir: racketDir }),
     setHands(h) {
       hand = h;
-    },
-    head() {
-      const p = headModel();
-      return model.localToWorld(p);
-    },
-    socket(side) {
-      const p = socketModel(side);
-      return model.localToWorld(p);
     },
   };
 

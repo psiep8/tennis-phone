@@ -30,8 +30,9 @@ const root = new THREE.Group();
 root.scale.setScalar(scale);
 root.add(model);
 scene.add(root);
-const hands = await attachHands(scene, model, { scale }); // A1: mani articolate e socket del manico
-rig.setHands({ axisR: hands.rest.axisR, quatR: hands.rest.quatR, quatL: hands.rest.quatL, km: hands.rest.km, mw: hands.rest.mw });
+const hands = await attachHands(model, { scale }); // A1: mani articolate e socket del manico
+scene.add(hands.root);
+rig.setHands(hands.rest);
 const racket = await loadRacket('models/rackets/racket-vinish.glb');
 hands.holdRacket(racket, 'continental');
 

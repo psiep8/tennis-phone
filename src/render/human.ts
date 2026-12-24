@@ -6,12 +6,11 @@ import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './a
 import { loadRacket } from './racket.ts';
 import { attachHands, type HandsInfo } from './hands.ts';
 import type { GripName } from './grip.ts';
-import { createRetargeter } from './retarget.ts';
-import type { AimInfo } from './mocapPlayer.ts';
+import { createRetargeter, type AimTarget } from './retarget.ts';
 import type { Frame } from './mocapClips.ts';
 
 export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string; tint?: number };
-export type FrameOptions = { grip?: GripName; aim?: AimInfo };
+export type FrameOptions = { grip?: GripName; aim?: AimTarget };
 export type Human = {
   root: THREE.Group;
   /** pose procedurali (senza mocap); grip = impugnatura della mano destra. */
@@ -111,8 +110,9 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   scene.add(root);
 
   // A1: mani articolate sul personaggio (le vecchie mani del GLB vengono tolte), socket del manico nel palmo.
-  const hands = await attachHands(scene, model, { scale, tint: opts.tint });
-  rig.setHands({ axisR: hands.rest.axisR, quatR: hands.rest.quatR, quatL: hands.rest.quatL, km: hands.rest.km, mw: hands.rest.mw });
+  const hands = await attachHands(model, { scale, tint: opts.tint });
+  scene.add(hands.root);
+  rig.setHands(hands.rest);
 
   // Real racket GLB only (no racket drawn by code): its origin is the grip point, +Y along the shaft.
   let racket: THREE.Group | null = null;
@@ -156,13 +156,13 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   };
 
   // Aim canonical character metres -> model space (unità modello).
-  const modelAim = (aim?: AimInfo): { target: [number, number, number] | null; w: number; twoHand: boolean } | undefined => {
+  const modelAim = (aim?: AimTarget): AimTarget | undefined => {
     if (!aim) return undefined;
     if (!aim.target) return { target: null, w: aim.w, twoHand: aim.twoHand };
     const t = toM(new THREE.Vector3(aim.target[0], aim.target[1], aim.target[2])).multiplyScalar(1 / scale);
     return { target: [t.x, t.y, t.z], w: aim.w, twoHand: aim.twoHand };
   };
-  function setFrame(frame: Frame, grip: GripName = 'continental', aim?: AimInfo): void {
+  function setFrame(frame: Frame, grip: GripName = 'continental', aim?: AimTarget): void {
     rig.apply(frame, { travel: false, aim: modelAim(aim) });
     hands.setGrip(grip);
     hands.setPose('R', 'grip');

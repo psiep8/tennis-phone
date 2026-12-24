@@ -56,7 +56,9 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
           }
         });
         // A1: real hands in the creator preview too (old hand triangles removed, racket in the palm socket).
-        const hands = await attachHands(scene, inner, { scale: s, tint });
+        // The hands root is added to the scene only while its model is shown (see set()), so a cached or losing
+        // model never leaves a pair of hands behind.
+        const hands = await attachHands(inner, { scale: s, tint });
         return { wrap, hands };
       });
       cache.set(file, p);
@@ -91,9 +93,13 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
     void loadModel(file, model.skin).then(
       (cached) => {
         if (my !== seq) return; // a newer choice won the race
-        if (current) current.wrap.removeFromParent();
+        if (current) {
+          current.wrap.removeFromParent();
+          current.hands.root.removeFromParent();
+        }
         current = cached;
         holder.add(cached.wrap);
+        scene.add(cached.hands.root);
         putRacket(c);
       },
       () => {
