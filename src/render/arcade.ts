@@ -1,10 +1,11 @@
 // Brick arcade of the "Arena antica": a ring of round arches behind the tall sides of the octagonal bowl
-// (invented architecture, no real monument). One mesh for the brick wall (procedural brick texture, one
-// tile per 1.6 m) and one for the stone deck and cornice that fills the concourse behind the back wall.
+// (invented architecture, no real monument). One mesh for the brick wall (PBR brick photo from pbr.ts, or
+// the drawn bricks when the photo is missing) and one for the stone deck and cornice (concrete photo).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loop } from './bowlPlan.ts';
 import { box, quad, type Pts } from './bowlSweep.ts';
+import { boxUV, pbrMaterial, PBR_TILES, type PbrLibrary } from './pbr.ts';
 import type { VenueSpec } from './venues/types.ts';
 
 const DEPTH = 0.75; // arcade wall thickness (m)
@@ -92,7 +93,7 @@ function bayGeometry(w: number, h: number): THREE.BufferGeometry {
 }
 
 /** Add the brick arcade, the stone deck and the cornice. `outerOff` = back wall offset, `wallTop` = its top. */
-export function addArcade(court: THREE.Group, spec: VenueSpec, outerOff: number, wallTop: number): void {
+export function addArcade(court: THREE.Group, spec: VenueSpec, outerOff: number, wallTop: number, lib: PbrLibrary = {}): void {
   const off = outerOff + GAP;
   const H = wallTop + RISE;
   const es = loop(spec.plan, off).filter((e) => e.side !== 'near');
@@ -122,7 +123,17 @@ export function addArcade(court: THREE.Group, spec: VenueSpec, outerOff: number,
   const merged = mergeGeometries(geos);
   for (const g of geos) g.dispose();
   if (merged) {
-    const brick = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95, metalness: 0 }));
+    let mat: THREE.MeshStandardMaterial;
+    if (lib.brick) {
+      // ExtrudeGeometry UVs are in metres: scale them to tiles of the photo.
+      const uv = merged.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / PBR_TILES.brick, uv.getY(i) / PBR_TILES.brick);
+      uv.needsUpdate = true;
+      mat = pbrMaterial(lib, 'brick', { color: 0xffffff, roughness: 0.93, gain: 1.2 });
+    } else {
+      mat = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95, metalness: 0 });
+    }
+    const brick = new THREE.Mesh(merged, mat);
     brick.name = 'arena-arcade';
     brick.castShadow = false;
     brick.receiveShadow = true;
@@ -131,8 +142,9 @@ export function addArcade(court: THREE.Group, spec: VenueSpec, outerOff: number,
   if (stone.length > 0) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(stone, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(boxUV(stone, PBR_TILES.concrete), 2));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: STONE, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(g, pbrMaterial(lib, 'concrete', { color: STONE, roughness: 0.9, side: THREE.DoubleSide, gain: 1.35 }));
     m.name = 'arena-arcade-stone';
     m.receiveShadow = true;
     court.add(m);

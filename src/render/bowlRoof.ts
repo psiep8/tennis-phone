@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { ovalPoint, type E } from './bowlPlan.ts';
 import { box, quad, type Pts } from './bowlSweep.ts';
+import { pbrMaterial, type PbrLibrary } from './pbr.ts';
 
 const TH0 = 0.6; // first angle of the roof (rad): the left long side runs from 0.85 to 2.1
 const TH1 = 2.38; // last angle
@@ -62,9 +63,9 @@ export function cantileverRoof(out: Pts, outerOff: number, topY: number): void {
   }
 }
 
-/** Roof colour material of the bowl roofs. */
-export function roofMaterial(color: number): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.22, side: THREE.DoubleSide });
+/** Roof material of the bowl roofs: painted corrugated metal photo tinted with the venue roof colour. */
+export function roofMaterial(color: number, lib: PbrLibrary = {}): THREE.MeshStandardMaterial {
+  return pbrMaterial(lib, 'metal', { color, roughness: 0.68, metalness: 0.3, side: THREE.DoubleSide, gain: 1.5 });
 }
 
 // Pitched canopy: front eave over the first row, ridge above the back half, back eave behind the back wall.

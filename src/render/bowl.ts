@@ -11,6 +11,7 @@ import { addBanners } from './ads.ts';
 import { addFlags } from './flags.ts';
 import { addTierRail } from './rails.ts';
 import { seatGeometry } from './seat.ts';
+import { boxUV, pbrMaterial, PBR_TILES, type PbrLibrary } from './pbr.ts';
 import type { SideName, VenueSpec } from './venues/types.ts';
 
 export type Slot = { x: number; y: number; z: number; face: number; piece: string; row: number; taken?: boolean };
@@ -65,10 +66,11 @@ function planTiers(spec: VenueSpec, fascia: number, setback: number): Record<Sid
   return out;
 }
 
-function addMesh(court: THREE.Group, pts: Pts, mat: THREE.Material, name: string, receive = true): THREE.Mesh | null {
+function addMesh(court: THREE.Group, pts: Pts, mat: THREE.Material, name: string, receive = true, tile = 0): THREE.Mesh | null {
   if (pts.length === 0) return null;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  if (tile > 0) g.setAttribute('uv', new THREE.BufferAttribute(boxUV(pts, tile), 2)); // PBR photos (pbr.ts)
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat);
   m.name = name;
@@ -77,8 +79,8 @@ function addMesh(court: THREE.Group, pts: Pts, mat: THREE.Material, name: string
   return m;
 }
 
-/** Build the stands of one venue and return every seat as a spectator slot. */
-export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
+/** Build the stands of one venue and return every seat as a spectator slot. `lib` = PBR photos (flat colours when empty). */
+export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary = {}): BowlResult {
   const st = spec.style;
   const plan = spec.plan;
   const fascia = st.fascia ?? 1.6;
@@ -272,8 +274,19 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
     }
   }
 
-  addMesh(court, steps, new THREE.MeshStandardMaterial({ color: st.concrete, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }), 'bowl-steps');
-  addMesh(court, walls, new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.wall.material), roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), 'bowl-walls');
+  addMesh(court, steps, pbrMaterial(lib, 'concrete', { color: st.concrete, roughness: 0.94, side: THREE.DoubleSide, gain: 1.45 }), 'bowl-steps', true, PBR_TILES.concrete);
+  // Walls: painted concrete in the modern venues, exposed terracotta brick in the Arena antica (wallTexture).
+  const wallKind = st.wallTexture ?? 'concrete';
+  const wallCol = new THREE.Color(spec.wall.material);
+  if (wallKind === 'brick') wallCol.lerp(new THREE.Color(0xffffff), 0.55); // the brick photo is already red
+  addMesh(
+    court,
+    walls,
+    pbrMaterial(lib, wallKind, { color: wallCol, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide, gain: wallKind === 'brick' ? 1.25 : 1.7 }),
+    'bowl-walls',
+    true,
+    PBR_TILES[wallKind],
+  );
   addMesh(court, steel, new THREE.MeshStandardMaterial({ color: st.rail, roughness: 0.32, metalness: 0.72, side: THREE.DoubleSide }), 'bowl-rails', false);
   if (glass.length > 0) {
     const gm = addMesh(
@@ -287,7 +300,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
   }
 
   if (benches.length > 0) {
-    addMesh(court, benches, new THREE.MeshStandardMaterial({ color: st.benchColor ?? st.seats[0]![0], roughness: 0.88, metalness: 0 }), 'bowl-benches');
+    addMesh(court, benches, pbrMaterial(lib, 'concrete', { color: st.benchColor ?? st.seats[0]![0], roughness: 0.9, gain: 1.35 }), 'bowl-benches', true, PBR_TILES.concrete);
   }
 
   // Seats: one instanced mesh of molded shells, colour picked by weight with a small brightness variation.
@@ -344,7 +357,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
       if (e) gableCanopy(roofPts, e, L.base + L.rows * TREAD, L.top, L.y);
     }
   }
-  addMesh(court, roofPts, roofMaterial(st.roof ?? 0x9aa7b4), 'bowl-roof', false);
+  addMesh(court, roofPts, roofMaterial(st.roof ?? 0x9aa7b4, lib), 'bowl-roof', false, PBR_TILES.metal);
 
   addBanners(court, spec, spec.wall.height);
   addFlags(court, spec, Math.max(outerFar, outerZ), topY + WALL_UP, rnd);

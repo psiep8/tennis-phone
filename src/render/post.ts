@@ -16,7 +16,9 @@ export function createPost(stage: Stage): Post {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   // Light bloom: only very bright pixels (ceiling strips, white lines, sun highlights) glow a little.
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 0.86);
+  // With the HDRI skies (sky.ts) the frame is linear HDR before OutputPass tone mapping, so the threshold is
+  // just above 1 and the strength stays low: the sun in the sky photo must not wash out the stands.
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.45, 1.0);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   let on = false;

@@ -282,6 +282,7 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
     new THREE.PlaneGeometry(160, 110),
     new THREE.MeshStandardMaterial({ color: pal.ground, roughness: 1 }),
   );
+  ground.name = 'court-ground'; // gets the concrete photo in the two cement venues (pbr.ts, dressApron)
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   ground.receiveShadow = true;

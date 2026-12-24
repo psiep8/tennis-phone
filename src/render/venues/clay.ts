@@ -14,6 +14,7 @@ export const CLAY: VenueSpec = {
   landmarks: ['arcade', 'trees', 'umbrellas'],
   style: {
     concrete: 0xd6c3a8, // travertine steps
+    wallTexture: 'brick', // terracotta brick walls and arcade
     rail: 0x3d332a, // dark iron railings
     bench: true,
     benchColor: 0xb98f6c, // warm stone benches, darker than the steps so they read

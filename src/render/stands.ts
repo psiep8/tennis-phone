@@ -15,6 +15,7 @@ import { addClubhouse, addHedges } from './club.ts';
 import { addFlipBoard } from './flipboard.ts';
 import { addPalace } from './palace.ts';
 import { addCubeScreen, addLedRing, addTunnel } from './palaceGear.ts';
+import { loadPbr } from './pbr.ts';
 
 export type { Slot } from './bowl.ts';
 export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean; fans?: number[]; bench?: boolean };
@@ -91,12 +92,13 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   const lm = spec.landmarks;
   const loader = gltfLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
-  const [scoreboard, tower] = await Promise.all([
+  const [scoreboard, tower, pbr] = await Promise.all([
     lm.includes('scoreboard') ? load(SCOREBOARD_FILE) : Promise.resolve(null),
     lm.includes('floodlights') ? load(TOWER_FILE) : Promise.resolve(null),
+    loadPbr(base), // concrete, brick and metal photos (pbr.ts); empty when offline -> flat colours
   ]);
 
-  const bowl = buildBowl(court, spec);
+  const bowl = buildBowl(court, spec, pbr);
   // Scoreboard above the far end stand (behind the far baseline), facing the court.
   if (lm.includes('scoreboard')) placeScoreboard(court, scoreboard, bowl.outer.x + 1.0, bowl.topY + 1.5, 0, -Math.PI / 2, true);
   // Big screen on top of the far end stand of the oval bowl.
@@ -105,7 +107,7 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('floodlights')) placeTowers(court, tower, bowl.towers);
   // Arena antica (terra): brick arcade behind the tall sides, cypresses and pines, deck umbrellas.
   const arena = { outerOff: bowl.outerOff, wallTop: bowl.wallTop };
-  if (lm.includes('arcade')) addArcade(court, spec, bowl.outerOff, bowl.wallTop);
+  if (lm.includes('arcade')) addArcade(court, spec, bowl.outerOff, bowl.wallTop, pbr);
   if (lm.includes('trees')) addGarden(court, spec, arena);
   if (lm.includes('umbrellas')) addUmbrellas(court, spec, arena);
   // Club del giardino (erba): club house with the clock tower, corner hedges, manual flip-board scoreboard.

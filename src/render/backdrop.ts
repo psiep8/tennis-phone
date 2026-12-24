@@ -214,7 +214,10 @@ function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: numb
   parent.add(w);
 }
 
-export async function dressBackdrop(scene: THREE.Scene, base: string, surface: SurfaceName): Promise<void> {
+export async function dressBackdrop(scene: THREE.Scene, base: string, surface: SurfaceName, sky: Promise<boolean> = Promise.resolve(false)): Promise<void> {
+  // With the HDRI sky (sky.ts) the photo is the sky: the painted dome, the sun/moon discs and the soft cloud
+  // sprites are only the offline fallback.
+  const hasSky = await sky;
   const loader = gltfLoader();
   const load = (file: string) => loader.loadAsync(`${base}models/backdrop/${file}`).catch(() => null);
   const group = new THREE.Group();
@@ -224,9 +227,11 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
   if (surface === 'hard') {
     // Evening at the Grande catino: dusk sky with a warm horizon, dark ground and a ring of lit city blocks.
     const [city] = await Promise.all([load('city-night.glb')]);
-    scene.fog = new THREE.Fog(0x27395e, 80, 230);
-    scene.background = new THREE.Color(0x27395e);
-    group.add(skyDome(0x0b1634, 0x2c406e, 0xe0986a));
+    if (!hasSky) {
+      scene.fog = new THREE.Fog(0x27395e, 80, 230);
+      scene.background = new THREE.Color(0x27395e);
+      group.add(skyDome(0x0b1634, 0x2c406e, 0xe0986a));
+    }
     group.add(groundDisc(0x1e3a32, 420, -0.15));
     // Footprint of the city block model at 50 m height: the scale keeps every block inside 44 m,
     // so the ring (r 104..136 m) stays clear of the bowl (back wall ~35 m) and of the replay orbit (r 66 m).
@@ -243,10 +248,12 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     // Sunset over the hills: warm hazy ridges all around, big far peaks, a small village and trees,
     // a few peach clouds and a low sun disc in the +x sky (same side as the key light).
     const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
-    scene.fog = new THREE.Fog(0xf0b07c, 58, 215);
-    scene.background = new THREE.Color(0xf0b07c);
-    group.add(skyDome(0x6f6fa8, 0xd98a76, 0xf6b988));
-    group.add(disc(0xffe6bc, 15, [322, 152, 168]));
+    if (!hasSky) {
+      scene.fog = new THREE.Fog(0xf0b07c, 58, 215);
+      scene.background = new THREE.Color(0xf0b07c);
+      group.add(skyDome(0x6f6fa8, 0xd98a76, 0xf6b988));
+      group.add(disc(0xffe6bc, 15, [322, 152, 168]));
+    }
     for (let i = 0; i < 13; i++) {
       const a = (i / 13) * Math.PI * 2 + 0.15;
       const r = 118 + rnd() * 20;
@@ -262,13 +269,15 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     // Tree belt right behind the stands (inner ring) and a lower sparse outer ring for depth.
     treeBelt(group, tree, rnd, 38, 0xd8b89a, 36, 33, 4.8, 7.4);
     treeBelt(group, tree, rnd, 14, 0xcaa88c, 46, 42, 4.0, 5.6);
-    softClouds(group, rnd, 9, 0xffd9bd, 0.9, 78, 118, 200, 270, 95, 160);
+    if (!hasSky) softClouds(group, rnd, 9, 0xffd9bd, 0.9, 78, 118, 200, 270, 95, 160);
   } else if (surface === 'grass') {
     // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.
     const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
-    scene.fog = new THREE.Fog(0x9cc4e8, 58, 225);
-    scene.background = new THREE.Color(0x9cc4e8);
-    group.add(skyDome(0x2f6fc4, 0x7db4e8, 0xb9d8f2));
+    if (!hasSky) {
+      scene.fog = new THREE.Fog(0x9cc4e8, 58, 225);
+      scene.background = new THREE.Color(0x9cc4e8);
+      group.add(skyDome(0x2f6fc4, 0x7db4e8, 0xb9d8f2));
+    }
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2 + 0.1;
       const r = 120 + rnd() * 20;
@@ -284,16 +293,18 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     // Tree belt behind the club house and the corner hedges (inner ring) and a lower sparse outer ring for depth.
     treeBelt(group, tree, rnd, 38, 0xe8f0dc, 44, 39, 4.8, 7.4);
     treeBelt(group, tree, rnd, 14, 0xd6e6c6, 54, 48, 4.0, 5.6);
-    softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
+    if (!hasSky) softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
   } else {
     // Indoor, night: dark blue sky with a moon and a ring of lit city buildings seen through the hall's
     // glazed near wall.
     const [city] = await Promise.all([load('city-night.glb')]);
-    scene.fog = new THREE.Fog(0x0a0f1c, 55, 220);
-    scene.background = new THREE.Color(0x080c16);
+    if (!hasSky) {
+      scene.fog = new THREE.Fog(0x0a0f1c, 55, 220);
+      scene.background = new THREE.Color(0x080c16);
+      group.add(skyDome(0x04060d, 0x0a1226, 0x1c2848));
+      group.add(disc(0xe8eefc, 9, [-180, 150, -210]));
+    }
     group.add(groundDisc(0x0c1220, 320, -0.05));
-    group.add(skyDome(0x04060d, 0x0a1226, 0x1c2848));
-    group.add(disc(0xe8eefc, 9, [-180, 150, -210]));
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + 0.2;
       const r = 54 + rnd() * 12;

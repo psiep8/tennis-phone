@@ -44,6 +44,7 @@ export type Style = {
   flags: number[];
   fascia?: number; // wall height between two tiers (m)
   setback?: number; // concourse depth between two tiers (m)
+  wallTexture?: 'concrete' | 'brick'; // back and side walls: painted concrete photo (default) or exposed brick
   led?: boolean; // ad boards are LED panels (dot matrix and glow at night)
   glassRail?: boolean; // glass balustrades with steel handrails on the tier fronts
   bench?: boolean; // stone benches along the rows instead of plastic seats

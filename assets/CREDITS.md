@@ -210,6 +210,20 @@ File generati da `tools/mocap/build_clips.py` con `tools/mocap/bvh.py` (codice n
 | `public/mocap/gait.json` (camminata e corsetta indietro e laterale) | `walkBack`, `jogBack`, `walkRight`, `walkLeft`, `jogLeft`, `jogRight` | **100STYLE** di Ian Mason — https://ianxmason.github.io/100style/ ; cicli BVH ritagliati in **rcssmonitor-web** — https://github.com/hidehisaakiyama/rcssmonitor-web (`src/view/render3d/figures/models/`) | **CC BY 4.0** | Cita Ian Mason, 100STYLE. Da `rcssmonitor-web` sono presi solo i file BVH: il suo codice è GPL-3.0 e non è stato copiato |
 | `public/mocap/gait.json` (camminata, corsa, scatto in avanti, attesa) | `walkFwd`, `jogFwd`, `sprintFwd`, `idle` | **Universal Animation Library** di Quaternius — https://quaternius.com/packs/universalanimationlibrary.html ; copia glTF https://github.com/J-Ponzo/gltf-universal-animation-library (`AnimationLibrary_Godot_Standard.gltf`) | **CC0 1.0** | Nessun obbligo di attribuzione (citato per cortesia) |
 
+## Cieli HDRI e materiali PBR (24/12, tappa S4 §3.5)
+
+Tutti **CC0 1.0** (nessun obbligo di attribuzione, citati per cortesia). Cieli in `public/sky/` (Radiance `.hdr` equirettangolari), texture in `public/textures/` (WebP 1024 px ricavati dai JPG 1K originali).
+
+| File in gioco | Cosa | Fonte | Licenza |
+| --- | --- | --- | --- |
+| `public/sky/dusk.hdr` (1K) | Cielo crepuscolare del Grande catino | **Poly Haven** — Qwantani Dusk 2 (Pure Sky), https://polyhaven.com/a/qwantani_dusk_2_puresky | CC0 1.0 |
+| `public/sky/sunset.hdr` (2K) | Cielo al tramonto dell'Arena antica | **Poly Haven** — Belfast Sunset (Pure Sky), https://polyhaven.com/a/belfast_sunset_puresky | CC0 1.0 |
+| `public/sky/day.hdr` (2K) | Cielo sereno del Club del giardino | **Poly Haven** — Kloofendal 43d Clear (Pure Sky), https://polyhaven.com/a/kloofendal_43d_clear_puresky | CC0 1.0 |
+| `public/sky/night.hdr` (1K) | Cielo notturno lunare del Palazzetto | **Poly Haven** — Qwantani Moonrise (Pure Sky), https://polyhaven.com/a/qwantani_moonrise_puresky | CC0 1.0 |
+| `public/textures/concrete-color.webp`, `-normal.webp`, `-rough.webp` | Cemento: gradoni, muri, panche di pietra, grembiule dei due cementi | **ambientCG** — Concrete034 (1K-JPG), https://ambientcg.com/view?id=Concrete034 | CC0 1.0 |
+| `public/textures/brick-color.webp`, `-normal.webp`, `-rough.webp` | Mattoni: muri e arcate dell'Arena antica | **Poly Haven** — Red Brick 03, https://polyhaven.com/a/red_brick_03 | CC0 1.0 |
+| `public/textures/metal-color.webp`, `-normal.webp`, `-rough.webp` | Lamiera grecata: pensilina del Grande catino e tettoie del Club del giardino | **Poly Haven** — Corrugated Iron, https://polyhaven.com/a/corrugated_iron | CC0 1.0 |
+
 ## Audio
 
 Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 33 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, mormorio del pubblico e tre applausi. Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.

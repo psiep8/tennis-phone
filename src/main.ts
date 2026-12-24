@@ -19,6 +19,8 @@ import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
 import { venueFor } from './render/venues/index.ts';
 import { applyVenue } from './render/venue.ts';
+import { dressSky } from './render/sky.ts';
+import { dressApron, loadPbr } from './render/pbr.ts';
 import { dressBackdrop } from './render/backdrop.ts';
 import { dressCourtside } from './render/courtside.ts';
 import { chairFor } from './render/courtsideKit.ts';
@@ -95,8 +97,12 @@ const chair = chairFor(surface, query.get('sedia'));
 const stadiumOn = query.get('stadio') !== '0';
 // Real grass tufts and clay soil models for the grass and clay courts (CC BY 4.0, see assets/CREDITS.md).
 const naturePromise = dressNature(court, base, surface);
+// Sky and materials (MD 3.5): the HDRI photo is the visible sky and the image-based light; PBR textures dress
+// the bowl (stands.ts loads the same library once) and the concrete apron round the court.
+const skyPromise = dressSky(stage, base, surface);
+const pbrPromise = loadPbr(base).then((lib) => dressApron(court, lib, surface));
 // Distant scenery (hills, mountains, village, night city; CC BY 4.0) so non-cement venues never float in the void.
-const backdropPromise = dressBackdrop(stage.scene, base, surface);
+const backdropPromise = dressBackdrop(stage.scene, base, surface, skyPromise);
 // Courtside dressing: benches, umbrellas, planters, TV camera, ball kids and neutral boards (Sketchfab CC BY 4.0).
 const courtsidePromise = dressCourtside(court, base, surface);
 // Realistic human models (Renderpeople and others, see assets/CREDITS.md). Same skeleton and poses for both players.
@@ -113,6 +119,7 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   naturePromise,
   backdropPromise,
   courtsidePromise,
+  pbrPromise,
 ]);
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes, colors: venueView.fans, bench: venueView.bench })
