@@ -24,7 +24,9 @@ export type MocapRequest = {
   swingT: number; serveT: number; incoming: boolean; stroke: StrokeName;
   ball: { x: number; y: number; z: number };
 };
-export type MocapResult = { frame: Frame | null; blend: number };
+/** A1: mira di contatto in spazio personaggio (x avanti, y su, z destra, metri). target null = solo mano sinistra sul manico. */
+export type AimInfo = { target: [number, number, number] | null; w: number; twoHand: boolean };
+export type MocapResult = { frame: Frame | null; blend: number; aim?: AimInfo; clip?: string };
 export type MocapDriver = { update(req: MocapRequest): MocapResult };
 
 export async function loadStrokes(url: string): Promise<ClipSet | null> {
@@ -136,6 +138,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
       }
 
       let frame: Frame | null = null;
+      let aim: AimInfo | undefined;
       if (mode === 'swing' && clip) {
         frame = sampleStroke(set, clip, fromImpact);
         if (r.stroke === 'forehandSlice' || r.stroke === 'backhandSlice') frame = sliceTweak(frame, fromImpact);
@@ -145,6 +148,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
           if (r.stroke === 'serve') {
             // launchServe() puts the serve contact at 0.3 m in front, SERVE.hitHeight high, on the centre line.
             aimTip(frame, [0.3, SERVE.hitHeight, 0], w, 0.35);
+            aim = { target: [0.3, SERVE.hitHeight, 0], w, twoHand: false };
           } else {
             const side = strokeSide(r.stroke, bz);
             const ct = contactTarget(side, r.ball.y, bz);
@@ -152,14 +156,21 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
             if (r.stroke === 'smash') ct.y = Math.max(ct.y, Math.min(r.ball.y, 2.35));
             if (r.stroke === 'backhand2') twoHandsAim(frame, [ct.x, ct.y, ct.z], w);
             else aimTip(frame, [ct.x, ct.y, ct.z], w, 0.35);
+            aim = { target: [ct.x, ct.y, ct.z], w, twoHand: r.stroke === 'backhand2' };
           }
         }
         // Inside the aim window twoHandsAim already puts the left hand on the handle (or as close as it reaches,
         // for a ball too high for the left arm): twoHands would pull the racket head off the ball there.
-        if (r.stroke === 'backhand2' && Math.abs(fromImpact) >= 0.1) twoHands(frame);
+        if (r.stroke === 'backhand2' && Math.abs(fromImpact) >= 0.1) {
+          twoHands(frame);
+          aim = { target: null, w: 0, twoHand: true };
+        }
       } else if (mode === 'prep' && clip) {
         frame = sampleStroke(set, clip, Math.max(prepFrom, -BEFORE[clip]));
-        if (clip === 'backhand2') twoHands(frame);
+        if (clip === 'backhand2') {
+          twoHands(frame);
+          aim = { target: null, w: 0, twoHand: true };
+        }
       } else if (mode === 'serve' && clip) {
         const e = ease(Math.min(Math.max(r.serveT / 0.7, 0), 1));
         frame = sampleStroke(set, 'serve', -1.4 + 0.9 * e);
@@ -176,7 +187,7 @@ export function createMocapDriver(set: ClipSet): MocapDriver {
         if (enterT < 0) enterT = r.t;
         exitT = -1;
         lastFrame = frame;
-        return { frame, blend: Math.min(Math.max((r.t - enterT) / MIX, 0), 1) };
+        return { frame, blend: Math.min(Math.max((r.t - enterT) / MIX, 0), 1), aim, clip: mode === 'swing' || mode === 'prep' || mode === 'serve' ? clip : undefined };
       }
       if (enterT >= 0 && exitT < 0) exitT = r.t;
       return { frame: null, blend: exitT >= 0 ? Math.min(Math.max((r.t - exitT) / MIX, 0), 1) : 1 };

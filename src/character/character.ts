@@ -1,7 +1,8 @@
 // F10 — character creator data (pure TS, no DOM): real Grab3D CC0 player models, racket colours,
 // key navigation rows and the short text saved in localStorage. Real bodies and clothes, no mannequin.
 export type Sex = 'uomo' | 'donna';
-export type CharacterModel = { id: string; label: string; sex: Sex; file: string }; // file under public/models/
+// skin: tinta della mano articolata (A1, moltiplica la texture della mano per avvicinarla alla carnagione del modello).
+export type CharacterModel = { id: string; label: string; sex: Sex; file: string; skin?: number }; // file under public/models/
 export type Character = { model: number; racket: number };
 export type CharacterRowId = 'sex' | 'model' | 'racket';
 export type CharacterRow = { id: CharacterRowId; label: string; value: string };
@@ -10,7 +11,7 @@ export type CharacterRow = { id: CharacterRowId; label: string; value: string };
 export const CHARACTER_MODELS: readonly CharacterModel[] = [
   { id: 'teen', label: 'Teenager', sex: 'uomo', file: 'player.glb' },
   { id: 'tee', label: 'Uomo in maglietta', sex: 'uomo', file: 'characters/man-in-tshirt.glb' },
-  { id: 'boxer', label: 'Pugile', sex: 'uomo', file: 'characters/boxer.glb' },
+  { id: 'boxer', label: 'Pugile', sex: 'uomo', file: 'characters/boxer.glb', skin: 0x8f6347 },
   { id: 'athlete', label: 'Atleta', sex: 'donna', file: 'opponent.glb' },
   { id: 'teen-girl', label: 'Ragazza in felpa', sex: 'donna', file: 'characters/teen-girl.glb' },
   { id: 'sweater', label: 'Donna in maglione', sex: 'donna', file: 'characters/woman-in-sweater.glb' },

@@ -27,7 +27,6 @@ export const RACKETS: RacketModel[] = [
   { id: 'sf-jakob', name: 'Sketchfab – Tennis Racquet (Jakob Henerey)', file: 'racket-sf-jakob.glb' },
   { id: 'sf-turtlemode', name: 'Sketchfab – Tennis racket (turtlemode)', file: 'racket-sf-turtlemode.glb' },
   { id: 'sf-bull', name: 'Sketchfab – Racket (Bull)', file: 'racket-sf-bull.glb' },
-  { id: 'procedurale', name: 'Rachetta procedurale', file: '' },
 ];
 
 const GRIP = 0.08; // the palm grips 8 cm above the butt, so the head centre lands near the pose's sweet spot (0.42 m)

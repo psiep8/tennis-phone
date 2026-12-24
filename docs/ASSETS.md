@@ -21,8 +21,8 @@ Predefinite scelte guardando i modelli in anteprima (anteprima del 22/12): palli
 
 Esempio: `http://127.0.0.1:5173/?racchetta=sf-olifta&avversaria=sf-zoinks&palla=sf-arman&sedia=sketchfab`
 
-ID delle racchette giocabili (13): `grab3d`, `mint`, `mint-cartoon`, `vinish`, `3dassets`, `polypizza`, `sf-olifta` (Sketchfab, 38,5k triangoli), `sf-yanez`, `sf-zoinks`, `sf-rhcreations`, `sf-jakob`, `sf-turtlemode`, `sf-bull`, più `procedurale` (quella fatta in codice).
-Se un file non si carica, il gioco usa automaticamente la racchetta o la pallina procedurale.
+ID delle racchette giocabili (13, tutte GLB reali): `grab3d`, `mint`, `mint-cartoon`, `vinish`, `3dassets`, `polypizza`, `sf-olifta` (Sketchfab, 38,5k triangoli), `sf-yanez`, `sf-zoinks`, `sf-rhcreations`, `sf-jakob`, `sf-turtlemode`, `sf-bull`. Dalla tappa A1 non esiste più una racchetta disegnata dal codice: un id sconosciuto ripiega su `sf-yanez`.
+Se un file non si carica, il gioco usa automaticamente la racchetta reale predefinita o la pallina procedurale.
 Il colore scelto nel creatore Personaggio tinge il telaio delle racchette elencate in `RACKET_TINT` (`src/render/racket.ts`): `sf-yanez`, `vinish`, `sf-turtlemode`, `sf-olifta`; le altre tengono i colori del modello. Anche l'anteprima del creatore usa la racchetta GLB reale.
 
 ## File importati e non ancora usati in partita

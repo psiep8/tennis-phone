@@ -22,6 +22,12 @@ Tutti i modelli qui sotto sono stati ricompressi nella dieta S4 (24/12): meshopt
 | Universal Base Characters [Standard] (2 corpi FullBody Superhero uomo/donna + 8 acconciature, glTF/FBX, 128 MB) | Quaternius — https://quaternius.itch.io/universal-base-characters (pagina: https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | Scaricato il 24/12 e scartato: stile cartoon; nella versione Standard gratis ci sono solo 2 corpi in mutande, senza Regular/Teen e senza vestiti; scheletro stile Unreal (`root`, `pelvis`, `upperarm_l`, ...) diverso dalle 24 ossa del gioco; 14–15 mila triangoli per corpo più texture 1–4 MB l'una. Nessun file è stato copiato in `public/models` né nel progetto. |
 | Mens Tennis Uniforms Set1 e Womens Tennis Uniforms Set1 (Paradoox Studio / paradoox-fashion, 16,5k e 19k poligoni, GLTF/FBX/BLEND, texture 4K) | CGTrader — https://www.cgtrader.com/free-3d-models/character/clothing/mens-tennis-uniforms-set1 e https://www.cgtrader.com/free-3d-models/character/clothing/womens-tennis-uniforms-set1 | **Royalty Free License (no AI)** — non open source | Valutati il 24/12 e non usati: licenza CGTrader Royalty Free (non CC0/CC BY, non si può ridistribuire il modello), download solo con account CGTrader (il sito blocca gli scaricatori automatici), e sono vestiti **statici senza scheletro**: per metterli su un personaggio servirebbe Blender per agganciarli alle 24 ossa e nascondere i vestiti già dipinti nel corpo Grab3D. Nessun file è stato scaricato né copiato nel progetto. |
 
+## Mani articolate (A1, 24/12)
+
+| File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
+| --- | --- | --- | --- | --- |
+| `public/models/characters/hands.glb` | Female Hand Pair Rigged (All-Quad PBR) | Rogue Developer — https://sketchfab.com/3d-models/female-hand-pair-rigged-all-quad-pbr-38194bb6ddf842d58c9f3d3894ca5fc3 | **CC BY 4.0** — "Female Hand Pair Rigged (All-Quad PBR)" by Rogue Developer | Coppia di mani (destra e sinistra) con scheletro delle dita delle mani, 89 KB, ricavata con `tools/hands/build_hands.py`: normalizzata (mano lunga 0,19 m dal polso alla punta del medio), posa di presa cotta nelle ossa delle dita (dita chiuse attorno a un manico di 3,5 cm), texture WebP ridotte. In gioco le mani si agganciano agli ossi `RightHand`/`LeftHand` dei 6 personaggi (`src/render/hands.ts`) e stringono il manico della racchetta GLB; i vecchi poligoni delle mani dei personaggi non vengono disegnati. |
+
 ## Palline da tennis
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
@@ -32,7 +38,7 @@ Tutti i modelli qui sotto sono stati ricompressi nella dieta S4 (24/12): meshopt
 
 ## Racchette
 
-Tutte le racchette giocabili sono state normalizzate fuori dal gioco (impugnatura a y = 0, lunghezza 0,685 m, piatto corde lungo Z) e ricompresse in WebP 1024; in gioco l'impugnatura sta nel palmo e il centro della testa cade sul punto di contatto del colpo.
+Tutte le racchette giocabili sono state normalizzate fuori dal gioco (impugnatura a y = 0, lunghezza 0,685 m, piatto corde lungo Z) e ricompresse in WebP 1024; in gioco l'impugnatura sta nel palmo della mano articolata (socket `gripSocketR/L`, tappa A1) e il centro della testa cade sul punto di contatto del colpo. Dalla tappa A1 il gioco usa solo racchette GLB reali: non c'è più una racchetta disegnata dal codice.
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Note |
 | --- | --- | --- | --- | --- |
@@ -66,7 +72,7 @@ La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
 | --- | --- | --- | --- | --- |
 | `public/models/balls/ball-sf-arman.glb` | Tennis Ball | Arman.Abgaryan — https://sketchfab.com/3d-models/8f1cbc19dc414ad89097eabe063ada88 | CC BY 4.0 | Da 1.277.630 a 25.295 triangoli, texture 512 WebP. `?palla=sf-arman` |
-| `public/models/balls/ball-sf-cecile.glb` | tennisball | Cécile Amstad — https://sketchfab.com/3d-models/83915826ee2d4fb79a6a28ee8ea4d0dc | CC BY 4.0 | 11.430 triangoli, texture WebP. **Predefinita** (`?palla=sf-cecile`) |
+| `public/models/balls/ball-sf-cecile.glb` | tennisball | Cécile Amstad — https://sketchfab.com/3d-models/83915826ee2d4fb79a6a28ee8ea4d0dc | CC BY 4.0 | 11.430 triangoli, texture WebP. **Predefinita** (`?palla=sf-cecile`). 24/12 (A1): texture ricompresse (WebP 1024, 1024 e 256 px), il file scende da 508 KB a 146 KB per lasciare spazio a `hands.glb` senza alzare il limite di peso |
 | `public/models/balls/ball-sf-tentrox.glb` | Tennis Ball | Tentrox — https://sketchfab.com/3d-models/edc344dcc65440ea97b5eae84f1957a4 | CC BY 4.0 | 1.520 triangoli, texture WebP. `?palla=sf-tentrox` |
 | `public/models/balls/ball-sf-simple.glb` | Simple Tennis Ball | photogrammetryblender3D — https://sketchfab.com/3d-models/1d1deedefdfe47e9835f0703957e576e | CC BY 4.0 | 1.600 triangoli. `?palla=sf-simple` |
 
@@ -234,6 +240,18 @@ Tutti **CC0 1.0** (nessun obbligo di attribuzione, citati per cortesia). Cieli i
 | `public/textures/concrete-color.webp`, `-normal.webp`, `-rough.webp` | Cemento: gradoni, muri, panche di pietra, grembiule dei due cementi | **ambientCG** — Concrete034 (1K-JPG), https://ambientcg.com/view?id=Concrete034 | CC0 1.0 |
 | `public/textures/brick-color.webp`, `-normal.webp`, `-rough.webp` | Mattoni: muri e arcate dell'Arena antica | **Poly Haven** — Red Brick 03, https://polyhaven.com/a/red_brick_03 | CC0 1.0 |
 | `public/textures/metal-color.webp`, `-normal.webp`, `-rough.webp` | Lamiera grecata: pensilina del Grande catino e tettoie del Club del giardino | **Poly Haven** — Corrugated Iron, https://polyhaven.com/a/corrugated_iron | CC0 1.0 |
+
+## Foto di riferimento per il confronto (A1, 24/12, solo documentazione)
+
+Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots/A1-*.png` (foto vera a sinistra, scena del gioco a destra). Il gioco non le carica: servono solo come riferimento visivo per l'impugnatura. Le foto sono ritagliate e ridimensionate a 640 × 720; le parti foto restano con la licenza indicata.
+
+| Immagine | Foto | Autore | Fonte | Licenza |
+| --- | --- | --- | --- | --- |
+| `docs/screenshots/A1-diritto.png` | Andy Murray 2010 Forehand (2) | johnwnguyen | https://commons.wikimedia.org/wiki/File:Andy_Murray_2010_Forehand_(2).jpg | **CC BY 2.0** |
+| `docs/screenshots/A1-rovescio-una-mano.png` | Alex Peya (19047661010) | Carine06 | https://commons.wikimedia.org/wiki/File:Alex_Peya_(19047661010).jpg | **CC BY-SA 2.0** |
+| `docs/screenshots/A1-rovescio-due-mani.png` | 2014 US Open (Tennis) - Tournament - Ajla Tomljanovic (14948238927) | Steven Pisano | https://commons.wikimedia.org/wiki/File:2014_US_Open_(Tennis)_-_Tournament_-_Ajla_Tomljanovic_(14948238927).jpg | **CC BY 2.0** |
+| `docs/screenshots/A1-servizio.png` | 2021 Montevideo Open (tennis) - Semifinals Diane Parry vs Ekaterine Gorgodze - 01 | NaBUru38 | https://commons.wikimedia.org/wiki/File:2021_Montevideo_Open_(tennis)_-_Semifinals_Diane_Parry_vs_Ekaterine_Gorgodze_-_01.jpg | **CC BY-SA 4.0** |
+| `docs/screenshots/A1-volee.png` | Colin Fleming volley | Carine06 | https://commons.wikimedia.org/wiki/File:Colin_Fleming_volley.jpg | **CC BY-SA 2.0** |
 
 ## Audio
 

@@ -4,16 +4,22 @@ import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './anim.ts';
 import { loadRacket } from './racket.ts';
+import { attachHands, type HandsInfo } from './hands.ts';
+import type { GripName } from './grip.ts';
 import { createRetargeter } from './retarget.ts';
+import type { AimInfo } from './mocapPlayer.ts';
 import type { Frame } from './mocapClips.ts';
 
-export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string };
+export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string; tint?: number };
+export type FrameOptions = { grip?: GripName; aim?: AimInfo };
 export type Human = {
   root: THREE.Group;
-  apply(pose: Pose, blend?: number): void;
-  applyFrame(frame: Frame, blend?: number): void;
+  /** pose procedurali (senza mocap); grip = impugnatura della mano destra. */
+  apply(pose: Pose, blend?: number, grip?: GripName): void;
+  applyFrame(frame: Frame, blend?: number, opts?: FrameOptions): void;
   /** Mix: u = 0 procedural pose, u = 1 mocap frame (used while running). */
-  applyMix(pose: Pose, frame: Frame, u: number): void;
+  applyMix(pose: Pose, frame: Frame, u: number, opts?: FrameOptions): void;
+  hands: HandsInfo;
   triangles: number;
 };
 
@@ -42,26 +48,6 @@ const qm = (lean: number, twist: number, roll: number, pitch = 0): THREE.Quatern
 const toM = (v: Vec3): THREE.Vector3 => new THREE.Vector3(-v.z, v.y, v.x); // canonical -> model frame
 const dirArm = (yaw: number, tilt: number): Vec3 => ({ x: -Math.sin(tilt) * Math.sin(yaw), y: -Math.cos(tilt), z: -Math.sin(tilt) * Math.cos(yaw) });
 const dirLeg = (hip: number, roll: number): Vec3 => ({ x: Math.sin(hip), y: -Math.cos(hip) * Math.cos(roll), z: -Math.cos(hip) * Math.sin(roll) });
-
-export function makeRacket(color: number): THREE.Group {
-  const g = new THREE.Group();
-  const frame = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1d2128, roughness: 0.85 });
-  const strings = new THREE.MeshStandardMaterial({ color: 0xf1f1f1, roughness: 0.9 });
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, sx = 1, sy = 1): void => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, 0);
-    m.scale.set(sx, sy, 1);
-    m.castShadow = true;
-    g.add(m);
-  };
-  add(new THREE.CylinderGeometry(0.017, 0.02, 0.2, 10), dark, 0, 0.03); // grip
-  add(new THREE.CylinderGeometry(0.013, 0.017, 0.14, 8), frame, 0, 0.2); // shaft
-  add(new THREE.TorusGeometry(0.13, 0.012, 8, 28), frame, 0, 0.42, 0.86, 1.18); // oval head around the sweet spot
-  for (const x of [-0.055, 0, 0.055]) add(new THREE.BoxGeometry(0.004, x === 0 ? 0.3 : 0.26, 0.004), strings, x, 0.42);
-  for (const y of [-0.08, 0, 0.08]) add(new THREE.BoxGeometry(y === 0 ? 0.22 : 0.19, 0.004, 0.004), strings, 0, 0.42 + y);
-  return g;
-}
 
 export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promise<Human> {
   const gltf = await gltfLoader().loadAsync(opts.url);
@@ -124,13 +110,23 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   root.add(model);
   scene.add(root);
 
-  let racket: THREE.Group;
-  try {
-    racket = opts.racketUrl ? await loadRacket(opts.racketUrl, opts.racket) : makeRacket(opts.racket);
-  } catch {
-    racket = makeRacket(opts.racket); // procedural fallback if the model file is missing
+  // A1: mani articolate sul personaggio (le vecchie mani del GLB vengono tolte), socket del manico nel palmo.
+  const hands = await attachHands(scene, model, { scale, tint: opts.tint });
+  rig.setHands({ axisR: hands.rest.axisR, quatR: hands.rest.quatR, quatL: hands.rest.quatL, km: hands.rest.km, mw: hands.rest.mw });
+
+  // Real racket GLB only (no racket drawn by code): its origin is the grip point, +Y along the shaft.
+  let racket: THREE.Group | null = null;
+  for (const url of [opts.racketUrl ?? 'models/rackets/racket-sf-yanez.glb', '/models/rackets/racket-sf-yanez.glb']) {
+    try {
+      racket = await loadRacket(url, opts.racket);
+      break;
+    } catch {
+      racket = null;
+    }
   }
-  model.add(racket);
+  if (!racket) throw new Error('racket model not found');
+  hands.holdRacket(racket, 'continental');
+  const racketObj: THREE.Group = racket;
 
   // Pose a bone by its world-space delta rotation D (posed world quat = D * rest world quat).
   const setBone = (name: string, dParent: THREE.Quaternion, parentRestQ: THREE.Quaternion, d: THREE.Quaternion): void => {
@@ -145,8 +141,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   const oldRacketQ = new THREE.Quaternion();
   const capture = (): void => {
     for (const b of rigBones) saved.set(b, { q: b.quaternion.clone(), p: b.position.clone() });
-    oldRacketP.copy(racket.position);
-    oldRacketQ.copy(racket.quaternion);
+    oldRacketP.copy(racketObj.position);
+    oldRacketQ.copy(racketObj.quaternion);
   };
   const blendFrom = (u: number): void => {
     for (const b of rigBones) {
@@ -155,23 +151,30 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       b.quaternion.slerpQuaternions(s.q, b.quaternion, u);
       b.position.lerpVectors(s.p, b.position, u);
     }
-    racket.position.lerpVectors(oldRacketP, racket.position, u);
-    racket.quaternion.slerpQuaternions(oldRacketQ, racket.quaternion, u);
+    racketObj.position.lerpVectors(oldRacketP, racketObj.position, u);
+    racketObj.quaternion.slerpQuaternions(oldRacketQ, racketObj.quaternion, u);
   };
 
-  function setFrame(frame: Frame): void {
-    rig.apply(frame, { travel: false });
-    const { grip, dir } = rig.racket();
-    racket.position.copy(grip);
-    racket.quaternion.setFromUnitVectors(UP, dir);
+  // Aim canonical character metres -> model space (unità modello).
+  const modelAim = (aim?: AimInfo): { target: [number, number, number] | null; w: number; twoHand: boolean } | undefined => {
+    if (!aim) return undefined;
+    if (!aim.target) return { target: null, w: aim.w, twoHand: aim.twoHand };
+    const t = toM(new THREE.Vector3(aim.target[0], aim.target[1], aim.target[2])).multiplyScalar(1 / scale);
+    return { target: [t.x, t.y, t.z], w: aim.w, twoHand: aim.twoHand };
+  };
+  function setFrame(frame: Frame, grip: GripName = 'continental', aim?: AimInfo): void {
+    rig.apply(frame, { travel: false, aim: modelAim(aim) });
+    hands.setGrip(grip);
+    hands.setPose('R', 'grip');
+    hands.setPose('L', aim?.twoHand ? 'grip' : 'open');
   }
-  function applyFrame(frame: Frame, blend = 1): void {
+  function applyFrame(frame: Frame, blend = 1, opts: FrameOptions = {}): void {
     if (blend < 1) capture();
-    setFrame(frame);
+    setFrame(frame, opts.grip, opts.aim);
     if (blend < 1) blendFrom(blend);
   }
 
-  function setPose(pose: Pose): void {
+  function setPose(pose: Pose, grip: GripName = 'continental'): void {
       for (let i = 0; i < restObjs.length; i++) restObjs[i]!.quaternion.copy(restLocal[i]!);
       const { torsoLean: L, torsoTwist: T, torsoRoll: R, headPitch: HP, headYaw: HY } = pose;
       const drop = new THREE.Vector3(0, pose.rootY, 0);
@@ -213,21 +216,17 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
         const toWrist = canonWrist.clone().sub(realElbow).normalize();
         const dFore = new THREE.Quaternion().setFromUnitVectors(arms[p].lower.dir.clone().applyQuaternion(dArm), toWrist).multiply(dArm);
         setBone(`${p}ForeArm`, dArm, restQ[`${p}Arm`], dFore);
-        setBone(`${p}Hand`, dFore, restQ[`${p}ForeArm`], dFore); // hand continues the forearm
+        // Right hand: the handle axis (rest) is swung onto the pose's racket direction, so the shaft follows the arm.
+        const dHand = p === 'Right' ? new THREE.Quaternion().setFromUnitVectors(hands.rest.axisR, u2).multiply(dFore) : dFore;
+        setBone(`${p}Hand`, dFore, restQ[`${p}ForeArm`], dHand);
         return { wrist: canonWrist, dir: u2 };
       };
-      const right = solveArm('Right', pose.armR, 1);
+      solveArm('Right', pose.armR, 1);
       solveArm('Left', pose.armL, -1);
-      // The grip sits in the palm (the wrist) and the head centre (local y = 0.42) lands on the IK sweet spot.
-      // The shaft follows the forearm and the string bed faces forward, like a real swing.
-      racket.position.copy(right.wrist);
-      const yAxis = right.dir.clone().normalize();
-      const fwd = toM(new THREE.Vector3(1, 0, 0).applyQuaternion(torsoQ));
-      const zAxis = fwd.addScaledVector(yAxis, -fwd.dot(yAxis));
-      if (zAxis.lengthSq() < 0.04) zAxis.copy(UP).addScaledVector(yAxis, -yAxis.y);
-      zAxis.normalize();
-      const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis);
-      racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+      // Racket is held in the palm socket (hands.ts): only the grip (bevel) changes with the stroke.
+      hands.setGrip(grip);
+      hands.setPose('R', 'grip');
+      hands.setPose('L', 'open');
 
       // Legs: thigh and shin follow the pose angles; the sole stays flat.
       const solveLeg = (p: 'Left' | 'Right', l: LegPose): void => {
@@ -243,24 +242,25 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       solveLeg('Right', pose.legR);
   }
 
-  function apply(pose: Pose, blend = 1): void {
+  function apply(pose: Pose, blend = 1, grip?: GripName): void {
     if (blend < 1) capture();
-    setPose(pose);
+    setPose(pose, grip);
     if (blend < 1) blendFrom(blend);
   }
 
   return {
     root,
+    hands,
     triangles,
     applyFrame,
     apply,
-    applyMix(pose, frame, u) {
-      if (u <= 0) return apply(pose, 1);
-      if (u >= 1) return applyFrame(frame, 1);
+    applyMix(pose, frame, u, opts = {}) {
+      if (u <= 0) return apply(pose, 1, opts.grip);
+      if (u >= 1) return applyFrame(frame, 1, opts);
       capture(); // previous on-screen skeleton
-      setPose(pose); // procedural target
+      setPose(pose, opts.grip); // procedural target
       capture(); // cross-fade from the procedural pose toward the mocap frame
-      setFrame(frame);
+      setFrame(frame, opts.grip, opts.aim);
       blendFrom(u);
     },
   };

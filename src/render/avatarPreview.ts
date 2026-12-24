@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { loadRacket, playerRacketFile } from './racket.ts';
+import { attachHands, type HandsInfo } from './hands.ts';
 import { RACKET_COLORS, modelOf, type Character } from '../character/character.ts';
 
 const BASE = import.meta.env.BASE_URL;
@@ -26,18 +27,19 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
 
   const holder = new THREE.Group();
   scene.add(holder);
-  const cache = new Map<string, Promise<THREE.Group>>();
+  type Cached = { wrap: THREE.Group; hands: HandsInfo };
+  const cache = new Map<string, Promise<Cached>>();
   let shownFile = '';
-  let current: THREE.Group | null = null;
+  let current: Cached | null = null;
   let racket: THREE.Group | null = null;
   let seq = 0;
   let racketSeq = 0;
 
-  /** Load a real model once and fit it (feet at y = 0, height = PREVIEW_HEIGHT). */
-  const loadModel = (file: string): Promise<THREE.Group> => {
+  /** Load a real model once, fit it (feet at y = 0, height = PREVIEW_HEIGHT) and attach the articulated hands. */
+  const loadModel = (file: string, tint?: number): Promise<Cached> => {
     let p = cache.get(file);
     if (!p) {
-      p = gltfLoader().loadAsync(`${BASE}models/${file}`).then((gltf) => {
+      p = gltfLoader().loadAsync(`${BASE}models/${file}`).then(async (gltf) => {
         const inner = gltf.scene;
         inner.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(inner);
@@ -53,7 +55,9 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
             m.castShadow = true;
           }
         });
-        return wrap;
+        // A1: real hands in the creator preview too (old hand triangles removed, racket in the palm socket).
+        const hands = await attachHands(scene, inner, { scale: s, tint });
+        return { wrap, hands };
       });
       cache.set(file, p);
     }
@@ -62,19 +66,14 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
 
   const putRacket = (c: Character): void => {
     const my = ++racketSeq;
-    const hand = holder.getObjectByName('RightHand');
-    if (!hand) return;
-    holder.updateMatrixWorld(true);
-    const p = holder.worldToLocal(hand.getWorldPosition(new THREE.Vector3()));
+    if (!current) return;
     const color = parseInt(RACKET_COLORS[c.racket]!.slice(1), 16);
     void loadRacket(`${BASE}models/rackets/${playerRacketFile()}`, color).then(
       (g) => {
-        if (my !== racketSeq) return; // a newer colour won the race
+        if (my !== racketSeq || !current) return; // a newer colour won the race
         if (racket) racket.removeFromParent();
         racket = g;
-        racket.position.copy(p);
-        racket.rotation.set(0.15, 0, -0.35);
-        holder.add(racket);
+        current.hands.holdRacket(g, 'continental');
       },
       () => {},
     );
@@ -82,18 +81,19 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
 
   const set = (c: Character): void => {
     const my = ++seq;
-    const file = modelOf(c).file;
+    const model = modelOf(c);
+    const file = model.file;
     if (file === shownFile) {
       putRacket(c);
       return;
     }
     shownFile = file;
-    void loadModel(file).then(
-      (wrap) => {
+    void loadModel(file, model.skin).then(
+      (cached) => {
         if (my !== seq) return; // a newer choice won the race
-        if (current) holder.remove(current);
-        current = wrap;
-        holder.add(wrap);
+        if (current) current.wrap.removeFromParent();
+        current = cached;
+        holder.add(cached.wrap);
         putRacket(c);
       },
       () => {

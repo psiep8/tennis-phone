@@ -17,7 +17,7 @@ In tutto 6 modelli reali × 6 colori = 36 combinazioni. La voce Sesso passa all'
 - **Stessa ossatura del gioco**: tutti e 6 i GLB hanno le stesse **24 ossa con gli stessi nomi** (`Hips`, `Spine02`, `Head`, `LeftArm`, ..., `RightHand`) e la stessa posa di riposo a A. Per questo pose procedurali, mocap, battuta, scivolate, tuffi e riavvolgimento funzionano senza cambiare il codice dell'animazione (`human.ts`, `retarget.ts`).
 - **Nuovi modelli Grab3D (CC0)**: `man-in-tshirt.glb`, `boxer.glb`, `teen-girl.glb`, `woman-in-sweater.glb`, scaricati dai file rigati di Grab3D (300.000 triangoli, texture 1–4 MB). Ridotti come i modelli già in gioco: **9.000–19.000 triangoli**, texture WebP 432 px, meshopt + quantizzazione, animazioni walk/run rimosse. Peso: 0,20–0,45 MB l'uno (sotto 6 MB per personaggio). Dettagli e fonti in `assets/CREDITS.md`.
 - **Uniformi tennis CGTrader**: valutate il 24/12 e non usate. Licenza Royalty Free (non open source), download solo con account, e sono vestiti statici senza scheletro: servirebbe Blender per agganciarli alle 24 ossa. Vedi `assets/CREDITS.md`.
-- **Racchetta vera (GLB)**: in campo e nell'anteprima si usa il modello reale `rackets/racket-sf-yanez.glb` (Sketchfab, CC BY 4.0; `?racchetta=<id>` cambia modello). Il colore scelto nel creatore tinge il telaio (`RACKET_TINT` in `src/render/racket.ts`: funziona per `sf-yanez`, `vinish`, `sf-turtlemode`, `sf-olifta`); corde, impugnatura e fodero restano come nel modello. La racchetta fatta in codice resta solo come ripiego se il file non si carica.
+- **Racchetta vera (GLB)**: in campo e nell'anteprima si usa il modello reale `rackets/racket-sf-yanez.glb` (Sketchfab, CC BY 4.0; `?racchetta=<id>` cambia modello). Il colore scelto nel creatore tinge il telaio (`RACKET_TINT` in `src/render/racket.ts`: funziona per `sf-yanez`, `vinish`, `sf-turtlemode`, `sf-olifta`); corde, impugnatura e fodero restano come nel modello. Non c'è più una racchetta disegnata dal codice: `racketFor` in `src/main.ts` usa sempre un GLB reale (se l'id chiesto non esiste, ripiega su `sf-yanez`).
 - **Universal Base Characters (Quaternius, CC0)**: valutato e non usato (stile cartoon, solo 2 corpi in mutande, nessun vestito, scheletro Unreal diverso). Vedi `assets/CREDITS.md`.
 - **Cosa si può più cambiare**: i modelli Grab3D sono corpi unici con i vestiti già dipinti; non si possono cambiare carnagione, acconciatura o singoli capi senza altri modelli reali. Per questo il creatore ora sceglie tra persone reali complete, non più 11 voci finte.
 
@@ -28,14 +28,26 @@ In tutto 6 modelli reali × 6 colori = 36 combinazioni. La voce Sesso passa all'
 - Salvataggio in `localStorage` con la chiave `tp.character`, testo compatto `modello|racchetta` (esempio `1|3` = Uomo in maglietta, racchetta verde). Valori vecchi o rotti vengono ripuliti da `sanitizeCharacter` e tornano al default (Teenager, racchetta blu).
 - Dopo «Fatto» la pagina si ricarica sul menu delle impostazioni (stesse scelte) e il personaggio nuovo è già in campo.
 
+## Impugnatura e mani articolate (A1, 24/12)
+
+- **Mani articolate**: `public/models/characters/hands.glb` (Sketchfab, Rogue Developer, CC BY 4.0; dettagli e modifiche in `assets/CREDITS.md`). `src/render/hands.ts` aggancia la mano destra e la sinistra agli ossi `RightHand`/`LeftHand` dei 6 personaggi, con i poligoni delle vecchie mani nascosti. Ogni mano è lunga 0,19 m (scalata con l'avambraccio del personaggio) e ha le dita già chiuse attorno a un manico di 3,5 cm.
+- **Socket e racchetta**: dentro ogni mano c'è un nodo vuoto `gripSocketR`/`gripSocketL` a 8 cm dal tappo del manico; la racchetta GLB si aggancia lì e ruota attorno al manico secondo il bevel (continental 2, eastern 3, semi-western 4, eastern backhand 1). `src/render/grip.ts` tiene le misure (manico 11 cm, raggio 1,75 cm, bevel, giunti delle dita, posa di presa).
+- **Impugnature per colpo**: diritto topspin semi-western; diritto piatto eastern; rovescio a una mano eastern backhand; rovescio a due mani con la destra continental e la sinistra 4,5 cm più in alto; servizio, schiacciata, volée e slice continental. Il cambio avviene durante la preparazione del colpo. In attesa la mano destra tiene il manico e la sinistra sta sulla gola (nel rovescio a due mani, fuori dal colpo, sta sul manico).
+- **Mira al contatto**: `aim()` in `src/render/retarget.ts` (IK a due ossa nello spazio del modello) porta il centro del piatto sul punto di contatto della palla e la mano sinistra sul manico. Controlli in browser: errore 2–6 mm su diritto, rovesci, volée e servizio. Sopra i 2,05 m (schiacciata in alto) o molto in basso e largo il braccio non arriva: la racchetta punta alla palla ma resta 5–20 cm corta, perché non c'è ancora IK delle gambe o del busto (tappa successiva).
+- **Anteprima**: `grip-preview.html` (`src/render/gripPreview.ts`) mostra il giocatore vero fermo al contatto con camera vicina: `?shot=forehand|backhand1|backhand2|serve|smash|volleyFh|volleyBh&cam=front|side|sideL|back|close&co=x,y,z&cl=x,y,z&fov=26&dist=3.5&off=0&hud=0`. Immagini di confronto con foto vere: `docs/screenshots/A1-*.png`.
+- **Prove**: `tests/grip.test.ts` (5 test: geometria del manico e del socket, bevel e rotazione racchetta, dita attorno al manico senza attraversarlo, manico lontano da polso e avambraccio, centro del piatto entro 1 cm dal bersaglio su tutti i colpi); `npm test` 202/202; anteprima del personaggio nel browser con le 4 anteprime (Teenager, Uomo in maglietta, Pugile, colore Rosso) senza errori; in partita il giocatore tiene la racchetta in pronto.
+
 ## File
 
 - `src/character/character.ts`: elenco modelli reali, colori racchetta, voci, ciclo, codifica/decodifica, salvataggio.
+- `src/render/grip.ts`, `src/render/hands.ts`: mani articolate, socket, bevel, impugnature.
 - `src/render/racket.ts`: elenco delle racchette reali, caricamento del GLB e ricolorazione del telaio (`loadRacket(url, colore)`).
 - `src/render/avatarPreview.ts`: anteprima 3D che ruota; carica il GLB reale scelto (in cache) e gli mette in mano la stessa racchetta GLB del gioco, col telaio del colore scelto.
 - `src/ui/creatorView.ts`: schermata TV del creatore.
 - `src/main.ts`, `src/ui/menu.ts`, `src/render/human.ts`, `src/render/player.ts`, `src/style.css`: voce di menu, apertura creatore, tasti, caricamento del modello scelto, ricarica.
 - `public/models/characters/{man-in-tshirt,boxer,teen-girl,woman-in-sweater}.glb`: nuovi modelli reali.
+- `public/models/characters/hands.glb`, `tools/hands/build_hands.py`: mani articolate e script che le ricava.
+- `grip-preview.html`, `src/render/gripPreview.ts`: pagina di anteprima dell'impugnatura.
 - Tolto il manichino procedurale (`src/render/avatar.ts` rimosso).
 
 ## Prove fatte (24/12)

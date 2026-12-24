@@ -4,6 +4,7 @@ import { gltfLoader } from './gltf.ts';
 import { sampleClip, sampleStroke, withArms, clipSeconds, type ClipSet } from './mocapClips.ts';
 import { createRetargeter } from './retarget.ts';
 import { loadRacket } from './racket.ts';
+import { attachHands } from './hands.ts';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -29,8 +30,10 @@ const root = new THREE.Group();
 root.scale.setScalar(scale);
 root.add(model);
 scene.add(root);
+const hands = await attachHands(scene, model, { scale }); // A1: mani articolate e socket del manico
+rig.setHands({ axisR: hands.rest.axisR, quatR: hands.rest.quatR, quatL: hands.rest.quatL, km: hands.rest.km, mw: hands.rest.mw });
 const racket = await loadRacket('models/rackets/racket-vinish.glb');
-model.add(racket);
+hands.holdRacket(racket, 'continental');
 
 const names = sets.flatMap((s) => Object.keys(s.clips));
 let clip = q.get('clip') ?? 'forehand';
@@ -51,9 +54,8 @@ function draw(ms: number): void {
   const frame = sampleClip(set, clip, t, !stroke);
   // ready position: captured volley waiting stance (racket in front, free hand on the throat)
   rig.apply(stroke ? frame : withArms(frame, sampleStroke(sets[0], q.get('ready') ?? 'volleyBh', -0.6)));
-  const { grip, dir } = rig.racket();
-  racket.position.copy(grip);
-  racket.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  hands.setGrip(clip === 'backhand1' ? 'easternBackhand' : clip === 'backhand2' ? 'twoHandBack' : 'continental');
+  hands.setPose('L', clip === 'backhand2' ? 'grip' : 'open');
   const dist = Number(q.get('dist') ?? 5.2);
   const angle = Number(q.get('view') ?? 45) * (Math.PI / 180);
   camera.position.set(Math.sin(angle) * dist, 1.7, Math.cos(angle) * dist);

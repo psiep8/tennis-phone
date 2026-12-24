@@ -10,9 +10,10 @@ import { poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, type RunDriver } from './mocapRun.ts';
+import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
-export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string };
+export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string; tint?: number };
 
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {
@@ -131,8 +132,11 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         t: inp.t, x: nowX, z: inp.z, facing: opts.facing, backhand: opts.backhand ?? 2,
         swingT: inp.swingT, serveT: inp.serveT, incoming: inp.incoming, stroke, ball: inp.ball,
       });
+      // A1: grip of the stroke (changed in preparation: the mocap clip names the stroke before contact).
+      const idleGrip: GripName = inp.serveT >= 0 && inp.swingT < 0 ? 'continental' : gripFor(stroke, inp.shot);
+      const clipGrip: GripName = m?.clip ? gripFor(m.clip as StrokeName, inp.shot) : idleGrip;
       if (m?.frame) {
-        human.applyFrame(m.frame, m.blend);
+        human.applyFrame(m.frame, m.blend, { aim: m.aim, grip: clipGrip });
         runEnter = 0;
         runLeave = 0;
       } else {
@@ -142,15 +146,15 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         if (r && r.moving && r.weight > 0.001) {
           runEnter = Math.min(1, runEnter + dt / MIX);
           runLeave = MIX;
-          human.applyMix(pose, r.frame, r.weight * ease(runEnter));
+          human.applyMix(pose, r.frame, r.weight * ease(runEnter), { grip: idleGrip });
         } else if (runLeave > 0) {
           const b = 1 - runLeave / MIX;
           runLeave = Math.max(0, runLeave - dt);
           runEnter = 0;
-          human.apply(pose, Math.max(m ? m.blend : 1, b));
+          human.apply(pose, Math.max(m ? m.blend : 1, b), idleGrip);
         } else {
           runEnter = 0;
-          human.apply(pose, m ? m.blend : 1);
+          human.apply(pose, m ? m.blend : 1, idleGrip);
         }
       }
     },
