@@ -33,7 +33,7 @@ export type AutoMoveState = {
   slideId: number; // incremented when a slide starts (the match drains stamina for it)
   slidFor: number; // ball flight for which the player already slid (one slide per ball)
   slipT: number; // seconds left off balance after a slip (grass)
-  cuts: number; // hard direction changes counted for the grass slips
+  cuts: number; // hard direction changes counted for the grass slips (kept across points)
 };
 
 export function newAutoMove(): AutoMoveState {
@@ -61,7 +61,6 @@ export function resetAutoMove(a: AutoMoveState): void {
   a.slideV0 = 0;
   a.slidFor = -1;
   a.slipT = 0;
-  a.cuts = 0;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -278,7 +277,8 @@ export function stepAutoMoveAll(
       }
     } else {
       const targetV = clamp(gap * 5, -maxV, maxV);
-      if (auto.slipT <= 0 && v.surface === 'grass' && targetV * auto.vz < 0 && Math.abs(auto.vz) > 0.5) {
+      // Only hard cuts count (speed above slipSpeed): every slipEvery-th one makes the player lose footing.
+      if (auto.slipT <= 0 && v.surface === 'grass' && targetV * auto.vz < 0 && Math.abs(auto.vz) > FOOTWORK.slipSpeed) {
         auto.cuts++;
         if (slipsOnCut('grass', auto.cuts, Math.abs(auto.vz))) auto.slipT = FOOTWORK.slipTime;
       }

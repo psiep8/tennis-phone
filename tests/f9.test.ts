@@ -4,7 +4,7 @@ import { DT } from '../src/sim/ball.ts';
 import { FOOTWORK, NET_SPEC, PLAYER, STAMINA } from '../src/config.ts';
 import { newMatchState, stepMatch, drainMatchEvents, type MatchInput, type MatchState } from '../src/sim/match.ts';
 import { farDistance, footOf, lateralAccel, planSlide, slipsOnCut } from '../src/sim/footwork.ts';
-import { newAutoMove, stepAutoMoveAll, type AutoMoveView } from '../src/sim/autoMove.ts';
+import { newAutoMove, resetAutoMove, stepAutoMoveAll, type AutoMoveView } from '../src/sim/autoMove.ts';
 import { solveShot } from '../src/sim/shot.ts';
 import { predictArrival } from '../src/sim/ai.ts';
 import { poseFor } from '../src/render/poses.ts';
@@ -217,6 +217,15 @@ test('F9 hard/indoor short slide only in allungo; grass never slides and starts 
   stepAutoMoveAll(gSafe, PLAYER.x, 0, 0, 0, mkView(), DT);
   assert.equal(gSafe.slipT, 0, 'the first hard cut does not slip');
   assert.equal(gSafe.cuts, 1, 'the hard cut was counted');
+  // A new point clears the slip timer but keeps the cut count: slips stay rare but can happen in a match.
+  resetAutoMove(gAuto);
+  assert.equal(gAuto.slipT, 0, 'a new point clears the slip');
+  assert.equal(gAuto.cuts, FOOTWORK.slipEvery, 'the cut count carries over to the next point');
+  // Slow direction changes are not hard cuts and do not count.
+  const gSlow = prep();
+  gSlow.vz = FOOTWORK.slipSpeed - 0.5;
+  stepAutoMoveAll(gSlow, PLAYER.x, 0, 0, 0, mkView(), DT);
+  assert.equal(gSlow.cuts, 0, 'a slow reversal is not a hard cut');
 });
 
 test('F9 two players: the second phone player (Posto 2) slides on clay too and pays stamina', () => {

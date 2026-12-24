@@ -101,8 +101,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     swing: SwingType | SwingSpec = 'topspin',
     player: Player = 0,
   ): SwingResult {
-    if (this.len === 0) return 'none';
-    if (this.len < 2) return 'pending'; // need the snapshot before the first replayed step
+    if (this.len < 2) return this.len === 0 ? 'none' : 'pending'; // need the snapshot before the first replayed step
     if (peakWallMs >= this.latestWallMs()) return 'pending';
 
     const oldest = this.at(0).wallMs;

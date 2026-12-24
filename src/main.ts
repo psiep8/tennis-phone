@@ -273,8 +273,8 @@ match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 const rewind = new MatchRewindBuffer();
 const MAX_STEPS = 12;
 
-  // Swings from the phone, with their peak on the PC clock (ms). They are judged at their peak time below.
-  // The swing is replayed from 0.13 s before the peak, so the ball can be met before the peak (aims left) or after it (aims right).
+// Swings from the phone, with their peak on the PC clock (ms). They are judged at their peak time below.
+// The swing is replayed from 0.13 s before the peak, so the ball can be met before the peak (aims left) or after it (aims right).
 const phoneSwings: LinkSwing[] = [];
 const link = createLink({
   onSwing: (sw) => phoneSwings.push(sw),
@@ -320,10 +320,10 @@ let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer s
 let lastPx = match.playerX; // previous player x and z, for footsteps
 let lastPz = match.playerZ;
 let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player mode
-// F9: slide dust and skid mark (live only): remembers where the current slide began.
-let slideFx = false;
-let slideFxX = 0;
-let slideFxZ = 0;
+// F9: slide dust and skid mark (live only) for both human players: remembers where each slide began.
+const slideFx = [false, false];
+const slideFxX = [0, 0];
+const slideFxZ = [0, 0];
 // The match waits while the TV menu or the phone-pause screen is open (menuView.open).
 let overAt = -1; // PC clock time when the end-of-match screen opens (after celebration and slow-motion replay)
 
@@ -370,7 +370,7 @@ function resetMatch(c: MenuChoices): void {
   stopReplay();
   moods = { player: 'none', ai: 'none', t: 0 };
   rallyHits = 0;
-  slideFx = false;
+  slideFx[0] = slideFx[1] = false;
   pendingSwing = false;
   pendingSwing2 = false;
   pendingLead = 0;
@@ -684,19 +684,24 @@ stage.renderer.setAnimationLoop(() => {
     stadiumView?.update(frameDt, { x: bxO, y: by, z: bz });
     ballView.update(bxO, by, bz);
     fx.update({ x: bxO, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
-    // F9: dust at the feet while sliding, then the skid mark along the slide when it ends.
+    // F9: dust at the feet while sliding, then the skid mark along the slide when it ends (both human players).
     const slidingNow = match.auto.slideT > 0;
-    if (slidingNow) {
-      if (!slideFx) {
-        slideFx = true;
-        slideFxX = match.playerX;
-        slideFxZ = match.playerZ;
+    const sliding2 = twoPlayer && match.auto2.slideT > 0;
+    const trackSlide = (side: 0 | 1, x: number, z: number, auto: typeof match.auto, sliding: boolean): void => {
+      if (sliding) {
+        if (!slideFx[side]) {
+          slideFx[side] = true;
+          slideFxX[side] = x;
+          slideFxZ[side] = z;
+        }
+        fx.slideDust(x, z, Math.sign(auto.slideV0) || 1, frameDt);
+      } else if (slideFx[side]) {
+        fx.slideMark(slideFxX[side]!, slideFxZ[side]!, x, z);
+        slideFx[side] = false;
       }
-      fx.slideDust(match.playerX, match.playerZ, Math.sign(match.auto.slideV0) || 1, frameDt);
-    } else if (slideFx) {
-      fx.slideMark(slideFxX, slideFxZ, match.playerX, match.playerZ);
-      slideFx = false;
-    }
+    };
+    trackSlide(0, match.playerX, match.playerZ, match.auto, slidingNow);
+    trackSlide(1, match.ai.x, match.ai.z, match.auto2, sliding2);
     // Bounce sound: same condition the effects use to launch the bounce debris.
     if (pb.v.y < -0.6 && ball.v.y > 0.05 && pb.p.y <= 0.45 && ball.p.y <= 0.2) audio.bounce(surface, Math.min(1.5, -pb.v.y / 9));
     playerView.update({
@@ -726,6 +731,9 @@ stage.renderer.setAnimationLoop(() => {
       incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
       mood: tiredMood(match.stamina[1], moods.ai),
       moodT,
+      // F9: the far player slides too in two-player mode; the AI never slides.
+      slide: sliding2,
+      slideDir: Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1),
       surface,
     });
     applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p });
