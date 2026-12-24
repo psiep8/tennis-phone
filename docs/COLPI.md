@@ -111,7 +111,7 @@ Valore 0–100 per entrambi i giocatori (`src/sim/stamina.ts`, costanti `STAMINA
   - **colpi a piena potenza**: potenza ≥ 0,9 → 1,5 (`drainSwing` in `hitBall`; l'IA non ha potenza);
   - **allunghi**: qualità laterale del contatto < 0,45 → 1,5 (umano e IA);
   - **scambi oltre 8 colpi**: ogni colpo dal 9° in poi → 0,6;
-  - **scivolate**: 1,2 (`drainSlide`, pronta per F9; le scivolate non ci sono ancora);
+  - **scivolate**: 1,2 (`drainSlide`; dal 24/12 usata da F9, vedi `docs/MOVIMENTO-E-VISTE.md`);
   - **superficie**: terra ×1,25, cemento/indoor ×1, erba ×0,80 su ogni costo.
 - **Recupera**: tra un punto e l'altro +15, ai cambi campo +35 (fine game con totale game dispari, in `awardPoint`), a ogni set tutto pieno; a inizio partita e dopo «Rigioca» 100. Il recupero vale per entrambi.
 - **Effetti sotto 60** (`fatigue = (60 − valore) / 60`):

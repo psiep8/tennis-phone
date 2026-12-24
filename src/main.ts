@@ -320,6 +320,10 @@ let rallyHits = 0; // hits in the current rally: drives crowd murmur and cheer s
 let lastPx = match.playerX; // previous player x and z, for footsteps
 let lastPz = match.playerZ;
 let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player mode
+// F9: slide dust and skid mark (live only): remembers where the current slide began.
+let slideFx = false;
+let slideFxX = 0;
+let slideFxZ = 0;
 // The match waits while the TV menu or the phone-pause screen is open (menuView.open).
 let overAt = -1; // PC clock time when the end-of-match screen opens (after celebration and slow-motion replay)
 
@@ -366,6 +370,7 @@ function resetMatch(c: MenuChoices): void {
   stopReplay();
   moods = { player: 'none', ai: 'none', t: 0 };
   rallyHits = 0;
+  slideFx = false;
   pendingSwing = false;
   pendingSwing2 = false;
   pendingLead = 0;
@@ -660,11 +665,11 @@ stage.renderer.setAnimationLoop(() => {
     fx.update({ x: rbxO, y: rby, z: rbz, vy: rvy, prevVy: r0.bvy, prevY: r0.by, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
     playerView.update({
       t: rt, x: L(r0.px, r1.px), z: L(r0.pz, r1.pz), swingT: r0.pSw, stroke: r0.pStroke,
-      serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0,
+      serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0, surface,
     });
     aiView.update({
       t: rt, x: L(r0.ax, r1.ax), z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
-      serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0,
+      serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0, surface,
     });
     const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
     applyReplayCamera(stage.camera, replay.shot, { playerX: L(r0.px, r1.px), playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)), venueFor(surface).overview);
@@ -679,6 +684,19 @@ stage.renderer.setAnimationLoop(() => {
     stadiumView?.update(frameDt, { x: bxO, y: by, z: bz });
     ballView.update(bxO, by, bz);
     fx.update({ x: bxO, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
+    // F9: dust at the feet while sliding, then the skid mark along the slide when it ends.
+    const slidingNow = match.auto.slideT > 0;
+    if (slidingNow) {
+      if (!slideFx) {
+        slideFx = true;
+        slideFxX = match.playerX;
+        slideFxZ = match.playerZ;
+      }
+      fx.slideDust(match.playerX, match.playerZ, Math.sign(match.auto.slideV0) || 1, frameDt);
+    } else if (slideFx) {
+      fx.slideMark(slideFxX, slideFxZ, match.playerX, match.playerZ);
+      slideFx = false;
+    }
     // Bounce sound: same condition the effects use to launch the bounce debris.
     if (pb.v.y < -0.6 && ball.v.y > 0.05 && pb.p.y <= 0.45 && ball.p.y <= 0.2) audio.bounce(surface, Math.min(1.5, -pb.v.y / 9));
     playerView.update({
@@ -692,6 +710,10 @@ stage.renderer.setAnimationLoop(() => {
       incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
       mood: tiredMood(match.stamina[0], moods.player),
       moodT,
+      // F9: slide toward a far ball (lunge pose) and surface stance (grass = low, small steps).
+      slide: slidingNow,
+      slideDir: Math.sign(match.auto.slideV0) || (match.auto.vz >= 0 ? 1 : -1),
+      surface,
     });
     aiView.update({
       t: match.t,
@@ -704,6 +726,7 @@ stage.renderer.setAnimationLoop(() => {
       incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
       mood: tiredMood(match.stamina[1], moods.ai),
       moodT,
+      surface,
     });
     applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p });
     const showAim = !menuView.open && match.holding && (match.phase === 'serveFlight' || match.phase === 'rally') && difficulty !== 'hard';

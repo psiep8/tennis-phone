@@ -1,5 +1,6 @@
 // Ball trail, bounce debris and bounce marks, different for each surface:
 // clay kicks red dust and leaves a smudge, grass throws green blades and soil, hard/indoor only pale specks.
+// F9: slides trail dust (slideDust each frame) and leave an elongated skid mark on the floor (slideMark).
 import * as THREE from 'three';
 import type { SurfaceName } from '../sim/ball.ts';
 
@@ -14,7 +15,12 @@ export type EffectsInput = {
   dt: number;
   camera: THREE.Camera;
 };
-export type EffectsView = { update(a: EffectsInput): void; setMarks(on: boolean): void };
+export type EffectsView = {
+  update(a: EffectsInput): void;
+  setMarks(on: boolean): void;
+  slideDust(x: number, z: number, dir: number, dt: number): void; // F9: dust cloud at the feet while sliding (dir = lateral slide direction)
+  slideMark(x0: number, z0: number, x1: number, z1: number): void; // F9: skid mark along the slide segment
+};
 
 const TRAIL_N = 26;
 const TRAIL_AGE = 0.24; // seconds a trail point lives
@@ -26,7 +32,7 @@ type Particle = {
   life: number; max: number; s0: number; s1: number; g: number; drag: number;
   r: number; gcol: number; b: number; alive: boolean;
 };
-type Mark = { x: number; z: number; life: number; max: number; size: number; r: number; gcol: number; b: number; alive: boolean };
+type Mark = { x: number; z: number; life: number; max: number; w: number; len: number; rot: number; r: number; gcol: number; b: number; alive: boolean };
 
 function radialTexture(inner: number, soft: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -104,7 +110,7 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
 
   // ---- Bounce marks (flat quads on the floor) ----
   const marks: Mark[] = [];
-  for (let i = 0; i < MAX_MARKS; i++) marks.push({ x: 0, z: 0, life: 0, max: 1, size: 0.3, r: 1, gcol: 1, b: 1, alive: false });
+  for (let i = 0; i < MAX_MARKS; i++) marks.push({ x: 0, z: 0, life: 0, max: 1, w: 0.3, len: 0.3, rot: 0, r: 1, gcol: 1, b: 1, alive: false });
   const mTex = radialTexture(0.95, true);
   const mGeo = new THREE.PlaneGeometry(1, 1);
   mGeo.rotateX(-Math.PI / 2);
@@ -177,12 +183,86 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
       else mark(x, z, 0.25, 1.3, 0.18 + 0.06 * k, 0.8, 0.86, 0.92);
     }
   };
-  const mark = (x: number, z: number, life: number, max: number, size: number, r: number, g: number, b: number) => {
+  const mark = (x: number, z: number, life: number, max: number, size: number, r: number, g: number, b: number, len = size, rot = 0) => {
     const mk = marks[mNext];
-    Object.assign(mk, { x, z, life, max, size, r, gcol: g, b, alive: true });
+    Object.assign(mk, { x, z, life, max, w: size, len, rot, r, gcol: g, b, alive: true });
     mMesh.setColorAt(mNext, C.setRGB(r, g, b, THREE.SRGBColorSpace));
     mColorDirty = true;
     mNext = (mNext + 1) % MAX_MARKS;
+  };
+
+  // F9: dust trail at the player's feet while sliding, different for each surface.
+  const slideDust = (x: number, z: number, dir: number, dt: number): void => {
+    const k = Math.min(1, dt * 60);
+    const j = () => rnd(-1, 1);
+    if (surface === 'clay') {
+      const n = k > 0.5 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        if (Math.random() > 0.85 * k) continue;
+        emit({
+          x: x + j() * 0.1, y: 0.04 + rnd(0, 0.05), z: z + j() * 0.1,
+          vx: j() * 0.5, vy: rnd(0.3, 1.0), vz: -dir * rnd(0.3, 1.4) + j() * 0.4,
+          life: rnd(0.5, 1.0), s0: rnd(0.1, 0.16), s1: rnd(0.3, 0.55), g: -0.7, drag: 2.2,
+          r: rnd(0.64, 0.78), gcol: rnd(0.3, 0.4), b: rnd(0.2, 0.28),
+        });
+      }
+    } else if (surface === 'grass') {
+      if (Math.random() < 0.5 * k) {
+        emit({
+          x: x + j() * 0.08, y: 0.04, z: z + j() * 0.08,
+          vx: j() * 1.2, vy: rnd(0.8, 2.0), vz: -dir * rnd(0.4, 1.2),
+          life: rnd(0.35, 0.6), s0: rnd(0.035, 0.05), s1: 0.02, g: -7.5, drag: 0.4,
+          r: rnd(0.32, 0.44), gcol: rnd(0.6, 0.72), b: rnd(0.22, 0.3),
+        });
+      }
+    } else if (Math.random() < 0.4 * k) {
+      emit({
+        x: x + j() * 0.06, y: 0.03, z: z + j() * 0.06,
+        vx: j() * 0.5, vy: rnd(0.25, 0.7), vz: -dir * rnd(0.2, 0.7),
+        life: rnd(0.25, 0.45), s0: 0.04, s1: rnd(0.09, 0.14), g: -2.6, drag: 1.8,
+        r: 0.93, gcol: 0.95, b: 0.98,
+      });
+    }
+  };
+
+  // F9: skid mark on the floor along the slide segment (clay: long red-brown smear; hard: short pale scuff).
+  const slideMark = (x0: number, z0: number, x1: number, z1: number): void => {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const L = Math.hypot(dx, dz);
+    if (L < 0.12 || L > 4) return;
+    const rot = Math.atan2(-dz, dx); // local +x of the floor quad along the slide
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    if (surface === 'clay') mark(cx, cz, 7, 7, 0.22, 0.56, 0.27, 0.19, L + 0.18, rot);
+    else if (surface === 'grass') mark(cx, cz, 4, 4, 0.15, 0.28, 0.31, 0.16, L, rot);
+    else mark(cx, cz, 1.5, 1.5, 0.11, 0.85, 0.9, 0.95, L + 0.06, rot);
+    // torn surface particles kicked up along the slide
+    const n = surface === 'clay' ? 8 : surface === 'grass' ? 5 : 3;
+    for (let i = 0; i < n; i++) {
+      const u = (i + Math.random()) / n;
+      const x = x0 + dx * u + rnd(-0.08, 0.08);
+      const z = z0 + dz * u + rnd(-0.08, 0.08);
+      if (surface === 'clay') {
+        emit({
+          x, y: 0.05, z, vx: rnd(-0.4, 0.4), vy: rnd(0.4, 1.1), vz: rnd(-0.4, 0.4),
+          life: rnd(0.5, 0.9), s0: 0.1, s1: rnd(0.28, 0.46), g: -0.8, drag: 2.3,
+          r: rnd(0.64, 0.76), gcol: rnd(0.3, 0.38), b: rnd(0.2, 0.26),
+        });
+      } else if (surface === 'grass') {
+        emit({
+          x, y: 0.04, z, vx: rnd(-1, 1), vy: rnd(0.8, 2.2), vz: rnd(-1, 1),
+          life: rnd(0.35, 0.55), s0: 0.04, s1: 0.02, g: -7.5, drag: 0.4,
+          r: 0.36, gcol: 0.66, b: 0.25,
+        });
+      } else {
+        emit({
+          x, y: 0.03, z, vx: rnd(-0.5, 0.5), vy: rnd(0.3, 0.8), vz: rnd(-0.5, 0.5),
+          life: rnd(0.25, 0.4), s0: 0.035, s1: 0.1, g: -3, drag: 1.8,
+          r: 0.93, gcol: 0.95, b: 0.98,
+        });
+      }
+    }
   };
 
   const update = (a: EffectsInput): void => {
@@ -298,9 +378,11 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
       const t = 1 - mk.life / mk.max;
       const grow = 0.75 + 0.45 * Math.min(1, t * 6);
       const fade = Math.min(1, mk.life / (mk.max * 0.3)); // shrink out at the end
-      S.set(mk.size * grow * fade, 1, mk.size * grow * fade);
+      S.set(mk.len * grow * fade, 1, mk.w * grow * fade);
       V.set(mk.x, 0.008 + i * 0.0006, mk.z);
-      M.compose(V, Q_ID, S);
+      if (mk.rot !== 0) QM.setFromAxisAngle(Y_AXIS, mk.rot);
+      else QM.copy(Q_ID);
+      M.compose(V, QM, S);
       mMesh.setMatrixAt(i, M);
       dirtyM = true;
     }
@@ -316,7 +398,11 @@ export function createEffects(scene: THREE.Scene, surface: SurfaceName): Effects
     setMarks(on: boolean) {
       marksOn = on;
     },
+    slideDust,
+    slideMark,
   };
 }
 
 const Q_ID = new THREE.Quaternion();
+const QM = new THREE.Quaternion();
+const Y_AXIS = new THREE.Vector3(0, 1, 0);

@@ -61,7 +61,7 @@ export function drainSwing(stamina: number, c: SwingCost): number {
   return clamp(stamina - cost * surfaceDrain(c.surface), 0, STAMINA.max);
 }
 
-/** Stamina lost for a slide (F9 movement will call this; grounded slides are not in yet). */
+/** Stamina lost for a slide (F9: autoMove starts slides; the match drains this once per slide). */
 export function drainSlide(stamina: number, surface: SurfaceName): number {
   return clamp(stamina - STAMINA.drain.slide * surfaceDrain(surface), 0, STAMINA.max);
 }

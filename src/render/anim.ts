@@ -1,6 +1,7 @@
 // Character animation math: pure functions (no three.js). The sim decides, the character follows.
 // Canonical frame: origin at the feet, +x forward (toward the net), +y up, +z to the character's right.
 import { PLAYER } from '../config.ts';
+import type { SurfaceName } from '../sim/ball.ts';
 import type { StrokeName } from '../sim/stroke.ts';
 
 export type Vec3 = { x: number; y: number; z: number };
@@ -42,6 +43,9 @@ export type AnimInput = {
   hop: number; // seconds left of the split-step hop
   mood: Mood;
   moodT: number; // seconds since the mood started
+  slide?: boolean; // F9: the player is sliding toward a far ball (lunge pose)
+  slideDir?: number; // F9: lateral slide direction (+ = toward +z), valid while slide
+  surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
 };
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

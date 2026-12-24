@@ -274,6 +274,28 @@ export const STAMINA = {
   recover: { point: 15, changeover: 35, set: 100 }, // between points, at changeovers, full at each set
 } as const;
 
+// F9 — legs and surfaces (sim/footwork.ts, autoMove.ts; poses.ts and effects.ts for looks).
+// Each surface changes how the legs start, brake and turn, and how the player slides toward a difficult ball.
+// Accelerations multiply PLAYER.auto.accel; slides happen only toward a far ball and above 4 m/s.
+export const FOOTWORK = {
+  slideMinSpeed: 4.0, // m/s: a slide starts only above this speed (MD)
+  slideLead: 0.3, // m: the slide may start when the spot is at most slideMax + this away
+  farBall: 1.4, // m: ball line farther than this from the player = far ball (clay)
+  slipSpeed: 4.5, // m/s: grass loses footing only on hard cuts above this lateral speed
+  slipEvery: 6, // grass: one hard cut in this many loses footing (deterministic, rare)
+  slipTime: 0.18, // s off balance after a slip
+  slipGrip: 0.12, // share of acceleration kept while off balance
+  surface: {
+    // clay: slow start, long brake, slides 0.5–1.5 m toward a far ball.
+    clay: { accel: 0.72, brake: 0.4, turn: 0.85, slideMin: 0.5, slideMax: 1.5, stretchFar: 0 },
+    // grass: small steps and low stance (render), slow direction changes, no slide, rare slips.
+    grass: { accel: 0.62, brake: 0.75, turn: 0.5, slideMin: 0, slideMax: 0, stretchFar: 0 },
+    // hard / indoor: quick restart, sharp stop, short slide only when stretching for a far ball.
+    hard: { accel: 1, brake: 1.7, turn: 1.25, slideMin: 0.2, slideMax: 0.5, stretchFar: 2.0 },
+    indoor: { accel: 1, brake: 1.7, turn: 1.25, slideMin: 0.2, slideMax: 0.5, stretchFar: 2.0 },
+  },
+} as const;
+
 export const RENDER = {
   pixelRatioCap: 1.5,
   ballVisualRadius: 0.06, // slightly larger than the real ball for readability

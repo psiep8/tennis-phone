@@ -2,6 +2,7 @@
 // Animation never drives the sim.
 import type * as THREE from 'three';
 import { PLAYER } from '../config.ts';
+import type { SurfaceName } from '../sim/ball.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
 import { HOP_TIME, ease, type Mood } from './anim.ts';
@@ -28,6 +29,9 @@ export type PlayerInput = {
   bounces?: number; // bounces since the last hit (0 = volley, from Tappa 7)
   stroke?: StrokeName; // stroke latched by the sim (or recorded in the replay); overrides the lookup
   vx?: number; // forward speed (m/s), + = toward the net (from Tappa 7)
+  slide?: boolean; // F9: sliding toward a far ball (lunge pose, no run)
+  slideDir?: number; // F9: lateral slide direction (+ = toward +z)
+  surface?: SurfaceName; // F9: court surface (grass = low stance, small steps)
 };
 
 export type PlayerView = { update(input: PlayerInput): void; readonly root: THREE.Group; readonly stroke: StrokeName };
@@ -117,6 +121,9 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         hop,
         mood: inp.mood,
         moodT: inp.moodT,
+        slide: inp.slide,
+        slideDir: inp.slideDir,
+        surface: inp.surface,
       });
       human.root.position.x = nowX;
       human.root.position.z = inp.z;
@@ -129,8 +136,8 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
         runEnter = 0;
         runLeave = 0;
       } else {
-        // M4: mocap run while the ball is not being played (no serve stance, split-step hop or mood).
-        const free = inp.swingT < 0 && inp.serveT < 0 && inp.mood === 'none' && hop <= 0 && (!m || m.blend >= 1);
+        // M4: mocap run while the ball is not being played (no serve stance, split-step hop, slide or mood).
+        const free = inp.swingT < 0 && inp.serveT < 0 && inp.mood === 'none' && hop <= 0 && !inp.slide && (!m || m.blend >= 1);
         const r = free && run ? run.update({ t: inp.t, forward: vx * opts.facing, right: vz * opts.facing }) : null;
         if (r && r.moving && r.weight > 0.001) {
           runEnter = Math.min(1, runEnter + dt / MIX);

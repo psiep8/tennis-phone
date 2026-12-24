@@ -8,7 +8,7 @@ import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, ser
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
 import { newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
 import { chooseStroke } from './stroke.ts';
-import { drainRun, powerCap, recover, speedMul } from './stamina.ts';
+import { drainRun, drainSlide, powerCap, recover, speedMul } from './stamina.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 
@@ -294,13 +294,18 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   const slow = s.holding ? PLAYER.chargeSlow : 1; // F4: the player slows down while charging a shot
   const vig0 = speedMul(s.stamina[0]); // F8: tired legs move slower and start slower
   if (auto) {
+    const slideBefore = s.auto.slideId; // F9: entering a slide costs stamina once (F8 drainSlide)
     const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt, 0, slow, vig0);
     s.playerX = pos.x;
     s.playerZ = pos.z;
+    if (s.auto.slideId !== slideBefore) s.stamina[0] = drainSlide(s.stamina[0], s.surface);
   } else {
     s.auto.planId = -1;
     s.auto.vz = 0;
     s.auto.vx = 0;
+    s.auto.slideT = 0;
+    s.auto.slideV0 = 0;
+    s.auto.slipT = 0;
     if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * slow * vig0 * dt, -PLAYER.zLimit, PLAYER.zLimit);
     const moveX = input.moveX ?? 0;
     if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * slow * vig0 * dt, PLAYER.xMin, PLAYER.xMax);
@@ -332,9 +337,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   let p1Start = false; // player 1 starts a swing this step
   if (s.twoPlayer) {
     // Player 1 is a human: the autopilot moves the character, the second phone swings.
+    const slideBefore2 = s.auto2.slideId; // F9: the second human pays for his slides too
     const pos2 = stepAutoMoveAll(s.auto2, s.ai.x, s.ai.z, 0, 0, { ...view1, surface: s.surface }, dt, 1, 1, speedMul(s.stamina[1]));
     s.ai.x = pos2.x;
     s.ai.z = pos2.z;
+    if (s.auto2.slideId !== slideBefore2) s.stamina[1] = drainSlide(s.stamina[1], s.surface);
     if (s.ai.swingT >= 0) {
       s.ai.swingT += dt;
       if (s.ai.swingT > sw.duration) s.ai.swingT = -1;

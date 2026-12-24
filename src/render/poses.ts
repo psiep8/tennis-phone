@@ -174,6 +174,8 @@ function servePose(inp: AnimInput): Pose {
 function movePose(inp: AnimInput): Pose {
   const vz = inp.vz;
   const vx = inp.vx ?? 0;
+  const grass = inp.surface === 'grass'; // F9: small steps, low centre of gravity
+  const small = grass ? 0.6 : 1;
   const kz = clamp(Math.abs(vz) / PLAYER.speed, 0, 1);
   const kx = clamp(Math.abs(vx) / PLAYER.speed, 0, 1);
   const dirZ = vz >= 0 ? 1 : -1;
@@ -196,7 +198,7 @@ function movePose(inp: AnimInput): Pose {
     const k = kx;
     const ph = inp.t * (7 + 4 * k) * dirX;
     const sp = Math.sin(ph);
-    const stride = dirX > 0 ? 0.55 : 0.36; // shorter stride going backwards
+    const stride = (dirX > 0 ? 0.55 : 0.36) * small; // shorter stride going backwards, smaller on grass
     legR = { hip: 0.3 + stride * sp * k, roll: 0, knee: 0.55 + (0.14 + 0.6 * Math.max(0, -sp)) * k };
     legL = { hip: 0.3 - stride * sp * k, roll: 0, knee: 0.55 + (0.14 + 0.6 * Math.max(0, sp)) * k };
     lean += (dirX > 0 ? 0.16 : 0.02) * k;
@@ -208,9 +210,9 @@ function movePose(inp: AnimInput): Pose {
     const sp = Math.sin(ph);
     const cross = lateral && Math.abs(vz) > CROSS_STEP_SPEED;
     // Side steps: small steps under 4 m/s. Above it the trailing leg crosses in front with a wider reach.
-    const spread = (cross ? 0.34 : 0.16) * k;
-    const alt = (cross ? 0.24 : 0.2) * k;
-    const crossHip = cross ? 0.2 * dirZ * k : 0;
+    const spread = (cross ? 0.34 : 0.16) * k * small;
+    const alt = (cross ? 0.24 : 0.2) * k * small;
+    const crossHip = cross ? 0.2 * dirZ * k * small : 0;
     legR = {
       hip: 0.3 + crossHip * Math.max(0, sp),
       roll: -dirZ * (spread + alt * sp) - 0.1 * wave,
@@ -226,9 +228,15 @@ function movePose(inp: AnimInput): Pose {
     twist = 0.06 * Math.sin(inp.t * 2.6) * (1 - k);
     step = sp * k;
   }
+  if (grass) {
+    // F9: knees more bent and a forward lean: the centre of gravity is low on grass.
+    legR = { ...legR, hip: legR.hip + 0.12, knee: legR.knee + 0.28 };
+    legL = { ...legL, hip: legL.hip + 0.12, knee: legL.knee + 0.28 };
+    lean += 0.06;
+  }
   const rootY = groundOffset(legR, legL, lift);
   const torso: Torso = { lean, twist, roll: torsoRoll };
-  return {
+  const pose: Pose = {
     rootY,
     torsoLean: lean,
     torsoTwist: twist,
@@ -237,6 +245,33 @@ function movePose(inp: AnimInput): Pose {
     headYaw: 0,
     armR: aim(1, { x: 0.62 - 0.06 * step, y: 1.42 + 0.04 * wave, z: 0.32 + 0.04 * step }, torso, rootY),
     armL: aim(-1, { x: 0.3 + 0.1 * step, y: 1.05 + 0.05 * wave, z: -0.26 - 0.06 * step }, torso, rootY),
+    legR,
+    legL,
+  };
+  // F9: while sliding, blend into the low lunge pose (the swing pose still wins in poseFor).
+  return inp.slide ? mixPose(pose, slideLungePose(inp), 0.88) : pose;
+}
+
+/** F9 slide pose: low lunge, the leg on the slide side stretched out, racket arm out for balance. */
+function slideLungePose(inp: AnimInput): Pose {
+  const lead = (inp.slideDir ?? (inp.vz >= 0 ? 1 : -1)) >= 0 ? 1 : -1; // +1 = sliding toward +z (the right side)
+  const wob = Math.sin(inp.t * 15) * 0.02;
+  // Canonical +z is the right side; dirLeg z = -cos(hip) * sin(roll): negative roll reaches toward +z.
+  const stretched: LegPose = { hip: 0.22, roll: -lead * 0.58, knee: 0.28 + wob };
+  const bent: LegPose = { hip: 0.44, roll: lead * 0.1, knee: 1.25 };
+  const legR = lead > 0 ? stretched : bent;
+  const legL = lead > 0 ? bent : stretched;
+  const rootY = groundOffset(legR, legL);
+  const torso: Torso = { lean: 0.36, twist: -lead * 0.22, roll: lead * 0.24 };
+  return {
+    rootY,
+    torsoLean: torso.lean,
+    torsoTwist: torso.twist,
+    torsoRoll: torso.roll,
+    headPitch: -0.05,
+    headYaw: lead * 0.18,
+    armR: aim(1, { x: 0.46, y: 1.2 + 0.04 * wob, z: 0.66 + 0.1 * lead }, torso, rootY),
+    armL: aim(-1, { x: 0.34, y: 1.04, z: -0.66 + 0.12 * lead }, torso, rootY),
     legR,
     legL,
   };
