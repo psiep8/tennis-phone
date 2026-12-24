@@ -1,7 +1,9 @@
-// Cantilever roof over one long side of an oval bowl: a steel wing that starts at the back of the
-// upper tier and overhangs the seats toward the court, with radial ribs underneath and back columns.
+// Roofs of the bowl builder:
+// - cantilever roof over one long side of an oval bowl: a steel wing that starts at the back of the
+//   upper tier and overhangs the seats toward the court, with radial ribs underneath and back columns;
+// - pitched canopy over a rectangular stand (Club del giardino): two slopes on thin steel poles.
 import * as THREE from 'three';
-import { ovalPoint } from './bowlPlan.ts';
+import { ovalPoint, type E } from './bowlPlan.ts';
 import { box, quad, type Pts } from './bowlSweep.ts';
 
 const TH0 = 0.6; // first angle of the roof (rad): the left long side runs from 0.85 to 2.1
@@ -60,7 +62,51 @@ export function cantileverRoof(out: Pts, outerOff: number, topY: number): void {
   }
 }
 
-/** Roof colour material of the oval bowl wing. */
+/** Roof colour material of the bowl roofs. */
 export function roofMaterial(color: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.22, side: THREE.DoubleSide });
+}
+
+// Pitched canopy: front eave over the first row, ridge above the back half, back eave behind the back wall.
+const CAN_F = 0.35; // front eave offset from the front wall line (m)
+const CAN_BACK = 0.85; // back eave overhang behind the back wall (m)
+const CAN_HALF = 0.09; // slab half thickness (m)
+
+/** Append a gabled canopy on poles over one rectangular stand. `e` is the stand edge on the front wall line. */
+export function gableCanopy(out: Pts, e: E, backOff: number, top: number, firstY: number): void {
+  const offB = backOff + CAN_BACK;
+  const offR = CAN_F + (offB - CAN_F) * 0.58;
+  const yF = top + 1.5;
+  const yR = top + 3.7;
+  const yB = top + 2.4;
+  const P = (t: number, off: number, y: number): [number, number, number] => [
+    e.ax + (e.bx - e.ax) * t + e.nx * off, y, e.az + (e.bz - e.az) * t + e.nz * off,
+  ];
+  // Two slopes; each is a thin slab with a top face, an underside, thin edges and closed gable ends.
+  const slopes: [number, number, number, number][] = [[CAN_F, yF, offR, yR], [offR, yR, offB, yB]];
+  for (const [oA, yA, oB, yB2] of slopes) {
+    const A0 = P(0, oA, yA), B0 = P(1, oA, yA), B1 = P(1, oB, yB2), A1 = P(0, oB, yB2);
+    const up = (p: [number, number, number]): [number, number, number] => [p[0], p[1] + CAN_HALF, p[2]];
+    const dn = (p: [number, number, number]): [number, number, number] => [p[0], p[1] - CAN_HALF, p[2]];
+    quad(out, up(A0), up(B0), up(B1), up(A1)); // top
+    quad(out, dn(A0), dn(B0), dn(B1), dn(A1)); // underside
+    quad(out, up(A0), up(B0), dn(B0), dn(A0)); // low edge
+    quad(out, up(A1), up(B1), dn(B1), dn(A1)); // high edge
+    quad(out, up(A0), up(A1), dn(A1), dn(A0)); // gable end at t = 0
+    quad(out, up(B0), up(B1), dn(B1), dn(B0)); // gable end at t = 1
+  }
+  // Ridge cap.
+  const rm = P(0.5, offR, yR + CAN_HALF + 0.03);
+  box(out, e.len + 0.12, 0.1, 0.52, rm[0], rm[1], rm[2], e.yaw);
+  // Thin square poles: front row behind the front wall, and behind the back wall under the back eave.
+  const yOn = (off: number): number => (off <= offR ? yF + ((yR - yF) * (off - CAN_F)) / (offR - CAN_F) : yR + ((yB - yR) * (off - offR)) / (offB - offR));
+  const pole = (t: number, off: number, y0: number) => {
+    const [x, , z] = P(t, off, 0);
+    const h = Math.max(0.1, yOn(off) - CAN_HALF - y0);
+    box(out, 0.11, h, 0.11, x, y0 + h / 2, z, e.yaw);
+  };
+  const front = Math.max(3, Math.round(e.len / 7));
+  for (let i = 0; i < front; i++) pole((i + 0.5) / front, CAN_F + 0.08, firstY);
+  const back = Math.max(3, Math.round(e.len / 5.5));
+  for (let i = 0; i < back; i++) pole((i + 0.5) / back, backOff + 0.62, 0);
 }

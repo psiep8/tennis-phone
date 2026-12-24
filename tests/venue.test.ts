@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { VENUES, venueFor, type SideName } from '../src/render/venues/index.ts';
-import { INNER, loop, ovalPoint, type E } from '../src/render/bowlPlan.ts';
+import { INNER, RECT_GAP, loop, ovalPoint, type E } from '../src/render/bowlPlan.ts';
 import { applyReplayCamera } from '../src/render/cameras.ts';
 import { seatGeometry } from '../src/render/seat.ts';
 import { tube } from '../src/render/bowlSweep.ts';
@@ -61,8 +61,51 @@ test('wall line and plan: wall just outside the court surround, oval loop closed
   assert.ok(Math.max(...nearX) < -10, 'near side is the -x end (behind the cameras)');
   const [x, z] = ovalPoint(0, 0);
   assert.ok(Math.abs(x - INNER.x) < 1e-9 && Math.abs(z) < 1e-9);
-  // The octagon plan still serves the other three venues.
+  // The octagon plan still serves Arena antica and Palazzetto.
   assert.equal(loop('octagon', 0).length, 8);
+});
+
+test('Club del giardino (erba): rectangle with open corners, low unequal stands, canopies, club house and hedges', () => {
+  const g = VENUES.grass;
+  assert.equal(g.name, 'Club del giardino');
+  assert.equal(g.plan, 'rectangle');
+  const rows = SIDES.map((k) => g[k].rows);
+  for (const k of SIDES) {
+    assert.equal(g[k].tiers, 1, `${k}: one ring`);
+    assert.equal(g[k].rise, 0.42, `${k}: gentle steps`);
+    assert.ok(g[k].rows >= 6 && g[k].rows <= 10, `${k}: low stands (6-10 rows)`);
+  }
+  assert.equal(new Set(rows).size, 4, 'different heights on the four sides');
+  const roofs = SIDES.filter((k) => g[k].roof !== 'none');
+  assert.deepEqual(roofs.sort(), ['left', 'right'], 'pitched canopies on the two long sides only');
+  for (const k of roofs) assert.equal(g[k].roof, 'canopy');
+  for (const l of ['clubhouse', 'hedges', 'manualboard']) assert.ok(g.landmarks.includes(l), `landmark ${l}`);
+  for (const l of ['floodlights', 'screen', 'skyline', 'arcade']) assert.ok(!g.landmarks.includes(l), `no ${l} in the garden club`);
+  assert.deepEqual(g.style.flags, [], 'no stadium flag poles on the low stands');
+  assert.ok(!g.style.led && !g.style.glassRail && !g.style.bench, 'plastic seats, printed boards, steel railings');
+  assert.ok(g.overview && g.overview.r > 40 && g.overview.y > 18, 'replay orbit outside the hedges');
+  // Rectangle loop: closed chain of 12 edges; per side one straight stand edge shortened by the corner gap.
+  const ring: E[] = loop('rectangle', 0);
+  assert.equal(ring.length, 12);
+  let perim = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a: E = ring[i]!;
+    const b: E = ring[(i + 1) % ring.length]!;
+    assert.ok(Math.abs(a.bx - b.ax) < 1e-9 && Math.abs(a.bz - b.az) < 1e-9, 'edge chain closed');
+    assert.ok(a.nx * a.mx + a.nz * a.mz > 0, 'normal points outwards');
+    perim += a.len;
+  }
+  assert.ok(Math.abs(perim - 4 * (INNER.x + INNER.z)) < 1e-6, 'perimeter of the rectangle');
+  for (const s of SIDES) {
+    const edges = ring.filter((e) => e.side === s);
+    const stand = edges.filter((e) => e.straight);
+    const arms = edges.filter((e) => !e.straight);
+    assert.equal(stand.length, 1, `${s}: one stand edge`);
+    assert.equal(arms.length, 2, `${s}: two corner arms`);
+    for (const a of arms) assert.ok(Math.abs(a.len - RECT_GAP) < 1e-6, `${s}: corner arm = open corner gap`);
+    const full = s === 'far' || s === 'near' ? 2 * INNER.z : 2 * INNER.x;
+    assert.ok(Math.abs(stand[0]!.len - (full - 2 * RECT_GAP)) < 1e-6, `${s}: stand stops short of both corners`);
+  }
 });
 
 test('replay venue camera: default orbit for small bowls, wider orbit from the venue overview', () => {

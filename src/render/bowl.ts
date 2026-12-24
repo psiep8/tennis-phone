@@ -1,10 +1,11 @@
 // One parametric builder for every stadium (MD 3.2): it reads a VenueSpec (descriptions in venues/) and builds
-// the bowl: terraces per side (rows, tiers, rise), fascia walls, glass or steel railings, molded seats on steel
-// beams, ad boards, flags, the cantilever roof, and reports where the landmark pieces go. Same builder for all venues.
+// the bowl: terraces per side (rows, tiers, rise), fascia walls, glass or steel railings, molded seats or stone
+// benches, ad boards, flags, the roof (cantilever wing or pitched canopy), and reports where the landmarks go.
+// Plans: oval (Grande catino), octagon (Arena antica, Palazzetto), rectangle with open corners (Club del giardino).
 import * as THREE from 'three';
 import { INNER, OVAL_SPLIT, loop, ovalPoint, type E } from './bowlPlan.ts';
 import { band, box, quad, tread, type Pts } from './bowlSweep.ts';
-import { cantileverRoof, roofMaterial } from './bowlRoof.ts';
+import { cantileverRoof, gableCanopy, roofMaterial } from './bowlRoof.ts';
 import { addBanners } from './ads.ts';
 import { addFlags } from './flags.ts';
 import { addTierRail } from './rails.ts';
@@ -100,7 +101,10 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
     }
     return l;
   };
-  const part = (off: number, side: SideName): E[] => ring(off).filter((e) => e.side === side);
+  // Stand edges of a side. Rectangle plan: only the middle straight edge carries stands; the short arms at the
+  // corners belong to the front wall and the ad ribbon, so the four corners stay open (hedges, club house).
+  const part = (off: number, side: SideName): E[] => ring(off).filter((e) => e.side === side && (plan !== 'rectangle' || e.straight));
+  const capEdges = (off: number, side: SideName): E[] => ring(off).filter((e) => e.side === side);
 
   const totalWeight = st.seats.reduce((s, [, w]) => s + w, 0);
   const pickSeat = (): number => {
@@ -114,7 +118,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
 
   // Aluminium cap on top of the front-wall ad boards, all round the court.
   for (const side of SIDES) {
-    for (const e of part(-0.02, side)) box(steel, e.len + 0.05, 0.055, 0.08, e.mx, spec.wall.height + 0.005, e.mz, e.yaw);
+    for (const e of capEdges(-0.02, side)) box(steel, e.len + 0.05, 0.055, 0.08, e.mx, spec.wall.height + 0.005, e.mz, e.yaw);
   }
 
   const maxTiers = Math.max(...SIDES.map((s) => spec[s].tiers));
@@ -209,6 +213,30 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
       quad(walls, [A[0], T.top, A[1]], [B[0], T.top, B[1]], [B[0], T.top + WALL_UP, B[1]], [A[0], T.top + WALL_UP, A[1]]);
     }
   }
+  if (plan === 'rectangle') {
+    // Open corners: close both ends of every stand with stepped walls from the ground up to the top row.
+    for (const side of SIDES) {
+      for (let t = 0; t < tiers[side].length; t++) {
+        const T = tiers[side][t]!;
+        for (const e of part(T.base, side)) {
+          for (const end of [0, 1]) {
+            const ex = e.ax + (e.bx - e.ax) * end;
+            const ez = e.az + (e.bz - e.az) * end;
+            const At = (off: number): [number, number] => [ex + e.nx * off, ez + e.nz * off];
+            for (let r = 0; r < T.rows; r++) {
+              const top = T.y + r * T.rise;
+              const A = At(T.base + r * TREAD);
+              const B = At(T.base + (r + 1) * TREAD);
+              quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], top, B[1]], [A[0], top, A[1]]);
+            }
+            const A = At(T.base + T.rows * TREAD);
+            const B = At(T.base + T.rows * TREAD + 0.3);
+            quad(walls, [A[0], T.top, A[1]], [B[0], T.top, B[1]], [B[0], T.top + WALL_UP, B[1]], [A[0], T.top + WALL_UP, A[1]]);
+          }
+        }
+      }
+    }
+  }
 
   addMesh(court, steps, new THREE.MeshStandardMaterial({ color: st.concrete, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }), 'bowl-steps');
   addMesh(court, walls, new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.wall.material), roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), 'bowl-walls');
@@ -266,13 +294,20 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
   const outerOff = Math.max(outerFar, outerZ);
   const outer = { x: INNER.x + outerFar, z: INNER.z + outerZ };
 
-  // Cantilever roof over one long side of the oval.
+  // Roofs: cantilever wing over one long side of the oval; pitched canopy on poles over the rectangle sides.
   const roofPts: Pts = [];
   if (plan === 'oval') {
     for (const side of SIDES) {
       if (spec[side].roof !== 'cantilever') continue;
       const L = last(side);
       cantileverRoof(roofPts, L.base + L.rows * TREAD, L.top);
+    }
+  } else if (plan === 'rectangle') {
+    for (const side of SIDES) {
+      if (spec[side].roof !== 'canopy') continue;
+      const e = part(0, side)[0];
+      const L = last(side);
+      if (e) gableCanopy(roofPts, e, L.base + L.rows * TREAD, L.top, L.y);
     }
   }
   addMesh(court, roofPts, roofMaterial(st.roof ?? 0x9aa7b4), 'bowl-roof', false);

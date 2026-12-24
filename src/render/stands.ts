@@ -1,5 +1,6 @@
 // Venue dressing around the court: the parametric bowl of stands (bowl.ts, one builder for every venue)
-// plus the landmark pieces the venue description asks for: scoreboard, big screen, floodlight towers.
+// plus the landmark pieces the venue description asks for: scoreboard, big screen, floodlight towers,
+// brick arcade, garden and umbrellas (Arena antica), club house, hedges and manual board (Club del giardino).
 // The bowl returns the spectator slots for the audience (stadium.ts).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -9,6 +10,8 @@ import { venueFor } from './venues/index.ts';
 import { addBigScreen } from './screen.ts';
 import { addArcade } from './arcade.ts';
 import { addGarden, addUmbrellas } from './garden.ts';
+import { addClubhouse, addHedges } from './club.ts';
+import { addFlipBoard } from './flipboard.ts';
 
 export type { Slot } from './bowl.ts';
 export type VenueView = { slots: Slot[] };
@@ -102,5 +105,9 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('arcade')) addArcade(court, spec, bowl.outerOff, bowl.wallTop);
   if (lm.includes('trees')) addGarden(court, spec, arena);
   if (lm.includes('umbrellas')) addUmbrellas(court, spec, arena);
+  // Club del giardino (erba): club house with the clock tower, corner hedges, manual flip-board scoreboard.
+  if (lm.includes('clubhouse')) addClubhouse(court);
+  if (lm.includes('hedges')) addHedges(court);
+  if (lm.includes('manualboard')) addFlipBoard(court, bowl.outer.x + 1.3, bowl.wallTop + 0.55, -5.6, -Math.PI / 2);
   return { slots: bowl.slots };
 }

@@ -1,24 +1,5 @@
-// The other two venues, still with the features of the old shared ring (octagonal plan, one low ring;
-// the indoor hall has two rings). Each one gets its own description in its S1 step: erba, indoor.
+// Palazzetto: still the old shared octagonal ring until its own S1 step (indoor).
 import type { VenueSpec } from './types.ts';
-
-export const GRASS: VenueSpec = {
-  name: 'Prato di provincia',
-  plan: 'octagon',
-  near: { rows: 9, tiers: 1, rise: 0.42, roof: 'none' },
-  far: { rows: 9, tiers: 1, rise: 0.42, roof: 'none' },
-  left: { rows: 9, tiers: 1, rise: 0.42, roof: 'none' },
-  right: { rows: 9, tiers: 1, rise: 0.42, roof: 'none' },
-  wall: { height: 0.85, material: '#1f4a32' },
-  landmarks: ['scoreboard', 'floodlights'],
-  style: {
-    concrete: 0xe1e5da,
-    rail: 0xf2f1e8,
-    seats: [[0x1f5a38, 0.72], [0xf0ead2, 0.28]],
-    banners: [['THE LAWN', '#1f4a32'], ['FAIR PLAY', '#f2f1e8'], ['ERBA', '#2c6a48'], ['TENNIS', '#b58a24']],
-    flags: [0xf2f1e8, 0x1f5a38, 0x2c6a48, 0xe0b23c],
-  },
-};
 
 export const INDOOR: VenueSpec = {
   name: 'Palazzetto',

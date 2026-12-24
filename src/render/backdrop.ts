@@ -282,9 +282,9 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     }
     addAt(group, hazeCopy(village, 10, 0xfff0d8), 62, 0, -32, 0.5);
     addAt(group, hazeCopy(village, 9, 0xfbebd2), -36, 0, 58, 2.1);
-    // Tree belt right behind the stands (inner ring) and a lower sparse outer ring for depth.
-    treeBelt(group, tree, rnd, 38, 0xe8f0dc, 36, 33, 4.8, 7.4);
-    treeBelt(group, tree, rnd, 14, 0xd6e6c6, 46, 42, 4.0, 5.6);
+    // Tree belt behind the club house and the corner hedges (inner ring) and a lower sparse outer ring for depth.
+    treeBelt(group, tree, rnd, 38, 0xe8f0dc, 44, 39, 4.8, 7.4);
+    treeBelt(group, tree, rnd, 14, 0xd6e6c6, 54, 48, 4.0, 5.6);
     softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
   } else {
     // Indoor, night: dark blue sky with a moon and a ring of lit city buildings outside the hall windows.

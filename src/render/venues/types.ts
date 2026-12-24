@@ -4,7 +4,7 @@ import type { SurfaceName } from '../../sim/ball.ts';
 
 export type Plan = 'rectangle' | 'rounded' | 'octagon' | 'horseshoe' | 'oval';
 export type SideName = 'near' | 'far' | 'left' | 'right';
-export type RoofKind = 'none' | 'cantilever' | 'full';
+export type RoofKind = 'none' | 'cantilever' | 'canopy' | 'full'; // canopy = pitched roof on poles (Club del giardino)
 
 export type Side = {
   rows: number; // rows of the first tier
@@ -38,7 +38,8 @@ export type VenueSpec = {
   left: Side;
   right: Side; // near = side of the cameras: always low
   wall: { height: number; material: string };
-  landmarks: string[]; // 'floodlights' | 'scoreboard' | 'screen' | 'skyline'
+  // 'floodlights' | 'scoreboard' | 'screen' | 'skyline' | 'arcade' | 'trees' | 'umbrellas' | 'clubhouse' | 'hedges' | 'manualboard'
+  landmarks: string[];
   style: Style;
   overview?: { r: number; y: number; a?: [number, number] }; // replay 'venue' orbit: radius, height and start/end angle for big bowls
 };

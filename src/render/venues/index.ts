@@ -3,7 +3,8 @@ import type { SurfaceName } from '../../sim/ball.ts';
 import type { VenueSpec, VenueSpecs } from './types.ts';
 import { HARD } from './hard.ts';
 import { CLAY } from './clay.ts';
-import { GRASS, INDOOR } from './legacy.ts';
+import { GRASS } from './grass.ts';
+import { INDOOR } from './legacy.ts';
 
 export type { VenueSpec, Side, Style, Plan, SideName, RoofKind } from './types.ts';
 

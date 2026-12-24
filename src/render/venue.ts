@@ -94,8 +94,8 @@ export function applyVenue(stage: Stage, court: THREE.Group, surface: SurfaceNam
     // Red clay at sunset: low warm sun, long shadows.
     set(0xf0b07c, 60, 135, 0xffd9bd, 0x6b4a3a, 0.8, 0xffb377, 2.9, [17, 10, 9]);
   } else if (surface === 'grass') {
-    // Grass by day: bright, neutral sun.
-    set(0x86b6e0, 60, 135, 0xe4f2ff, 0x3f5c3c, 0.95, 0xfff8e6, 2.6, [7, 21, 8]);
+    // Club del giardino: clear morning, bright neutral sun and a light blue sky fill (lifts the shaded facades).
+    set(0x86b6e0, 60, 135, 0xe8f4ff, 0x4a6a44, 1.08, 0xfff8e6, 2.55, [7, 21, 8]);
   } else if (surface === 'indoor') {
     // Indoor cement: dark hall, overhead arena lights.
     set(0x14181d, 80, 170, 0xcfd8e6, 0x33383b, 0.95, 0xfff4e0, 2.2, [4, 22, 3]);
