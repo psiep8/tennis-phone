@@ -13,6 +13,7 @@ export const CHARACTER_MODELS: readonly CharacterModel[] = [
   { id: 'boxer', label: 'Pugile', sex: 'uomo', file: 'characters/boxer.glb' },
   { id: 'athlete', label: 'Atleta', sex: 'donna', file: 'opponent.glb' },
   { id: 'teen-girl', label: 'Ragazza in felpa', sex: 'donna', file: 'characters/teen-girl.glb' },
+  { id: 'sweater', label: 'Donna in maglione', sex: 'donna', file: 'characters/woman-in-sweater.glb' },
 ];
 
 export const RACKET_COLORS = ['#1b6fd1', '#d43b32', '#f2c230', '#2e9e5b', '#22262b', '#f2f2f2'] as const;

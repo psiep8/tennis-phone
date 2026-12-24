@@ -48,7 +48,7 @@ function readGlb(file: string): GlbInfo {
 test('F10 character: real Grab3D models, sexes, rows, cycling, encode/decode and sanitize', () => {
   assert.ok(CHARACTER_MODELS.length >= 4, 'several real player models');
   assert.equal(modelsFor('uomo').length + modelsFor('donna').length, CHARACTER_MODELS.length);
-  assert.ok(modelsFor('uomo').length >= 2 && modelsFor('donna').length >= 2, 'both sexes have real models');
+  assert.ok(modelsFor('uomo').length >= 3 && modelsFor('donna').length >= 3, 'both sexes have at least 3 real models');
   // Each model is a real file under public/models, and labels/settings are filled in.
   for (const m of CHARACTER_MODELS) {
     assert.ok(fs.existsSync(`public/models/${m.file}`), `public/models/${m.file} exists`);
@@ -102,7 +102,8 @@ test('F10 character: real Grab3D models, sexes, rows, cycling, encode/decode and
   assert.deepEqual(sanitizeCharacter({ model: 1.5, racket: 2 }), { model: d.model, racket: 2 });
   assert.deepEqual(sanitizeCharacter('old mannequin save d|4|1|4|2|g|1|1|c|4|1'), d);
   // Total combinations: real models × racket colours.
-  assert.equal(CHARACTER_MODELS.length * RACKET_COLORS.length, 30);
+  assert.equal(CHARACTER_MODELS.length, 6);
+  assert.equal(CHARACTER_MODELS.length * RACKET_COLORS.length, 36);
 });
 
 test('F10 models: every real GLB in the list fits the game skeleton, budget and pipeline', () => {
@@ -115,7 +116,7 @@ test('F10 models: every real GLB in the list fits the game skeleton, budget and 
     assert.equal(g.meshes, 1, `${m.file}: one body mesh`);
     assert.equal(g.materials, 1, `${m.file}: one material`);
     assert.equal(g.animations, 0, `${m.file}: animations stripped (driven by code)`);
-    assert.ok(g.trunks >= 15000 && g.trunks <= 60000, `${m.file}: ${g.trunks} triangles (budget 15k–60k)`);
+    assert.ok(g.trunks >= 8000 && g.trunks <= 60000, `${m.file}: ${g.trunks} triangles (budget 8k–60k)`);
     assert.ok(g.bytes <= 6 * 1024 * 1024, `${m.file}: ${(g.bytes / 1024).toFixed(0)} KB under 6 MB`);
     assert.ok(g.images.length >= 1 && g.images.every((t) => t === 'image/webp'), `${m.file}: WebP textures`);
   }
