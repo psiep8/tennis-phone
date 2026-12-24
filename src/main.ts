@@ -108,13 +108,13 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
-  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined }),
+  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined }),
   naturePromise,
   backdropPromise,
   courtsidePromise,
 ]);
 const stadiumView: StadiumView | null = stadiumOn
-  ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
+  ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes, colors: venueView.fans, bench: venueView.bench })
   : null;
 // Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts and clay marks.
 const quality = createQualityControl(forcedQuality, (tier) => {
@@ -535,7 +535,6 @@ stage.renderer.setAnimationLoop(() => {
   const inPlay = match.phase === 'serveFlight' || match.phase === 'rally';
   const ball = match.ball;
   const moodT = match.t - moods.t;
-  stadiumView?.update(frameDt);
 
   if (replay) {
     // ---- Replay frame: interpolate the recorded steps and use a cinematic camera ----
@@ -551,6 +550,7 @@ stage.renderer.setAnimationLoop(() => {
     const rt = L(r0.t, r1.t);
     const rbxO = rbx + netView.ballOffsetX(rby, rbz); // the ball presses into the net pocket
     const rBall = { x: rbxO, y: rby, z: rbz };
+    stadiumView?.update(frameDt, rBall); // the front rows watch the recorded ball in replays
     const rPlay = r0.inPlay === 1;
     ballView.update(rbxO, rby, rbz);
     fx.update({ x: rbxO, y: rby, z: rbz, vy: rvy, prevVy: r0.bvy, prevY: r0.by, speed: Math.hypot(rvx, rvz), dt: frameDt, camera: stage.camera });
@@ -572,6 +572,7 @@ stage.renderer.setAnimationLoop(() => {
     const by = pb.p.y + (ball.p.y - pb.p.y) * alpha;
     const bz = pb.p.z + (ball.p.z - pb.p.z) * alpha;
     const bxO = bx + netView.ballOffsetX(by, bz); // the ball presses into the net pocket
+    stadiumView?.update(frameDt, { x: bxO, y: by, z: bz });
     ballView.update(bxO, by, bz);
     fx.update({ x: bxO, y: by, z: bz, vy: ball.v.y, prevVy: pb.v.y, prevY: pb.p.y, speed: Math.hypot(ball.v.x, ball.v.z), dt: frameDt, camera: stage.camera });
     // Bounce sound: same condition the effects use to launch the bounce debris.

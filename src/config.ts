@@ -215,7 +215,8 @@ export const RENDER = {
 // grass tufts, persistent clay bounce marks, light bloom. Chosen automatically from the first seconds of frame
 // time, or forced with ?qualita=bassa|media|alta / the "Qualità" button / key Q.
 // Crowd: `crowdCount` coloured card spectators fill the stands on every tier (one instanced draw call);
-// `realCrowd` scanned 3D people sit in the front rows on medium and high.
+// `realCrowd` scanned 3D people sit in the front rows on medium and high; the first 3 rows of the
+// lower tier also get light 3D fans (src/render/fans.ts) on medium and high, hidden on the low tier.
 export const QUALITY = {
   bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 3400, realCrowd: 0, tufts: false, clayMarks: false, bloom: false },
   media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 6000, realCrowd: 40, tufts: true, clayMarks: false, bloom: false },

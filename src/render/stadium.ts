@@ -8,12 +8,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { QualityTier } from './quality.ts';
 import { ATLAS, createCrowd } from './crowd.ts';
+import { createFans, pickFanSlots } from './fans.ts';
 import type { Slot } from './stands.ts';
 
 export type StadiumView = {
-  update(dt: number): void;
-  setQuality(tier: QualityTier): void; // low: flat cards crowd; medium: fewer real spectators; high: all
-  cheer(strength: number): void; // the audience jumps when a point ends
+  update(dt: number, ball?: { x: number; y: number; z: number }): void;
+  setQuality(tier: QualityTier): void; // low: flat cards crowd; medium: real scans and light fans; high: all
+  cheer(strength: number): void; // the audience stands, claps and jumps when a point ends
 };
 
 type SkinnedKind = 'sophia' | 'nathan';
@@ -141,7 +142,7 @@ export async function dressAudience(
   base: string,
   slots: Slot[],
   tier: QualityTier = 'media',
-  look: { dim?: number; flashes?: boolean } = {},
+  look: { dim?: number; flashes?: boolean; colors?: number[]; bench?: boolean } = {},
 ): Promise<StadiumView> {
   const dim = look.dim ?? 1;
   const loader = new GLTFLoader();
@@ -172,6 +173,9 @@ export async function dressAudience(
     const j = Math.floor(rnd() * (i + 1));
     [PLAN[i], PLAN[j]] = [PLAN[j]!, PLAN[i]!];
   }
+  // Light 3D fans take the first rows of the lower tier first (medium and high quality); the scanned people
+  // and the photo cards fill the remaining seats.
+  const fanSlots = pickFanSlots(slots, rnd);
   // Real scans stand in the front rows where the cameras see them: lowest steps first with a little jitter,
   // so the 3D people sit among the first rows instead of hiding high in the stand. Their seats get no card.
   const keyed = slots
@@ -280,6 +284,10 @@ export async function dressAudience(
     court.add(holder);
   }
 
+  // ---- Light 3D fans in the first rows (head follows the ball, ovation at the end of the point) ----
+  const fans = createFans(fanSlots, rnd, { colors: look.colors, bench: look.bench, dim });
+  if (fans) real.add(fans.group);
+
   // ---- Low tier card crowd + cheer reaction (the umpire stays a real figure in every tier) ----
   const crowd = createCrowd(real, people, slots, rnd, tier, atlas, look);
   court.add(crowd.mesh);
@@ -287,10 +295,14 @@ export async function dressAudience(
 
   return {
     setQuality: crowd.setQuality,
-    cheer: crowd.cheer,
-    update(dt: number) {
+    cheer(strength) {
+      crowd.cheer(strength);
+      fans?.cheer(strength);
+    },
+    update(dt: number, ball) {
       if (real.visible) for (const m of mixers) m.mixer.update(dt * m.rate);
       crowd.update(dt);
+      fans?.update(dt, ball ?? null);
     },
   };
 }

@@ -31,6 +31,7 @@ export type Style = {
   skyboxes?: boolean; // glazed lit suites between the rings (Palazzetto)
   crowdDim?: number; // crowd brightness 0..1: dark stands at night (default 1)
   flashes?: boolean; // camera flashes twinkle in the stands (indoor night)
+  fans?: number[]; // 3-4 dress colours of the light 3D fans in the first rows (fans.ts)
 };
 
 export type VenueSpec = {

@@ -13,7 +13,7 @@ import { addTierRail } from './rails.ts';
 import { seatGeometry } from './seat.ts';
 import type { SideName, VenueSpec } from './venues/types.ts';
 
-export type Slot = { x: number; y: number; z: number; face: number; piece: string; taken?: boolean };
+export type Slot = { x: number; y: number; z: number; face: number; piece: string; row: number; taken?: boolean };
 export type BowlResult = {
   slots: Slot[];
   topY: number; // height of the last row on the far side
@@ -157,7 +157,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
             const z = e.az + (e.bz - e.az) * u;
             if (!bench) seats.push({ x, y: top, z, face: e.face + (rnd() - 0.5) * 0.08 });
             const pick = rnd() < 0.92;
-            if (pick) slots.push({ x, y: top + seatBase, z, face: e.face, piece });
+            if (pick) slots.push({ x, y: top + seatBase, z, face: e.face, piece, row: r });
             cursor += SEAT_PITCH;
             inSection++;
             if (inSection === AISLE_EVERY) {

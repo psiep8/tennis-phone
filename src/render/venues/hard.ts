@@ -22,6 +22,8 @@ export const HARD: VenueSpec = {
     seats: [[0x2f6fc4, 0.5], [0x38a3cf, 0.16], [0xf2c130, 0.14], [0xdfe5ec, 0.2]],
     banners: [['TENNIS PHONE', '#1f417e'], ['FAIR PLAY', '#2a7f9e'], ['GRANDE CATINO', '#d99a1e'], ['MATCH', '#24506b']],
     flags: [0x2f6fc4, 0xf2c130, 0xdfe5ec, 0x1f417e],
+    // Evening crowd: navy, cream, red and steel blue shirts in the front rows.
+    fans: [0x27406b, 0xe6e0d2, 0xa63c34, 0x5b7fa6],
   },
   // Replay orbit over the low near end (angles 159..203 deg): the tall rings wrap the far half, the roof shows on the left.
   overview: { r: 66, y: 34, a: [-3.5, -2.75] },

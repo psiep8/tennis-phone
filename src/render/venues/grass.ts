@@ -21,6 +21,8 @@ export const GRASS: VenueSpec = {
     seats: [[0xf1ede0, 0.62], [0x1f5a38, 0.25], [0x2c6a48, 0.13]],
     banners: [['GARDEN CLUB', '#1f4a32'], ['FAIR PLAY', '#f2f1e8'], ['ERBA', '#2c6a48'], ['TENNIS', '#b58a24']],
     flags: [],
+    // Composed crowd in light clothes: cream, light blue, sage and beige shirts in the front rows.
+    fans: [0xe9e2d0, 0x8fb0c9, 0x9fae8c, 0xcbb99a],
   },
   // Replay orbit over the low near corner, outside the hedges and the canopies: the club house, both
   // canopies and the open corners with their hedges are all in view.

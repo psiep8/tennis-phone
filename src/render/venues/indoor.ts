@@ -29,6 +29,8 @@ export const INDOOR: VenueSpec = {
     setback: 2.0,
     crowdDim: 0.42, // crowd in dark clothes, deep in shadow
     flashes: true, // camera flashes twinkle in the stands
+    // Dark-dressed front rows: navy, charcoal, burgundy and olive shirts.
+    fans: [0x1c2b48, 0x2d323b, 0x5e2833, 0x3f4a36],
   },
   // Replay orbit inside the hall, over the far half and off to one side, looking toward the open end:
   // cube screen, LED ring, trusses overhead, the lit tunnel beside the cube and the night-city glass wall.

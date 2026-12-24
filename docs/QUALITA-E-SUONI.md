@@ -4,9 +4,9 @@
 
 | Livello | Risoluzione max | Ombre | Pubblico | Altri dettagli |
 | --- | --- | --- | --- | --- |
-| `bassa` | 720p (altezza max 720 righe) | nessuna ombra vera: macchie morbide sotto giocatori e palla | 160 cartoncini colorati (un solo oggetto istanziato) | niente ciuffi d'erba, niente segni sulla terra, niente bagliore |
-| `media` | 1080p (altezza max 1080) | mappa ombre 1024 | 40 spettatori veri (animati o foto) | ciuffi d'erba, niente segni sulla terra, niente bagliore |
-| `alta` | 1440p (altezza max 1440) | mappa ombre 2048 | tutti i 72 spettatori veri | ciuffi d'erba, segni sulla terra, bagliore leggero (bloom) |
+| `bassa` | 720p (altezza max 720 righe) | nessuna ombra vera: macchie morbide sotto giocatori e palla | 3.400 cartoncini colorati (un solo oggetto istanziato); nessuna persona 3D | niente ciuffi d'erba, niente segni sulla terra, niente bagliore |
+| `media` | 1080p (altezza max 1080) | mappa ombre 1024 | 6.000 cartoncini; 40 spettatori veri (animati o foto); prime 3 file con persone 3D leggere (circa 220–370 per stadio) | ciuffi d'erba, niente segni sulla terra, niente bagliore |
+| `alta` | 1440p (altezza max 1440) | mappa ombre 2048 | 7.600 cartoncini; tutti i 72 spettatori veri; stesse persone 3D leggere nelle prime 3 file | ciuffi d'erba, segni sulla terra, bagliore leggero (bloom) |
 
 - La risoluzione tiene conto anche dello schermo: non supera mai 1,5 volte la dimensione normale del dispositivo e l'altezza del livello (`src/config.ts`, `QUALITY`; funzione `pixelRatioFor` in `src/render/quality.ts`).
 - **Scelta automatica**: all'avvio, dopo 20 fotogrammi di rodaggio, il gioco misura 120 fotogrammi (circa 2 secondi a 60 fps). Se il frame rate è 55 fps o più sceglie `alta`, da 36 a 54 `media`, sotto 36 `bassa`. Alla fine della misura il pulsante in basso dice «Qualità: auto (livello)».
@@ -27,7 +27,7 @@ Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` (nessun file 
 - **Rete**: nastro (let) e corpo della rete (net).
 - **Pubblico**: mormorio di sottofondo quasi silenzioso prima del servizio, più pieno negli scambi lunghi, vivace a punto chiuso; applauso a fine punto (più forte con scambi da 6 colpi) e a fine game/set/match.
 - Ogni riproduzione varia l'intonazione di ±4% e sceglie una variante a caso, così i suoni non sono mai identici.
-- **Esultanza**: a fine punto gli spettatori negli spalti e i cartoncini saltano per circa 1 secondo (più in alto dopo scambi lunghi, game, set e match).
+- **Esultanza**: a fine punto gli spettatori negli spalti e i cartoncini saltano per circa 1 secondo (più in alto dopo scambi lunghi, game, set e match). Nelle prime 3 file della tribuna bassa i tifosi 3D si alzano in piedi e applaudono per circa 1,5–2,5 secondi (prima uno dopo l'altro), poi si risiedono; la loro testa segue sempre la palla.
 - Rigenerare i suoni: `node tools/make-audio.mjs` (riscrive `public/audio/tennis.*` e `src/audio/sprite.ts`).
 
 ## Stadi: correzioni

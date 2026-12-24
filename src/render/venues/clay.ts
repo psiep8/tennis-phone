@@ -20,6 +20,8 @@ export const CLAY: VenueSpec = {
     seats: [[0xdcc6a8, 1]],
     banners: [['ARENA ANTICA', '#8f4a34'], ['TERRA ROSSA', '#b5653f'], ['FAIR PLAY', '#f1e5d2'], ['SUNSET CUP', '#3f5a3c']],
     flags: [0xf1e5d2, 0xc4593e, 0x2e4a3a, 0xe0b23c],
+    // Warm sunset crowd: terracotta, cream, olive and ochre shirts in the front rows.
+    fans: [0xb5532f, 0xe8d8b8, 0x5f6b3a, 0xd39a3a],
   },
   // Replay orbit over the low near end, outside the arcade and the trees.
   overview: { r: 58, y: 34, a: [-2.8, -2.3] },
