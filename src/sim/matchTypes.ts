@@ -10,13 +10,14 @@ import type { SwingType } from '../net/protocol.ts';
 export type MatchPhase = 'serve' | 'serveFlight' | 'rally' | 'dead' | 'over';
 export type HitLabel = 'perfect' | 'good' | 'weak';
 export type PointReason = 'ace' | 'winner' | 'out' | 'net' | 'doubleFault';
+export type HitTiming = 'early' | 'late'; // F4: human swing far from the sweet moment (Presto / Tardi)
 export type CallKind = 'fault' | 'let' | 'out' | 'net' | 'doubleFault' | 'ace';
 
 /** Last contact of the ball with the net (for the net, tape and post animation). id grows on every contact. */
 export type NetPing = { id: number; kind: 'net' | 'cord' | 'post'; z: number; y: number; side: -1 | 1; speed: number };
 
 export type MatchEvent =
-  | { type: 'hit'; by: Player; quality: number; label: HitLabel; speedKmh: number; serve: boolean }
+  | { type: 'hit'; by: Player; quality: number; label: HitLabel; speedKmh: number; serve: boolean; timing?: HitTiming }
   | { type: 'call'; kind: CallKind }
   | { type: 'point'; winner: Player; reason: PointReason }
   | { type: 'game'; winner: Player }
@@ -34,6 +35,16 @@ export type MatchInput = {
   swing: boolean;
   swingLead?: number;
   shot?: SwingType;
+  /** F4: shot key held down this step (charge and aim); `shot` is the held shot type. */
+  hold?: boolean;
+  /** F4: how long the released shot key was held, in ms (also catches taps shorter than one sim step). */
+  holdMs?: number;
+  /** F4: explicit shot power 0..1 (overrides the hold time; used by phones from F7 and by tests). */
+  power?: number;
+  /** F4: aim axis this step while holding: -1..1 left/right (+ = the striker's right). */
+  aimX?: number;
+  /** F4: aim axis this step while holding: -1..1 depth (-1 short, +1 deep). */
+  aimY?: number;
   p2?: P2Input;
 };
 
@@ -60,6 +71,14 @@ export type MatchState = {
   swingT: number; // -1 idle, else seconds since the human swing started
   swingShot: SwingType; // shot type latched when the current swing started
   swingStroke: StrokeName; // stroke animation latched when the human swing started
+  holding: boolean; // F4: a shot key is held (charging the power bar and moving the aim)
+  holdT: number; // seconds the shot key has been held
+  holdShot: SwingType; // shot type of the held key
+  swingPower: number; // F4: power 0..1 latched when the current swing started
+  swingAimX: number; // F4: aim left/right -1..1 latched when the current swing started
+  swingAimY: number; // F4: aim depth -1..1 latched when the current swing started
+  aimX: number; // F4: current aim cursor left/right (-1..1, + = the striker's right)
+  aimY: number; // F4: current aim cursor depth (-1 short .. +1 deep)
   backhand: 1 | 2; // hands on the backhand animation (?rovescio=1|2)
   ai: AiState;
   aiStroke: StrokeName; // stroke animation latched when the player 1 swing started

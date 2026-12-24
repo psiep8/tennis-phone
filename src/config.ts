@@ -22,6 +22,7 @@ export const PLAYER = {
   zLimit: 4.6,
   xMin: -14.5, // how far the player can move back behind the baseline (m)
   xMax: -1.0, // how far the player can move forward: one metre from the net (volleys and net play) (m)
+  chargeSlow: 0.45, // F4: movement speed multiplier while a shot key is held (the player slows down)
   contactX: 0.55, // racket reaches this far in front of the player
   reachX: 0.55, // half length of the contact box
   reachZ: 1.15, // half width of the contact box
@@ -64,6 +65,32 @@ export const SHOT = {
   perfectAt: 0.8,
   goodAt: 0.5,
   quality: { time: 0.45, height: 0.35, lateral: 0.2 },
+  // F4 — aim, power and timing for the human player (keyboard hold-release; the phone uses these from F7).
+  aim: {
+    depthRange: 1.8, // aimY -1..+1 moves the target this much shallower/deeper around the shot's natural depth (m)
+    depthMin: 1.2, // the target never lands nearer the net than this (m)
+    depthMax: 11.0, // ... or deeper than this (m)
+    sideRange: 3.1, // aimX -1..+1 moves the target this far to the left/right (m, from the striker's view)
+    cursorSpeed: 2.0, // aim units per second while an aim arrow is held (full range in 0.5 s)
+    basePower: 0.5, // power when a swing arrives without hold data (phone default until F7)
+    baseError: 0.085, // m: aim error at normal difficulty, perfect timing, power 0.5, sweet contact
+    difficulty: { easy: 0.85, normal: 1, hard: 1.15 }, // base(difficoltà) multiplier of the player's error
+    discomfortHeight: 0.5, // scomodità: +50% error when the height score is 0
+    discomfortLateral: 0.5, // scomodità: +50% error when the lateral score is 0
+  },
+  power: {
+    chargeTime: 0.8, // s to fill the bar from 0 to 1
+    speedGain: 0.4, // speed multiplier = 1 + speedGain * (power - 0.5): 0.8x at 0, 1.2x at 1
+  },
+  timing: {
+    perfectDev: 0.3, // |timing error| up to this: perfect timing (Perfetto, flash, sound, extra speed)
+    labelDev: 0.45, // |timing error| from this up: «Presto» / «Tardi» and the ball is pulled to a side
+    sideShift: 1.1, // m of sideways pull at timing error ±1 (early = left, late = right, from the striker's view)
+    perfectSpeed: 0.04, // +4% ball speed on perfect timing
+    badDev: 0.6, // |timing error| beyond this: the launch angle changes (early lowers it → net; late raises it → out)
+    lowerK: 0.45, // vertical speed cut at the worst early swing (fraction of vy)
+    raiseK: 0.35, // vertical speed added at the worst late swing (fraction of vy)
+  },
 } as const;
 
 // Shot types. speed multiplies the quality speed, spin is around z in topspin convention (+ = topspin, rad/s),

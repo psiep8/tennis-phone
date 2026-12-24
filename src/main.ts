@@ -6,6 +6,7 @@ import { drainMatchEvents, newMatchState, stepMatch } from './sim/match.ts';
 import type { StrokeName } from './sim/stroke.ts';
 import { MatchRewindBuffer } from './sim/matchRewind.ts';
 import type { MatchEvent, MatchInput, NetPing } from './sim/matchTypes.ts';
+import { aimTarget } from './sim/matchShots.ts';
 import { AI_X, type Difficulty } from './sim/ai.ts';
 import { createStage, type Stage } from './render/scene.ts';
 import { createPost } from './render/post.ts';
@@ -79,6 +80,16 @@ const netView = courtView.net; // net, tape and posts: they bend when the ball h
 stage.scene.add(court);
 applyVenue(stage, court, surface);
 const fx = createEffects(stage.scene, surface);
+// F4: ground mark of the aimed target, shown while charging a shot on Easy and Normal (not on Hard).
+const aimMark = new THREE.Mesh(
+  new THREE.RingGeometry(0.24, 0.36, 40),
+  new THREE.MeshBasicMaterial({ color: 0xffe66b, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide }),
+);
+aimMark.rotation.x = -Math.PI / 2;
+aimMark.position.y = 0.022;
+aimMark.renderOrder = 3;
+aimMark.visible = false;
+stage.scene.add(aimMark);
 const audio = createGameAudio(base, surface);
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
 // Defaults chosen from the preview: player sf-yanez, opponent sf-rhcreations, ball sf-cecile.
@@ -144,7 +155,7 @@ function updateHint(): void {
   if (!hint) return;
   hint.textContent = twoPlayer
     ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · R replay'
-    : '← → laterale · ↑ ↓ avanti/indietro · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–4 viste · R replay';
+    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · R replay';
 }
 updateHint();
 const menuView = createMenuView(onMenuCommand); // TV menu: setup at start, screen at the end of the match, phone pause
@@ -289,6 +300,7 @@ let acc = 0;
 let pendingSwing = false;
 let pendingLead = 0;
 let pendingShot: SwingType = 'topspin';
+let pendingHoldMs = 0; // F4: hold time of the released keyboard shot key (sets the power)
 let pendingSwing2 = false; // second phone (player 1) swing when the rewind could not apply it
 let pendingLead2 = 0;
 let pendingShot2: SwingType = 'topspin';
@@ -349,6 +361,7 @@ function resetMatch(c: MenuChoices): void {
   pendingSwing2 = false;
   pendingLead = 0;
   pendingLead2 = 0;
+  pendingHoldMs = 0;
   phoneSwings.length = 0;
   lastPx = match.playerX;
   lastPz = match.playerZ;
@@ -424,7 +437,7 @@ if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, aimMark, keys,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView,
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing at the current time).
     swing: (slot: number, shot: SwingType = 'topspin') => phoneSwings.push({ slot, t: nowMs(), shot, power: 0.8, direction: 0, elevation: 0 }),
@@ -445,7 +458,9 @@ stage.renderer.setAnimationLoop(() => {
   quality.tick(frameDt);
   const frameWall = nowMs();
   syncPhonePause(); // automatic pause for missing phones; closes itself when they are back
-  const keyShot = keys.consumeSwing(); // read also in the menu, so a key pressed there does not swing later
+  const keyShot = keys.consumeSwing(); // released shot key (the swing request); read also in the menu
+  const keyHoldMs = keys.holdMs(); // how long it was held (F4 power)
+  const keyHeld = keys.heldShot(); // shot key currently held (F4 charge and aim)
   if (menuView.open) {
     phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped
   } else {
@@ -453,6 +468,7 @@ stage.renderer.setAnimationLoop(() => {
       pendingSwing = true;
       pendingLead = 0;
       pendingShot = keyShot;
+      pendingHoldMs = keyHoldMs;
     }
 
     // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
@@ -482,11 +498,26 @@ stage.renderer.setAnimationLoop(() => {
     const accStart = acc + frameDt;
     let steps = 0;
     while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
-      const input: MatchInput = { move: keys.move(), moveX: keys.moveX(), auto: phoneAuto, swing: pendingSwing, swingLead: pendingLead, shot: pendingShot };
+      // F4 keyboard: holding a shot key charges and aims (arrows steer the reticle, the player stands still);
+      // releasing it swings. Without a held key the arrows move the player as before.
+      const holding = keyHeld !== null;
+      const input: MatchInput = {
+        move: holding ? 0 : keys.move(),
+        moveX: holding ? 0 : keys.moveX(),
+        auto: phoneAuto,
+        swing: pendingSwing,
+        swingLead: pendingLead,
+        shot: holding ? keyHeld : pendingShot,
+        hold: holding,
+        holdMs: pendingSwing ? pendingHoldMs : undefined,
+        aimX: holding ? keys.move() : 0,
+        aimY: holding ? keys.moveX() : 0,
+      };
       if (twoPlayer) input.p2 = { swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2 };
       pendingSwing = false;
       pendingLead = 0;
       pendingShot = 'topspin';
+      pendingHoldMs = 0;
       pendingSwing2 = false;
       pendingLead2 = 0;
       pendingShot2 = 'topspin';
@@ -546,6 +577,8 @@ stage.renderer.setAnimationLoop(() => {
   const ball = match.ball;
   const moodT = match.t - moods.t;
 
+  // F4: the aimed-target mark lives only on the live court, only while charging, and not on Hard.
+  aimMark.visible = false;
   if (replay) {
     // ---- Replay frame: interpolate the recorded steps and use a cinematic camera ----
     const c = Math.min(replay.cursor, replay.to - 1.0001);
@@ -612,6 +645,13 @@ stage.renderer.setAnimationLoop(() => {
       moodT,
     });
     applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p });
+    const showAim = !menuView.open && match.holding && (match.phase === 'serveFlight' || match.phase === 'rally') && difficulty !== 'hard';
+    if (showAim) {
+      const tg = aimTarget(match.aimX, match.aimY, match.holdShot);
+      aimMark.position.x = tg.x;
+      aimMark.position.z = tg.z;
+      aimMark.visible = true;
+    }
   }
 
   // Footsteps follow the humans' real speed (both in two-player mode); crowd murmur follows phase and rally length.

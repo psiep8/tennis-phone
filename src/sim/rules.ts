@@ -60,6 +60,12 @@ export function hitQuality(swingT: number, ballY: number, ballZ: number, playerZ
   return { q, qTime, qHeight, qLateral };
 }
 
+/** Signed timing error of a swing: 0 at the sweet contact point, -1 at the earliest contact, +1 at the latest. */
+export function timingDev(swingT: number): number {
+  const sw = PLAYER.swing;
+  return clamp((swingT - sw.contactSweet) / (sw.contactSweet - sw.contactStart), -1, 1);
+}
+
 /** Can this racket position reach the ball? Contact box in front of the player. */
 export function inReach(x: number, y: number, z: number, playerX: number, contactX: number, playerZ: number): boolean {
   return (

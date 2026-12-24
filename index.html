@@ -7,6 +7,7 @@
   </head>
   <body>
     <canvas id="game" aria-label="Campo da tennis"></canvas>
+    <div id="flash" aria-hidden="true"></div>
     <div id="hud">
       <div id="topleft">
         <div id="scoreboard" aria-label="Punteggio">
@@ -27,6 +28,7 @@
         <div id="server">Servizio: tu · 1°</div>
         <div id="serve" class="hidden" aria-hidden="true"><div id="serve-zone"></div><div id="serve-fill"></div></div>
       </div>
+      <div id="power" class="hidden" aria-hidden="true"><div id="power-fill"></div></div>
       <div id="speed"></div>
       <div id="message" data-tone="good" aria-live="polite"></div>
       <div id="replay-banner" aria-live="off">REPLAY <b>×0,35</b> · <span id="replay-shot"></span></div>
@@ -39,7 +41,7 @@
           <button type="button" id="replay-btn" class="replay">Replay</button>
           <button type="button" id="quality-btn" class="quality" title="Qualità grafica (tasto Q)">Qualità: auto</button>
         </div>
-        <div id="hint">← → laterale · ↑ ↓ avanti/indietro · Spazio topspin · J slice · K piatto · L pallonetto · I palla corta · 1–4 viste · R replay</div>
+        <div id="hint">← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · R replay</div>
       </div>
     </div>
     <!-- Pairing panel outside #hud: #hud is fixed and would trap it below the TV menu. -->

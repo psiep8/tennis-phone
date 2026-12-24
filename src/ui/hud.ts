@@ -1,5 +1,5 @@
 // DOM heads-up display for the match: broadcast scoreboard, server, serve timing bar, ball speed and calls.
-import { SERVE } from '../config.ts';
+import { SERVE, SHOT } from '../config.ts';
 import type { MatchEvent, MatchState } from '../sim/match.ts';
 import { playerPointLabel, pointLabel, type Player } from '../sim/scoring.ts';
 
@@ -42,7 +42,11 @@ const HIT: Record<string, Feedback> = {
 export function feedbackForMatchEvent(e: MatchEvent, me: Player = 0): Feedback | null {
   switch (e.type) {
     case 'hit':
-      return e.by === me ? (HIT[e.label] ?? null) : null;
+      if (e.by !== me) return null;
+      // F4: a swing far from the sweet moment is called out by its side.
+      if (e.timing === 'early') return { text: 'Presto!', tone: 'weak' };
+      if (e.timing === 'late') return { text: 'Tardi!', tone: 'weak' };
+      return HIT[e.label] ?? null;
     case 'call':
       if (e.kind === 'fault') return { text: 'Fallo!', tone: 'bad' };
       if (e.kind === 'let') return { text: 'Nastro! Si rigioca', tone: 'weak' };
@@ -104,6 +108,9 @@ export function createHud(twoPlayer = false): Hud {
   const serveEl = document.querySelector<HTMLElement>('#serve')!;
   const zoneEl = document.querySelector<HTMLElement>('#serve-zone')!;
   const fillEl = document.querySelector<HTMLElement>('#serve-fill')!;
+  const powerEl = document.querySelector<HTMLElement>('#power')!;
+  const powerFillEl = document.querySelector<HTMLElement>('#power-fill')!;
+  const flashEl = document.querySelector<HTMLElement>('#flash');
 
   // Serve bar: 0 .. sweet + window seconds. The green zone is where the timing quality is at least 0.6.
   const total = SERVE.sweet + SERVE.window;
@@ -121,6 +128,7 @@ export function createHud(twoPlayer = false): Hud {
   let lastServer = '';
   let lastSpeed = -1;
   let lastBar = -1;
+  let lastPower = -1;
 
   const show = (text: string, tone: string) => {
     msgEl.textContent = text;
@@ -128,6 +136,12 @@ export function createHud(twoPlayer = false): Hud {
     msgEl.classList.remove('show');
     void msgEl.offsetWidth; // restart the CSS transition
     msgEl.classList.add('show');
+    // F4: perfect timing gets a short flash around the screen.
+    if (tone === 'perfect' && flashEl) {
+      flashEl.classList.remove('go');
+      void flashEl.offsetWidth;
+      flashEl.classList.add('go');
+    }
     hideAt = performance.now() + 1400;
   };
 
@@ -209,6 +223,19 @@ export function createHud(twoPlayer = false): Hud {
           lastBar = pct;
           fillEl.style.left = `${pct}%`;
         }
+      }
+      // F4 power bar: fills while a shot key is held (holdT), stays a moment at impact showing the latched power.
+      const inPlay = s.phase === 'serve' || s.phase === 'serveFlight' || s.phase === 'rally';
+      const showPower = inPlay && (s.holding || (s.swingT >= 0 && s.swingT <= 0.2));
+      powerEl.classList.toggle('hidden', !showPower);
+      if (showPower) {
+        const p = Math.min(1, Math.max(0, s.holding ? s.holdT / SHOT.power.chargeTime : s.swingPower));
+        const pct = Math.round(p * 1000) / 10;
+        if (pct !== lastPower) {
+          lastPower = pct;
+          powerFillEl.style.width = `${pct}%`;
+        }
+        powerEl.classList.toggle('max', pct >= 80);
       }
       if (hideAt > 0 && performance.now() > hideAt) {
         hideAt = 0;

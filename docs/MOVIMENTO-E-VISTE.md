@@ -9,7 +9,7 @@ Il giocatore ora si muove anche in avanti e indietro, e le telecamere sono quatt
 | `←` `→` o `A` `D` | laterale (destra/sinistra) |
 | `↑` o `W` | avanti, verso la rete |
 | `↓` o `S` | indietro, verso il fondo campo |
-| `Spazio`, `J`, `K`, `L`, `I` | colpi (invariati: vedi `docs/COLPI.md`) |
+| `Spazio`, `J`, `K`, `L`, `I` | colpi: tieni premuto per caricare, mira con le frecce, rilascia per colpire (F4: vedi `docs/COLPI.md`) |
 | `1`–`4` o `C` | vista: Lontana, Media, Vicina, POV occhi |
 | `R` | replay slow motion on/off |
 | mouse / dito | pulsanti in basso: viste, Replay, qualità, pausa |
@@ -24,7 +24,7 @@ Tastiera e telefono si possono usare insieme: i tasti vincono sempre sul movimen
 - **Velocità e limiti** (`PLAYER` in `src/config.ts`): 7,0 m/s su tutti e due gli assi; laterale fino a ±4,6 m; indietro fino a −14,5 m (poco più di 2 m dietro la linea di fondo, x = −11,885); avanti fino a −1,0 m, cioè a un metro dalla rete (dal 24/12, tappa F6: volée e gioco a rete).
 - **Ogni punto riparte dalla battuta**: il giocatore torna a x = −12,35 (subito dietro la linea di fondo).
 - **Colpire da dentro il campo**: la racchetta colpisce dove si trova il personaggio. Avanzando si prendono le palle corte, si colpisce prima e vicino alla rete si gioca la volée (senza rimbalzo) e la schiacciata; anche la linea della «palla persa» segue il giocatore (1,2 m dietro di lui, `FEED.behind`). Dettagli in `docs/COLPI.md`, sezione «Volée, schiacciata e gioco a rete».
-- Il colpo, la qualità e il timing non cambiano con il movimento: restano quelli di `docs/COLPI.md`.
+- Il colpo, la qualità e il timing non cambiano con il movimento: restano quelli di `docs/COLPI.md`. Mentre tieni premuto un tasto di colpo il personaggio rallenta (45% della velocità) e le frecce mirano invece di spostarlo (F4).
 
 ## Le quattro viste
 
@@ -59,6 +59,6 @@ Le posizioni e le ottiche sono in `RENDER.views` (`src/config.ts`), il codice in
 ## Come provare
 
 1. `npm run dev` e apri `http://127.0.0.1:5173/?avvio=1&superficie=terra&vista=lontana` (senza telefono).
-2. `Spazio` per servire; tieni `↑`/`W` per avanzare, `↓`/`S` per tornare indietro, `←`/`→` per il lato: senza telefono il personaggio sta fermo se non tocchi i tasti.
+2. `Spazio` per servire; tieni `↑`/`W` per avanzare, `↓`/`S` per tornare indietro, `←`/`→` per il lato: senza telefono il personaggio sta fermo se non tocchi i tasti. Per il colpo (F4) tieni premuto `Spazio`/`J`/`K`/`L`/`I`, mira con le frecce e rilascia.
 3. Tasti `1`–`4` (o `C`) per girare le viste: `1` Lontana, `2` Media, `3` Vicina, `4` POV. Prova `3` e `4` muovendoti: la telecamera segue.
 4. Per provare il movimento automatico, collega un telefono al Posto 1: senza tasti il personaggio si muove da solo.

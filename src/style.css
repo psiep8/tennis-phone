@@ -278,6 +278,53 @@ body {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 
+/* ---- F4: charge power bar and perfect flash ---- */
+#power {
+  position: absolute;
+  left: 50%;
+  bottom: 9.5vh;
+  width: clamp(180px, 20vw, 360px);
+  height: clamp(10px, 0.8vw, 15px);
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: rgba(11, 22, 24, 0.86);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+#power.hidden {
+  display: none;
+}
+
+#power-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 8px;
+  background: var(--ball);
+}
+
+#power.max #power-fill {
+  background: #ff8a4c;
+}
+
+#flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 4;
+  background: radial-gradient(ellipse at center, rgba(255, 244, 170, 0) 40%, rgba(255, 240, 150, 0.3) 100%);
+}
+
+#flash.go {
+  animation: flash 0.3s ease-out;
+}
+
+@keyframes flash {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
 /* ---- Speed, calls, replay banner ---- */
 #speed {
   position: absolute;

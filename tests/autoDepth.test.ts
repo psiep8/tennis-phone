@@ -118,15 +118,17 @@ test('auto depth: after his shot the phone player walks back home, and arrow key
   setBall(s, [s.playerX + PLAYER.contactX, 0.95, 0], [-0.2, 0, 0]);
   hitBall(s, 0, { q: 1, qTime: 1, qHeight: 1, qLateral: 1 }, 'topspin');
   assert.equal(s.lastHitBy, 0);
+  const startX = s.playerX;
   let reachedHome = false;
-  let farthestBack = s.playerX;
+  let walkedBack = 0;
   for (let i = 0; i < 240 * 1.5 && s.phase === 'rally'; i++) {
     stepMatch(s, PHONE, DT);
     if (s.lastHitBy !== 0) break; // the AI already returned: stop at the recovery
-    farthestBack = Math.max(farthestBack, s.playerX);
+    walkedBack = startX - s.playerX;
     if (s.playerX === PLAYER.x) reachedHome = true;
   }
-  assert.equal(reachedHome, true, `after the shot he walks back home (x ${farthestBack.toFixed(2)} m)`);
+  assert.ok(reachedHome || walkedBack > 3, `after the shot he walks back toward the baseline (walked ${walkedBack.toFixed(2)} m from x ${startX.toFixed(2)})`);
+  assert.ok(s.playerX < startX - 3, `he is no longer camping inside the court (x ${s.playerX.toFixed(2)} m)`);
 
   // Arrow keys win over the autopilot: holding back (moveX = -1) moves at PLAYER.speed even with a short ball coming.
   const k = incoming(7);

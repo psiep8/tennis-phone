@@ -1,10 +1,10 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
-import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE } from '../config.ts';
+import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT } from '../config.ts';
 import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
-import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry } from './rules.ts';
+import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
 import { newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
 import { chooseStroke } from './stroke.ts';
@@ -63,6 +63,15 @@ function setupServe(s: MatchState): void {
   resetAutoMove(s.auto);
   resetAutoMove(s.auto2);
   s.aiShot = 'topspin';
+  // F4: every point starts with no charge and the aim back in the middle.
+  s.holding = false;
+  s.holdT = 0;
+  s.holdShot = 'topspin';
+  s.swingPower = SHOT.aim.basePower;
+  s.swingAimX = 0;
+  s.swingAimY = 0;
+  s.aimX = 0;
+  s.aimY = 0;
 }
 
 export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDifficulty, setsToWin = 1, surface: SurfaceName = 'hard', twoPlayer = false): MatchState {
@@ -89,6 +98,14 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     swingT: -1,
     swingShot: 'topspin',
     swingStroke: 'forehand',
+    holding: false,
+    holdT: 0,
+    holdShot: 'topspin',
+    swingPower: SHOT.aim.basePower,
+    swingAimX: 0,
+    swingAimY: 0,
+    aimX: 0,
+    aimY: 0,
     backhand: 2,
     ai: newAi(),
     aiStroke: 'forehand',
@@ -174,6 +191,31 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     return;
   }
 
+  // F4 — charge and aim (keyboard hold-release). While a shot key is held the power bar fills and the aim
+  // arrows move the reticle; the player moves slower (PLAYER.chargeSlow). Also tracked while waiting to serve.
+  let releasedHold = 0;
+  let wasHolding = false;
+  if (input.hold) {
+    s.holding = true;
+    s.holdT = Math.min(s.holdT + dt, 2);
+    if (input.shot) s.holdShot = input.shot;
+    s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+    s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+  } else if (s.holding) {
+    wasHolding = true;
+    releasedHold = s.holdT;
+    s.holding = false;
+    s.holdT = 0;
+  }
+  let powerNow = input.power;
+  if (powerNow === undefined) {
+    if (input.holdMs !== undefined) powerNow = input.holdMs / 1000 / SHOT.power.chargeTime;
+    else if (wasHolding) powerNow = releasedHold / SHOT.power.chargeTime;
+    else if (s.holding) powerNow = s.holdT / SHOT.power.chargeTime;
+    else powerNow = SHOT.aim.basePower;
+  }
+  powerNow = clamp(powerNow, 0, 1);
+
   if (s.phase === 'serve') {
     s.serveT += dt;
     if (s.score.server === 0) {
@@ -182,6 +224,9 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         const qTime = 1 - clamp(Math.abs(s.serveT - SERVE.sweet) / SERVE.window, 0, 1);
         s.swingT = 0;
         s.swingStroke = 'serve';
+        s.swingPower = powerNow;
+        s.swingAimX = s.aimX;
+        s.swingAimY = s.aimY;
         launchServe(s, qTime);
       }
     } else if (s.twoPlayer) {
@@ -217,17 +262,18 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   const auto = input.auto ?? true;
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
   const view = { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface };
+  const slow = s.holding ? PLAYER.chargeSlow : 1; // F4: the player slows down while charging a shot
   if (auto) {
-    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt);
+    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt, 0, slow);
     s.playerX = pos.x;
     s.playerZ = pos.z;
   } else {
     s.auto.planId = -1;
     s.auto.vz = 0;
     s.auto.vx = 0;
-    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * slow * dt, -PLAYER.zLimit, PLAYER.zLimit);
     const moveX = input.moveX ?? 0;
-    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * dt, PLAYER.xMin, PLAYER.xMax);
+    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * slow * dt, PLAYER.xMin, PLAYER.xMax);
   }
   if (s.swingT >= 0) {
     s.swingT += dt;
@@ -236,6 +282,9 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   if (input.swing && s.swingT < 0) {
     s.swingT = input.swingLead ?? 0;
     s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
+    s.swingPower = powerNow; // F4: power and aim are latched at swing start
+    s.swingAimX = s.aimX;
+    s.swingAimY = s.aimY;
     s.swingStroke = chooseStroke({
       serve: false,
       ballY: b.p.y,
@@ -347,7 +396,12 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd &&
       inReach(b.p.x, b.p.y, b.p.z, s.playerX, PLAYER.contactX, s.playerZ)
     ) {
-      hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot);
+      hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot, {
+        power: s.swingPower,
+        aimX: s.swingAimX,
+        aimY: s.swingAimY,
+        dev: timingDev(s.swingT),
+      });
       return;
     }
     if (
@@ -357,7 +411,13 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.ai.swingT >= sw.contactStart && s.ai.swingT <= sw.contactEnd &&
       inReach(b.p.x, b.p.y, b.p.z, s.ai.x, -PLAYER.contactX, s.ai.z)
     ) {
-      hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z), s.aiShot);
+      // Player 1 in two-player mode is human too: same F4 aim and timing, centre aim for now (second phone from F4/F7).
+      hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z), s.aiShot, {
+        power: SHOT.aim.basePower,
+        aimX: 0,
+        aimY: 0,
+        dev: timingDev(s.ai.swingT),
+      });
       return;
     }
   }
