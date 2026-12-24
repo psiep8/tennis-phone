@@ -26,8 +26,18 @@ export type SwingMessage = {
   elevation: number; // -1..1
   faceRoll: number; // -1..1
   shot: SwingType;
+  aimX?: number; // F7: aim left/right, -1..1 (+ = the striker's right)
+  aimY?: number; // F7: aim depth, -1..1 (- short, + deep)
 };
-export type LiveMessage = { v: 1; type: 'live'; seq: number; power: number };
+export type LiveMessage = {
+  v: 1;
+  type: 'live';
+  seq: number;
+  power: number;
+  holding?: boolean; // F7: a finger is held on the phone screen (charging and aiming)
+  aimX?: number;
+  aimY?: number;
+};
 export type KeyMessage = { v: 1; type: 'key'; seq: number; key: MenuKey };
 
 export type WelcomeMessage = { v: 1; type: 'welcome'; seq: number; slot: number };
@@ -60,6 +70,20 @@ const isSwingType = (v: unknown): v is SwingType => typeof v === 'string' && (SW
 const isTone = (v: unknown): v is Tone => typeof v === 'string' && (TONES as readonly string[]).includes(v);
 const isMenuKey = (v: unknown): v is MenuKey => typeof v === 'string' && (MENU_KEYS as readonly string[]).includes(v);
 
+/** F7 optional aim fields: absent = not sent; present must be finite numbers (clamped to -1..1). */
+function parseAim(o: Record<string, unknown>): { aimX?: number; aimY?: number } | null {
+  const out: { aimX?: number; aimY?: number } = {};
+  if (o.aimX !== undefined) {
+    if (!isNum(o.aimX)) return null;
+    out.aimX = clamp(o.aimX, -1, 1);
+  }
+  if (o.aimY !== undefined) {
+    if (!isNum(o.aimY)) return null;
+    out.aimY = clamp(o.aimY, -1, 1);
+  }
+  return out;
+}
+
 /** Parse and validate a message that arrived over the wire. Returns null for anything invalid. */
 export function parseMessage(raw: unknown): NetMessage | null {
   let obj: unknown = raw;
@@ -91,6 +115,8 @@ export function parseMessage(raw: unknown): NetMessage | null {
     case 'swing': {
       if (!isNum(o.t) || !isNum(o.power) || !isNum(o.direction) || !isNum(o.elevation) || !isNum(o.faceRoll)) return null;
       if (!isSwingType(o.shot)) return null;
+      const aim = parseAim(o);
+      if (aim === null) return null;
       return {
         v: 1,
         type: 'swing',
@@ -101,11 +127,16 @@ export function parseMessage(raw: unknown): NetMessage | null {
         elevation: clamp(o.elevation, -1, 1),
         faceRoll: clamp(o.faceRoll, -1, 1),
         shot: o.shot,
+        ...aim,
       };
     }
     case 'live': {
       if (!isNum(o.power)) return null;
-      return { v: 1, type: 'live', seq, power: clamp(o.power, 0, 1) };
+      const holding = o.holding;
+      if (holding !== undefined && typeof holding !== 'boolean') return null;
+      const aim = parseAim(o);
+      if (aim === null) return null;
+      return { v: 1, type: 'live', seq, power: clamp(o.power, 0, 1), ...(holding !== undefined ? { holding } : {}), ...aim };
     }
     case 'key': {
       if (!isMenuKey(o.key)) return null;

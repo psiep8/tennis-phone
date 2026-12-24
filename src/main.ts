@@ -42,11 +42,11 @@ import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, type Fee
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type MenuCommand } from './ui/menu.ts';
-import { createLink, type LinkSwing } from './net/link.ts';
+import { createLink, type LinkLive, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { MATCH, NET, PLAYER, QUALITY } from './config.ts';
+import { MATCH, NET, PHONE, PLAYER, QUALITY } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -275,8 +275,20 @@ const MAX_STEPS = 12;
 
 // Swings from the phone, with their peak on the PC clock (ms). They are judged at their peak time below.
 const phoneSwings: LinkSwing[] = [];
+// F7: touch hold (charge + aim) from the phone's live channel. Unreliable: it counts only while newer than PHONE.holdGraceMs.
+type PhoneHold = { held: boolean; aimX: number; aimY: number; at: number };
+const phoneHold: [PhoneHold, PhoneHold] = [
+  { held: false, aimX: 0, aimY: 0, at: -Infinity },
+  { held: false, aimX: 0, aimY: 0, at: -Infinity },
+];
+const onPhoneLive = (slot: number, live: LinkLive): void => {
+  if (slot > 1) return;
+  phoneHold[slot] = { held: live.holding, aimX: live.aimX, aimY: live.aimY, at: nowMs() };
+};
+const phoneHolding = (slot: 0 | 1): boolean => phoneHold[slot].held && nowMs() - phoneHold[slot].at <= PHONE.holdGraceMs;
 const link = createLink({
   onSwing: (sw) => phoneSwings.push(sw),
+  onLive: onPhoneLive,
   onKey: (k) => menuView.key(k), // phone "Menu TV" pad: acts only while the menu is open
   onStatus: (s) => {
     // A phone that answers again is a phone the match waits for again (slot 1 only matters in two-player mode).
@@ -301,9 +313,15 @@ let pendingSwing = false;
 let pendingLead = 0;
 let pendingShot: SwingType = 'topspin';
 let pendingHoldMs = 0; // F4: hold time of the released keyboard shot key (sets the power)
+let pendingPower: number | undefined; // F7: power and aim of a phone swing that starts now (peak was now or later)
+let pendingAimX: number | undefined;
+let pendingAimY: number | undefined;
 let pendingSwing2 = false; // second phone (player 1) swing when the rewind could not apply it
 let pendingLead2 = 0;
 let pendingShot2: SwingType = 'topspin';
+let pendingPower2: number | undefined;
+let pendingAimX2: number | undefined;
+let pendingAimY2: number | undefined;
 let stateSentAt = -Infinity;
 // Character moods after a point: the character only follows what the sim decided.
 let moods: { player: Mood; ai: Mood; t: number } = { player: 'none', ai: 'none', t: 0 };
@@ -362,7 +380,15 @@ function resetMatch(c: MenuChoices): void {
   pendingLead = 0;
   pendingLead2 = 0;
   pendingHoldMs = 0;
+  pendingPower = undefined;
+  pendingAimX = undefined;
+  pendingAimY = undefined;
+  pendingPower2 = undefined;
+  pendingAimX2 = undefined;
+  pendingAimY2 = undefined;
   phoneSwings.length = 0;
+  phoneHold[0] = { held: false, aimX: 0, aimY: 0, at: -Infinity };
+  phoneHold[1] = { held: false, aimX: 0, aimY: 0, at: -Infinity };
   lastPx = match.playerX;
   lastPz = match.playerZ;
   lastAiZ = match.ai.z;
@@ -439,8 +465,14 @@ if (import.meta.env.DEV) {
   Object.assign(window, {
     renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, aimMark, keys,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView,
-    // Development helper: pretend a phone in `slot` swung (same path as a real phone swing at the current time).
-    swing: (slot: number, shot: SwingType = 'topspin') => phoneSwings.push({ slot, t: nowMs(), shot, power: 0.8, direction: 0, elevation: 0 }),
+    // Development helpers: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power/aim and
+    // how long ago the peak was) or is holding (live channel: charge + aim).
+    swing: (slot: number, shot: SwingType = 'topspin', opts: { power?: number; aimX?: number; aimY?: number; agoMs?: number } = {}) =>
+      phoneSwings.push({
+        slot, t: nowMs() - (opts.agoMs ?? 0), shot, power: opts.power ?? 0.8, direction: 0, elevation: 0,
+        aimX: opts.aimX ?? 0, aimY: opts.aimY ?? 0,
+      }),
+    phoneLive: (slot: number, live: LinkLive) => onPhoneLive(slot, live),
     cam: {
       setCamMode, startReplay, stopReplay,
       get mode() { return camMode; },
@@ -463,6 +495,8 @@ stage.renderer.setAnimationLoop(() => {
   const keyHeld = keys.heldShot(); // shot key currently held (F4 charge and aim)
   if (menuView.open) {
     phoneSwings.length = 0; // TV menu open: the match waits and phone swings are dropped
+    phoneHold[0].held = false;
+    phoneHold[1].held = false;
   } else {
     if (keyShot) {
       pendingSwing = true;
@@ -478,16 +512,24 @@ stage.renderer.setAnimationLoop(() => {
       const sw = phoneSwings.shift()!;
       const second = twoPlayer && sw.slot === 1;
       if (sw.slot !== 0 && !second) continue;
-      const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, sw.shot, second ? 1 : 0);
+      if (sw.slot <= 1) phoneHold[sw.slot].held = false; // the swing closes the touch hold of that phone
+      // F7: the phone swing carries its power and aim into the simulation (also through the rewind).
+      const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, { shot: sw.shot, power: sw.power, aimX: sw.aimX, aimY: sw.aimY }, second ? 1 : 0);
       if (res === 'applied') phoneSwung = true;
       else if (second) {
         pendingSwing2 = true;
         pendingLead2 = PLAYER.swing.contactSweet;
         pendingShot2 = sw.shot;
+        pendingPower2 = sw.power;
+        pendingAimX2 = sw.aimX;
+        pendingAimY2 = sw.aimY;
       } else {
         pendingSwing = true;
         pendingLead = PLAYER.swing.contactSweet;
         pendingShot = sw.shot;
+        pendingPower = sw.power;
+        pendingAimX = sw.aimX;
+        pendingAimY = sw.aimY;
       }
     }
     // A swing request ends the replay at once and gives control back to the live match.
@@ -499,28 +541,43 @@ stage.renderer.setAnimationLoop(() => {
     let steps = 0;
     while (accStart - steps * DT >= DT && steps < MAX_STEPS) {
       // F4 keyboard: holding a shot key charges and aims (arrows steer the reticle, the player stands still);
-      // releasing it swings. Without a held key the arrows move the player as before.
-      const holding = keyHeld !== null;
+      // releasing it swings. F7 phone: a finger held on the phone screen charges and aims too (absolute aim from the
+      // live channel); the phone swing then carries its own power and aim. Without a hold the arrows move the player.
+      const phoneHeld = keyHeld === null && phoneHolding(0);
+      const holding = keyHeld !== null || phoneHeld;
       const input: MatchInput = {
         move: holding ? 0 : keys.move(),
         moveX: holding ? 0 : keys.moveX(),
         auto: phoneAuto,
         swing: pendingSwing,
         swingLead: pendingLead,
-        shot: holding ? keyHeld : pendingShot,
+        shot: (keyHeld ?? (phoneHeld ? 'topspin' : null)) ?? pendingShot,
         hold: holding,
         holdMs: pendingSwing ? pendingHoldMs : undefined,
-        aimX: holding ? keys.move() : 0,
-        aimY: holding ? keys.moveX() : 0,
+        power: pendingSwing ? pendingPower : undefined,
+        aimX: keyHeld !== null ? keys.move() : 0,
+        aimY: keyHeld !== null ? keys.moveX() : 0,
+        holdAimX: phoneHeld ? phoneHold[0].aimX : undefined,
+        holdAimY: phoneHeld ? phoneHold[0].aimY : undefined,
+        swingAimX: pendingSwing ? pendingAimX : undefined,
+        swingAimY: pendingSwing ? pendingAimY : undefined,
       };
-      if (twoPlayer) input.p2 = { swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2 };
+      if (twoPlayer) {
+        input.p2 = { swing: pendingSwing2, swingLead: pendingLead2, shot: pendingShot2, power: pendingPower2, aimX: pendingAimX2, aimY: pendingAimY2 };
+      }
       pendingSwing = false;
       pendingLead = 0;
       pendingShot = 'topspin';
       pendingHoldMs = 0;
+      pendingPower = undefined;
+      pendingAimX = undefined;
+      pendingAimY = undefined;
       pendingSwing2 = false;
       pendingLead2 = 0;
       pendingShot2 = 'topspin';
+      pendingPower2 = undefined;
+      pendingAimX2 = undefined;
+      pendingAimY2 = undefined;
       stepMatch(match, input, DT);
       steps++;
       // Wall time at the end of this step, for the rewind history.

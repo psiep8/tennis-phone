@@ -70,6 +70,9 @@ function setupServe(s: MatchState): void {
   s.swingPower = SHOT.aim.basePower;
   s.swingAimX = 0;
   s.swingAimY = 0;
+  s.p2Power = SHOT.aim.basePower;
+  s.p2AimX = 0;
+  s.p2AimY = 0;
   s.aimX = 0;
   s.aimY = 0;
 }
@@ -104,6 +107,9 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     swingPower: SHOT.aim.basePower,
     swingAimX: 0,
     swingAimY: 0,
+    p2Power: SHOT.aim.basePower,
+    p2AimX: 0,
+    p2AimY: 0,
     aimX: 0,
     aimY: 0,
     backhand: 2,
@@ -199,8 +205,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.holding = true;
     s.holdT = Math.min(s.holdT + dt, 2);
     if (input.shot) s.holdShot = input.shot;
-    s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
-    s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+    // F4 arrows steer the aim cursor; F7 a phone hold sends the absolute aim instead.
+    if (input.holdAimX !== undefined) s.aimX = clamp(input.holdAimX, -1, 1);
+    else s.aimX = clamp(s.aimX + (input.aimX ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
+    if (input.holdAimY !== undefined) s.aimY = clamp(input.holdAimY, -1, 1);
+    else s.aimY = clamp(s.aimY + (input.aimY ?? 0) * SHOT.aim.cursorSpeed * dt, -1, 1);
   } else if (s.holding) {
     wasHolding = true;
     releasedHold = s.holdT;
@@ -283,8 +292,9 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.swingT = input.swingLead ?? 0;
     s.swingShot = input.shot ?? 'topspin'; // latched: the shot type stays for the whole swing
     s.swingPower = powerNow; // F4: power and aim are latched at swing start
-    s.swingAimX = s.aimX;
-    s.swingAimY = s.aimY;
+    // F7: a phone swing brings its own aim; keyboard uses the aim cursor.
+    s.swingAimX = input.swingAimX !== undefined ? clamp(input.swingAimX, -1, 1) : s.aimX;
+    s.swingAimY = input.swingAimY !== undefined ? clamp(input.swingAimY, -1, 1) : s.aimY;
     s.swingStroke = chooseStroke({
       serve: false,
       ballY: b.p.y,
@@ -310,6 +320,10 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     if (input.p2?.swing && s.ai.swingT < 0) {
       s.ai.swingT = input.p2.swingLead ?? 0;
       s.aiShot = input.p2.shot ?? 'topspin';
+      // F7: the second phone brings its own power and aim.
+      s.p2Power = clamp(input.p2.power ?? SHOT.aim.basePower, 0, 1);
+      s.p2AimX = clamp(input.p2.aimX ?? 0, -1, 1);
+      s.p2AimY = clamp(input.p2.aimY ?? 0, -1, 1);
       p1Start = true;
     }
   } else {
@@ -411,11 +425,11 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.ai.swingT >= sw.contactStart && s.ai.swingT <= sw.contactEnd &&
       inReach(b.p.x, b.p.y, b.p.z, s.ai.x, -PLAYER.contactX, s.ai.z)
     ) {
-      // Player 1 in two-player mode is human too: same F4 aim and timing, centre aim for now (second phone from F4/F7).
+      // Player 1 in two-player mode is human too: same F4 aim, power and timing, from the second phone (F7).
       hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z), s.aiShot, {
-        power: SHOT.aim.basePower,
-        aimX: 0,
-        aimY: 0,
+        power: s.p2Power,
+        aimX: s.p2AimX,
+        aimY: s.p2AimY,
         dev: timingDev(s.ai.swingT),
       });
       return;

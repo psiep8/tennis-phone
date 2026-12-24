@@ -20,12 +20,17 @@ export type PhoneSwing = {
   elevation: number;
   faceRoll: number;
   shot: SwingType;
+  aimX: number; // F7: aim left/right, -1..1 (+ = the striker's right)
+  aimY: number; // F7: aim depth, -1..1 (- short, + deep)
 };
+
+/** F7: touch hold on the phone screen (charging and aiming); sent on the unreliable live channel. */
+export type PhoneControl = { holding: boolean; aimX: number; aimY: number };
 
 export type PhoneLink = {
   readonly clock: ClockSync;
   sendSwing(swing: PhoneSwing): void;
-  sendLive(power: number): void;
+  sendLive(power: number, control?: PhoneControl): void;
   /** Button of the "Menu TV" pad (up/down/left/right/ok): same as the arrow keys and Enter on the PC. */
   sendKey(key: MenuKey): void;
   dispose(): void;
@@ -180,11 +185,13 @@ export function createPhoneLink(room: string, cid: string, handlers: PhoneHandle
       const offset = clock.offset();
       // If the clocks are not synced yet, the PC still clamps the rewind, so send the raw peak.
       const t = offset === null ? sw.tPeak : sw.tPeak + offset;
-      send({ v: 1, type: 'swing', seq: seq++, t, power: sw.power, direction: sw.direction, elevation: sw.elevation, faceRoll: sw.faceRoll, shot: sw.shot });
+      send({ v: 1, type: 'swing', seq: seq++, t, power: sw.power, direction: sw.direction, elevation: sw.elevation, faceRoll: sw.faceRoll, shot: sw.shot, aimX: sw.aimX, aimY: sw.aimY });
     },
-    sendLive(power) {
+    sendLive(power, control) {
       try {
-        if (live?.open) live.send({ v: 1, type: 'live', seq: seq++, power });
+        if (live?.open) {
+          live.send({ v: 1, type: 'live', seq: seq++, power, ...(control ? { holding: control.holding, aimX: control.aimX, aimY: control.aimY } : {}) });
+        }
       } catch {
         /* live data is optional */
       }

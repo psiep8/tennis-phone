@@ -25,7 +25,15 @@ export type MatchEvent =
   | { type: 'match'; winner: Player };
 
 /** Input of player 1 (far side) when a second phone plays that side. */
-export type P2Input = { swing: boolean; swingLead?: number; shot?: SwingType };
+export type P2Input = {
+  swing: boolean;
+  swingLead?: number;
+  shot?: SwingType;
+  /** F7: power 0..1 and aim from the second phone, latched when its swing starts. */
+  power?: number;
+  aimX?: number;
+  aimY?: number;
+};
 
 export type MatchInput = {
   move: -1 | 0 | 1; // player 0 sideways: +1 = to his right (+z)
@@ -45,6 +53,12 @@ export type MatchInput = {
   aimX?: number;
   /** F4: aim axis this step while holding: -1..1 depth (-1 short, +1 deep). */
   aimY?: number;
+  /** F7: absolute aim while a phone holds (overrides the arrow cursor), -1..1. */
+  holdAimX?: number;
+  holdAimY?: number;
+  /** F4/F7: explicit aim latched by the swing starting this step (phone); default = the aim cursor. */
+  swingAimX?: number;
+  swingAimY?: number;
   p2?: P2Input;
 };
 
@@ -77,6 +91,9 @@ export type MatchState = {
   swingPower: number; // F4: power 0..1 latched when the current swing started
   swingAimX: number; // F4: aim left/right -1..1 latched when the current swing started
   swingAimY: number; // F4: aim depth -1..1 latched when the current swing started
+  p2Power: number; // F7: power 0..1 latched when player 1's (second phone) swing started
+  p2AimX: number; // F7: aim left/right of player 1's swing
+  p2AimY: number; // F7: aim depth of player 1's swing
   aimX: number; // F4: current aim cursor left/right (-1..1, + = the striker's right)
   aimY: number; // F4: current aim cursor depth (-1 short .. +1 deep)
   backhand: 1 | 2; // hands on the backhand animation (?rovescio=1|2)

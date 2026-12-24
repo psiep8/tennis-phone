@@ -243,6 +243,15 @@ export const SWING = {
   swipeRateForDisplay: 700,
 } as const;
 
+// F7 — touch hold on the phone screen: press to charge, drag to aim, release to swing.
+export const PHONE = {
+  aimDragPx: 70, // dragging this far from the touch start reaches full aim (±1)
+  liveEveryMs: 50, // how often the touch hold sends charge and aim to the PC (unreliable live channel)
+  holdGraceMs: 300, // PC: a phone hold stays active while live messages arrive within this time
+  gestureHoldMinMs: 50, // a motion swing during a hold uses the hold charge once the finger has been down this long
+  flickMaxMs: 250, // swipe mode: a shorter touch is a flick (shot from the swipe), a longer one is hold-release
+} as const;
+
 export const RENDER = {
   pixelRatioCap: 1.5,
   ballVisualRadius: 0.06, // slightly larger than the real ball for readability

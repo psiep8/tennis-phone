@@ -193,6 +193,38 @@ body.controller {
   color: var(--muted);
 }
 
+/* F7: aim pad while a finger is held on the screen (the dot moves with the drag). */
+#aim-pad {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 84px;
+  height: 84px;
+  border: 1px solid rgba(243, 238, 221, 0.22);
+  border-radius: 50%;
+  background: rgba(11, 22, 24, 0.45);
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.12s var(--ease);
+}
+
+#aim-pad.on {
+  opacity: 1;
+  border-color: rgba(217, 227, 83, 0.55);
+}
+
+#aim-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ball);
+  transform: translate(-50%, -50%);
+  transition: transform 0.05s linear;
+}
+
 #score {
   display: flex;
   flex-wrap: wrap;

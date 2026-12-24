@@ -18,11 +18,25 @@ export type LinkStatus = {
 };
 
 /** Swing from a phone as the match needs it: which phone, peak time (PC clock, ms) and gesture data. */
-export type LinkSwing = { slot: number; t: number; shot: SwingType; power: number; direction: number; elevation: number };
+export type LinkSwing = {
+  slot: number;
+  t: number;
+  shot: SwingType;
+  power: number;
+  direction: number;
+  elevation: number;
+  aimX: number; // F7: aim left/right -1..1 (+ = the striker's right)
+  aimY: number; // F7: aim depth -1..1 (- short, + deep)
+};
+
+/** F7 live data from the unreliable channel: power and touch hold/charge with aim. */
+export type LinkLive = { power: number; holding: boolean; aimX: number; aimY: number };
 
 export type LinkHandlers = {
   /** A swing event from a phone. slot = phone slot (0-based); t = peak time on the PC clock (ms). */
   onSwing(swing: LinkSwing): void;
+  /** F7 live hold/charge and aim from a phone (unreliable channel; may arrive in any order or be lost). */
+  onLive?(slot: number, live: LinkLive): void;
   /** A button of the phone's "Menu TV" pad (any connected phone). */
   onKey?(key: MenuKey): void;
   onStatus(status: LinkStatus): void;
@@ -134,7 +148,7 @@ export function createLink(handlers: LinkHandlers): PcLink {
     if (msg.type === 'hello') join(conn, ref, msg.cid);
     else if (msg.type === 'ping') sendTo(conn, { v: 1, type: 'pong', seq: msg.seq, t0: msg.t0, t1: nowMs() });
     else if (msg.type === 'swing' && ref.slot) {
-      handlers.onSwing({ slot: ref.slot.slot, t: msg.t, shot: msg.shot, power: msg.power, direction: msg.direction, elevation: msg.elevation });
+      handlers.onSwing({ slot: ref.slot.slot, t: msg.t, shot: msg.shot, power: msg.power, direction: msg.direction, elevation: msg.elevation, aimX: msg.aimX ?? 0, aimY: msg.aimY ?? 0 });
     } else if (msg.type === 'key' && ref.slot) {
       handlers.onKey?.(msg.key);
     }
@@ -191,8 +205,15 @@ export function createLink(handlers: LinkHandlers): PcLink {
       if (peer !== p) return;
       const meta = conn.metadata as { kind?: string } | undefined;
       if (meta?.kind === 'live') {
-        // Unreliable unordered channel for live data. Nothing needs it on the PC yet.
+        // Unreliable unordered channel: live power and (F7) touch hold/charge with aim, mapped to the phone's slot by cid.
         live.add(conn);
+        const cid = (conn.metadata as { cid?: string } | undefined)?.cid ?? '';
+        conn.on('data', (raw) => {
+          const msg = parseMessage(raw);
+          if (!msg || msg.type !== 'live' || !cid) return;
+          const s = slots.find((sl) => sl.cid === cid);
+          if (s) handlers.onLive?.(s.slot, { power: msg.power, holding: msg.holding ?? false, aimX: msg.aimX ?? 0, aimY: msg.aimY ?? 0 });
+        });
         const forget = (): void => void live.delete(conn);
         conn.on('close', forget);
         conn.on('error', forget);

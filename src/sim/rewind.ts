@@ -7,9 +7,20 @@ import { NET, PLAYER } from '../config.ts';
 import { loadRally, saveRally, stepRally, type RallyInput, type RallySnapshot, type RallyState } from './rally.ts';
 import type { SwingType } from '../net/protocol.ts';
 import type { Player } from './scoring.ts';
+import type { P2Input } from './matchTypes.ts';
 
-/** Input recorded per step: the practice-rally input plus the second player's swing (two-player match). */
-export type RingInput = RallyInput & { p2?: { swing: boolean; swingLead?: number; shot?: SwingType } };
+/** Input recorded per step: the practice-rally input, a phone swing's power/aim (F7) and the second player's swing. */
+export type RingInput = RallyInput & {
+  power?: number; // F7: explicit swing power carried by a phone swing
+  swingAimX?: number; // F4/F7: explicit aim latched by a swing (phone)
+  swingAimY?: number;
+  holdAimX?: number; // F7: absolute aim while a phone holds (replay keeps the same aim cursor)
+  holdAimY?: number;
+  p2?: P2Input;
+};
+
+/** F7: what a phone swing brings to the swing it inserts. Missing fields keep the normal defaults (topspin, base power, centre aim). */
+export type SwingSpec = { shot?: SwingType; power?: number; aimX?: number; aimY?: number };
 
 export type SwingResult =
   | 'applied' // swing inserted in the recorded history and replayed
@@ -26,13 +37,7 @@ export type RewindOps<S extends Rewindable, Snap extends { eventSeq: number }> =
 
 type StepRecord<Snap> = {
   wallMs: number; // PC clock time at the end of this step
-  move: RallyInput['move'];
-  swing: boolean;
-  swingLead: number;
-  shot: SwingType;
-  p2: boolean; // second player's swing (player 1 in two-player mode)
-  p2Lead: number;
-  p2Shot: SwingType;
+  input: RingInput; // the input that produced this step (swing, lead, shot, phone power/aim, second player)
   snap: Snap | null; // state AFTER this step
 };
 
@@ -47,7 +52,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     this.ops = ops;
     this.capacity = capacity;
     for (let i = 0; i < capacity; i++) {
-      this.recs.push({ wallMs: -Infinity, move: 0, swing: false, swingLead: 0, shot: 'topspin', p2: false, p2Lead: 0, p2Shot: 'topspin', snap: null });
+      this.recs.push({ wallMs: -Infinity, input: { move: 0, swing: false }, snap: null });
     }
   }
 
@@ -63,13 +68,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
   record(wallMs: number, input: RingInput, s: S): void {
     const r = this.recs[this.head];
     r.wallMs = wallMs;
-    r.move = input.move;
-    r.swing = input.swing;
-    r.swingLead = input.swingLead ?? 0;
-    r.shot = input.shot ?? 'topspin';
-    r.p2 = input.p2?.swing ?? false;
-    r.p2Lead = input.p2?.swingLead ?? 0;
-    r.p2Shot = input.p2?.shot ?? 'topspin';
+    r.input = input.p2 ? { ...input, p2: { ...input.p2 } } : { ...input };
     r.snap = this.ops.save(s);
     this.head = (this.head + 1) % this.capacity;
     if (this.len < this.capacity) this.len++;
@@ -89,8 +88,16 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
    * Insert a swing whose peak happened at `peakWallMs` (PC clock) and replay to the present.
    * `nowWallMs` caps how far back the swing may reach (maxRewindMs).
    * player: whose racket swung (0 = near player, 1 = far player in two-player mode).
+   * swing: the shot type, or (F7) the shot type plus the phone's power and aim (aimX/aimY -1..1).
    */
-  applySwingAt(s: S, peakWallMs: number, nowWallMs: number, maxRewindMs = NET.rewindMs, shot: SwingType = 'topspin', player: Player = 0): SwingResult {
+  applySwingAt(
+    s: S,
+    peakWallMs: number,
+    nowWallMs: number,
+    maxRewindMs = NET.rewindMs,
+    swing: SwingType | SwingSpec = 'topspin',
+    player: Player = 0,
+  ): SwingResult {
     if (this.len === 0) return 'none';
     if (peakWallMs >= this.latestWallMs()) return 'pending';
 
@@ -101,21 +108,34 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     while (k > 0 && this.at(k - 1).wallMs >= target) k--;
     if (k === 0) return 'pending'; // history too short to cover the peak
 
+    const spec: SwingSpec = typeof swing === 'string' ? { shot: swing } : swing;
+    const shot = spec.shot ?? 'topspin';
+
     // Swing timer at the end of step k so that swingT == contactSweet at time `target`.
     const lead = PLAYER.swing.contactSweet + (this.at(k).wallMs - target) / 1000;
 
     // Keep the inputs of the steps we are about to replay (the snapshots get overwritten).
+    // Step k gets the phone swing (with its F7 power and aim); the later steps replay as recorded.
     const inputs: RingInput[] = [];
     for (let i = k; i < this.len; i++) {
-      const r = this.at(i);
-      const p2 = { swing: r.p2, swingLead: r.p2Lead, shot: r.p2Shot };
-      inputs.push(
-        i === k
-          ? player === 0
-            ? { move: r.move, swing: true, swingLead: lead, shot, p2 }
-            : { move: r.move, swing: r.swing, swingLead: r.swingLead, shot: r.shot, p2: { swing: true, swingLead: lead, shot } }
-          : { move: r.move, swing: r.swing, swingLead: r.swingLead, shot: r.shot, p2 },
-      );
+      const inp: RingInput = { ...this.at(i).input };
+      if (i === k) {
+        if (player === 0) {
+          inp.swing = true;
+          inp.swingLead = lead;
+          inp.shot = shot;
+          if (spec.power !== undefined) inp.power = spec.power;
+          if (spec.aimX !== undefined) inp.swingAimX = spec.aimX;
+          if (spec.aimY !== undefined) inp.swingAimY = spec.aimY;
+        } else {
+          const p2: P2Input = { ...(inp.p2 ?? { swing: false }), swing: true, swingLead: lead, shot };
+          if (spec.power !== undefined) p2.power = spec.power;
+          if (spec.aimX !== undefined) p2.aimX = spec.aimX;
+          if (spec.aimY !== undefined) p2.aimY = spec.aimY;
+          inp.p2 = p2;
+        }
+      }
+      inputs.push(inp);
     }
 
     const before = this.at(k - 1).snap!;
@@ -126,12 +146,7 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
       const inp = inputs[i - k]!;
       this.ops.step(s, inp, DT);
       const r = this.at(i);
-      r.swing = inp.swing;
-      r.swingLead = inp.swingLead ?? 0;
-      r.shot = inp.shot ?? 'topspin';
-      r.p2 = inp.p2?.swing ?? false;
-      r.p2Lead = inp.p2?.swingLead ?? 0;
-      r.p2Shot = inp.p2?.shot ?? 'topspin';
+      r.input = inp;
       r.snap = this.ops.save(s);
     }
 
