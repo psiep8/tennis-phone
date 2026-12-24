@@ -15,10 +15,10 @@ const worldD = COURT.doublesWidth + 2 * COURT.runSide;
 type Palette = { surround: string; court: string; line: string; ground: number };
 
 const PALETTES: Record<SurfaceName, Palette> = {
-  hard: { surround: '#2e6b57', court: '#2f62ab', line: '#f4f6f2', ground: 0x23443a }, // outdoor cement, blue court
+  hard: { surround: '#a84a39', court: '#1f5f8a', line: '#f4f6f2', ground: 0x33231f }, // outdoor cement: teal-blue court, brick-red surround
   clay: { surround: '#b0503a', court: '#ba5a40', line: '#f6f0e7', ground: 0x4d3324 }, // red clay
   grass: { surround: '#417c3d', court: '#4a8a44', line: '#f4f6f0', ground: 0x2c5230 }, // grass
-  indoor: { surround: '#57606c', court: '#3a6a8c', line: '#f2f4f6', ground: 0x1b2026 }, // indoor cement, blue-grey hall
+  indoor: { surround: '#1f2e50', court: '#2e3a48', line: '#f2f4f6', ground: 0x121826 }, // indoor cement at night: dark slate court, deep navy surround
 };
 
 function seeded(seed: number): () => number {
@@ -106,7 +106,7 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
       g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
     }
   } else if (surface === 'indoor') {
-    // Indoor acrylic/cement: clean court, faint floor-panel seams.
+    // Indoor acrylic/cement at night: dark slate court, deep navy surround, faint floor-panel seams.
     g.fillStyle = pal.court;
     g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
     g.fillStyle = 'rgba(0,0,0,0.07)';
@@ -119,7 +119,7 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
     g.fillStyle = grad;
     g.fillRect(0, 0, TEXTURE_W, TEXTURE_H);
   } else {
-    // Outdoor cement: flat blue court, slightly worn.
+    // Outdoor cement: flat teal-blue court, brick-red surround, slightly worn.
     g.fillStyle = pal.court;
     g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
     for (let i = 0; i < 5000; i++) {
