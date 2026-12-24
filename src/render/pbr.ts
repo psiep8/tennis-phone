@@ -62,7 +62,7 @@ export type PbrLook = {
 export function pbrMaterial(lib: PbrLibrary, kind: PbrKind, look: PbrLook): THREE.MeshStandardMaterial {
   const metalness = look.metalness ?? 0;
   const set = lib[kind];
-  if (!set) return new THREE.MeshStandardMaterial({ color: look.color, roughness: look.roughness, metalness, side: look.side });
+  if (!set) return new THREE.MeshStandardMaterial({ color: look.color, roughness: look.roughness, metalness, side: look.side ?? THREE.FrontSide });
   const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(look.color).multiplyScalar(look.gain ?? 1),
     map: set.map,
@@ -70,7 +70,7 @@ export function pbrMaterial(lib: PbrLibrary, kind: PbrKind, look: PbrLook): THRE
     roughnessMap: set.roughnessMap,
     roughness: look.roughness,
     metalness,
-    side: look.side,
+    side: look.side ?? THREE.FrontSide,
   });
   if (look.normal !== undefined) mat.normalScale.set(look.normal, look.normal);
   return mat;

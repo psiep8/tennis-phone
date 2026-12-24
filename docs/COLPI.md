@@ -1,5 +1,7 @@
 # Colpi e animazioni (Tappa 3)
 
+> Nota (24/12): le volée sono animate, ma la simulazione attuale accetta il colpo della racchetta solo dopo un rimbalzo (`src/sim/match.ts`). Quindi in partita la volée non si può ancora giocare: arriva con la tappa F6 (a rete).
+
 Dieci colpi, ognuno con preparazione, impatto e finale. Il tipo di colpo lo decide la simulazione quando parte lo swing (`src/sim/stroke.ts`, campo `swingStroke` / `aiStroke` in `match.ts`); il personaggio lo segue usando i punti chiave della racchetta in `src/render/strokes.ts`. Il nome resta fissato per tutta l'animazione, anche nel replay.
 
 ## Ordine di scelta (`chooseStroke`)

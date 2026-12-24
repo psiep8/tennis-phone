@@ -22,7 +22,7 @@ export function createStage(canvas: HTMLCanvasElement, initialTier: QualityTier 
   };
   applyResolution();
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // three r188 removed PCFSoftShadowMap
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fb8d8);

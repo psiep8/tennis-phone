@@ -6,7 +6,7 @@ Always answer the user in **Italian**, in plain words. The user is not necessari
 ## Stack (do not change without asking)
 - TypeScript (strict), Vite, three.js (WebGLRenderer first), PeerJS (WebRTC), Howler.js.
 - No game engine, no physics engine, no UI framework.
-- Open-source code; assets CC0 or made by us. Every third-party asset is logged in `assets/CREDITS.md` with URL and licence.
+- Open-source code. Assets are CC0, CC BY or CC BY-SA, or made by us; prefer CC0, then CC BY. Prefer realistic, customisable assets (realism is the top priority). Every third-party asset is logged in `assets/CREDITS.md` with author, URL and exact licence.
 - No real tournament, athlete or brand names.
 
 ## Layout
