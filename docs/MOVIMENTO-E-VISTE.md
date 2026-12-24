@@ -18,9 +18,9 @@ Tastiera e telefono si possono usare insieme: i tasti vincono sempre sul movimen
 
 ## Come si muove il personaggio
 
-- **Con il telefono sul Posto 1** (o in due giocatori con il telefono del Posto 1): movimento automatico in stile Wii. Senza tasti il personaggio segue la riga della palla che arriva, va verso il fondo campo quando serve e, a fine scambio, torna da solo sul punto di battuta. I tasti (frecce/WASD) lo spostano lo stesso.
+- **Con il telefono sul Posto 1** (o in due giocatori con il telefono del Posto 1): movimento automatico in stile Wii. Senza tasti il personaggio segue la riga della palla che arriva, **si avvicina da solo alle palle corte** (palla che rimbalza entro 6,6 m dalla rete: sceglie il punto d'incontro più avanzato che riesce a raggiungere in tempo e lo aspetta lì) e, dopo il colpo o se la palla è fuori portata, **rientra a fondo campo** fino a −12,35; a fine scambio è già sul punto di battuta. Il servizio non lo fa avanzare. I tasti (frecce/WASD) lo spostano lo stesso e vincono sempre sull'automatico.
 - **Con la sola tastiera** (nessun telefono sul Posto 1): **nessun movimento automatico**. Il personaggio sta fermo dove lo lasci; lo muovi tu con `← →` e `↑ ↓` (o `A D` e `W S`).
-- **Due giocatori**: il Posto 2 (secondo telefono) resta sul movimento automatico laterale come prima. Il Posto 1 segue la regola qui sopra: con il telefono è automatico, con la tastiera è manuale.
+- **Due giocatori**: il Posto 2 (secondo telefono) ha lo stesso movimento automatico (laterale e in profondità sulle palle corte). Il Posto 1 segue la regola qui sopra: con il telefono è automatico, con la tastiera è manuale.
 - **Velocità e limiti** (`PLAYER` in `src/config.ts`): 7,0 m/s su tutti e due gli assi; laterale fino a ±4,6 m; indietro fino a −14,5 m (poco più di 2 m dietro la linea di fondo, x = −11,885); avanti fino a −1,0 m, cioè a un metro dalla rete (dal 24/12, tappa F6: volée e gioco a rete).
 - **Ogni punto riparte dalla battuta**: il giocatore torna a x = −12,35 (subito dietro la linea di fondo).
 - **Colpire da dentro il campo**: la racchetta colpisce dove si trova il personaggio. Avanzando si prendono le palle corte, si colpisce prima e vicino alla rete si gioca la volée (senza rimbalzo) e la schiacciata; anche la linea della «palla persa» segue il giocatore (1,2 m dietro di lui, `FEED.behind`). Dettagli in `docs/COLPI.md`, sezione «Volée, schiacciata e gioco a rete».
@@ -48,11 +48,13 @@ Le posizioni e le ottiche sono in `RENDER.views` (`src/config.ts`), il codice in
   - con la tastiera sola il personaggio non si muove da solo (né in battuta né con la palla in arrivo); con il telefono (`auto`) l'autopilota lo muove;
   - i tasti spostano a 7,0 m/s su entrambi gli assi e si fermano ai limiti (−14,5 / −1,0 / ±4,6); i test della volée e del gioco a rete sono in `tests/netPlay.test.ts`;
   - con il telefono torna da solo a −12,35; con la tastiera resta dove lo lasci; ogni nuovo punto riporta a −12,35;
+  - movimento automatico in profondità (`tests/autoDepth.test.ts`, 5 test): palla corta → avanza e la incontra dentro il campo; tastiera sola → resta in fondo; palla profonda e servizio nel riquadro → resta in fondo; dopo il colpo rientra; i tasti vincono;
   - da x = −8 la racchetta colpisce una palla che dalla linea di fondo è fuori portata;
   - la linea della palla persa segue il giocatore.
 - **Prova nel browser** (Chromium headless, 1280×720, dev server): partita senza telefono (`avvio=1`), servizio con `Spazio`, poi `↑` e `D` tenuti premuti: il personaggio avanza e si sposta a destra, la vista Vicina lo segue; fermo senza tasti; `S` lo porta indietro; `W` in avanti. Misurate le posizioni delle viste e del POV con il giocatore in tre punti del campo. Nessun errore in pagina.
 - **Schermate** (1280×720, guardate a una a una): Lontana, Bassa e Vicina su terra, erba, indoor e outdoor; Vicina con il giocatore spostato in avanti e di lato; POV con il giocatore spostato; Lontana con il giocatore spostato; replay. In Bassa non compare più la fascia di gradinate in fondo al fotogramma.
 - **Non provato**: una partita con un telefono vero collegato (l'autopilota è verificato dai test sulla simulazione e dal codice, non in browser con un telefono); le viste Vicina/POV in due giocatori; la resa su TV vera.
+- **Completamento F6 (24/12)**: il movimento automatico in profondità con il telefono (palle corte e rientro) è verificato da `tests/autoDepth.test.ts` sulla simulazione; nel browser non c'è telefono, quindi non è stato visto dal vivo.
 
 ## Come provare
 

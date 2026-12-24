@@ -39,9 +39,14 @@ export const PLAYER = {
   // with the keyboard alone there is no autopilot, see MatchInput.auto.
   auto: {
     reaction: 0.15, // s before it reacts to a new incoming ball
-    speed: 6.0, // m/s max lateral speed
+    speed: 6.0, // m/s max speed across and along the court
     accel: 18, // m/s^2
     offset: 0.7, // m: the player stands this far to the side of the ball line, not on the body
+    // Depth autopilot (F6 completion): a short rally ball makes the player step in; after the shot he goes home.
+    shortX: 6.6, // a rally ball bouncing nearer the net than this on the player's side is short (m, service box = 6.4)
+    shortMarginMin: 0.35, // first try: meet the ball this far behind its bounce (m)
+    shortMarginMax: 2.6, // last try: fall back closer to the baseline (m)
+    shortMarginStep: 0.25, // spacing between the stances tried (m)
   },
 } as const;
 

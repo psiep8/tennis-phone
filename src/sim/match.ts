@@ -6,7 +6,7 @@ import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
-import { newAutoMove, resetAutoMove, stepAutoMove } from './autoMove.ts';
+import { newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
 import { chooseStroke } from './stroke.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
@@ -210,31 +210,24 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   // Ball in flight ('serveFlight' or 'rally').
   const sw = PLAYER.swing;
   const b = s.ball;
-  // Player 0 movement. With a phone (auto = true) the autopilot moves him sideways when no key is pressed and
-  // walks him back behind the baseline; arrows always win. With the keyboard alone (auto = false) nothing moves
-  // by itself: the keys steer sideways (move) and forward/back (moveX).
+  // Player 0 movement. With a phone (auto = true) the autopilot moves him sideways and in depth when no key is
+  // pressed: it follows the ball line, steps in for short rally balls and walks him back behind the baseline
+  // once the ball is hit; arrows always win. With the keyboard alone (auto = false) nothing moves by itself:
+  // the keys steer sideways (move) and forward/back (moveX).
   const auto = input.auto ?? true;
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
+  const view = { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface };
   if (auto) {
-    s.playerZ = stepAutoMove(
-      s.auto,
-      s.playerZ,
-      input.move,
-      { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface },
-      dt,
-    );
+    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt);
+    s.playerX = pos.x;
+    s.playerZ = pos.z;
   } else {
     s.auto.planId = -1;
     s.auto.vz = 0;
+    s.auto.vx = 0;
     if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * dt, -PLAYER.zLimit, PLAYER.zLimit);
-  }
-  const moveX = input.moveX ?? 0;
-  if (moveX !== 0) {
-    s.playerX = clamp(s.playerX + moveX * PLAYER.speed * dt, PLAYER.xMin, PLAYER.xMax);
-  } else if (auto && s.playerX !== PLAYER.x) {
-    const home = PLAYER.x;
-    const stepX = PLAYER.speed * dt;
-    s.playerX = Math.abs(home - s.playerX) <= stepX ? home : s.playerX + Math.sign(home - s.playerX) * stepX;
+    const moveX = input.moveX ?? 0;
+    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * dt, PLAYER.xMin, PLAYER.xMax);
   }
   if (s.swingT >= 0) {
     s.swingT += dt;
@@ -258,7 +251,9 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   let p1Start = false; // player 1 starts a swing this step
   if (s.twoPlayer) {
     // Player 1 is a human: the autopilot moves the character, the second phone swings.
-    s.ai.z = stepAutoMove(s.auto2, s.ai.z, 0, { ...view1, surface: s.surface }, dt, 1);
+    const pos2 = stepAutoMoveAll(s.auto2, s.ai.x, s.ai.z, 0, 0, { ...view1, surface: s.surface }, dt, 1);
+    s.ai.x = pos2.x;
+    s.ai.z = pos2.z;
     if (s.ai.swingT >= 0) {
       s.ai.swingT += dt;
       if (s.ai.swingT > sw.duration) s.ai.swingT = -1;

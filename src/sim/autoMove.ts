@@ -1,9 +1,11 @@
 // Automatic human movement (Wii style): predict where the incoming ball will cross the hitting plane
 // and move the player there, leaving the ball about 0.7 m to the side instead of on the body.
+// In depth (stepAutoMoveAll): a short rally ball makes the player step in to meet it after the bounce;
+// once the ball is hit (or out of reach) he walks back to the baseline spot.
 // Arrow keys, when pressed, always win (manual movement). Pure TS: no DOM, no three.js.
 import { DT, type SurfaceName } from './ball.ts';
-import { NET_SPEC, PLAYER } from '../config.ts';
-import { predictArrival, type AiView } from './ai.ts';
+import { AI, NET_SPEC, PLAYER } from '../config.ts';
+import { AI_X, predictArrival, predictLanding, type AiView } from './ai.ts';
 import type { Player } from './scoring.ts';
 
 export type AutoMoveView = Pick<AiView, 'ball' | 'ballId' | 'incoming' | 'isServe' | 'server' | 'serveSide' | 'bounces'> & {
@@ -18,10 +20,14 @@ export type AutoMoveState = {
   vz: number; // current lateral speed (m/s)
   side: 1 | -1; // +1: the ball stays on the +z side of the player; -1: on the -z side
   hasTarget: boolean; // side latched for this ball
+  targetX: number; // depth where the player wants to stand: stance on a short ball, home otherwise (m)
+  vx: number; // current depth speed (m/s)
+  stanceX: number; // chosen intercept stance for the current ball, or the home depth (m)
+  shortDecided: boolean; // this ball was already checked for being short
 };
 
 export function newAutoMove(): AutoMoveState {
-  return { planId: -1, reactT: 0, repredictT: 0, targetZ: 0, vz: 0, side: 1, hasTarget: false };
+  return { planId: -1, reactT: 0, repredictT: 0, targetZ: 0, vz: 0, side: 1, hasTarget: false, targetX: 0, vx: 0, stanceX: 0, shortDecided: false };
 }
 
 export function resetAutoMove(a: AutoMoveState): void {
@@ -32,6 +38,10 @@ export function resetAutoMove(a: AutoMoveState): void {
   a.vz = 0;
   a.side = 1;
   a.hasTarget = false;
+  a.targetX = 0;
+  a.vx = 0;
+  a.stanceX = 0;
+  a.shortDecided = false;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -40,6 +50,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * Advance the automatic player movement by one step and return the new player Z.
  * move !== 0 (arrow key) bypasses the autopilot and moves at PLAYER.speed.
  * side: which player is moving (0 = near side, 1 = far side in two-player mode).
+ * This is the lateral-only version (no depth change); the match uses stepAutoMoveAll.
  */
 export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: AutoMoveView, dt = DT, side: Player = 0): number {
   const cfg = PLAYER.auto;
@@ -96,4 +107,154 @@ export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 
     return wantZ;
   }
   return clamp(playerZ + auto.vz * dt, -PLAYER.zLimit, PLAYER.zLimit);
+}
+
+const homeXOf = (side: Player): number => (side === 0 ? PLAYER.x : AI_X);
+/** Racket contact point ahead of the player along x (toward the net). */
+const planeOffsetOf = (side: Player): number => (side === 0 ? PLAYER.contactX : -PLAYER.contactX);
+
+/** Pick the stance for a short rally ball: the most forward point behind the bounce the player can reach in time. */
+function planShortStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, side: Player, homeX: number, planeOff: number): void {
+  const cfg = PLAYER.auto;
+  auto.stanceX = homeX;
+  if (v.isServe || v.bounces > 0) return; // serves are returned from the baseline; a bounced ball is handled as it is
+  const landing = predictLanding(v.ball, v, NET_SPEC, 5, v.surface, side);
+  if (!landing) return; // out or into the net: let it go
+  // Short only on the player's own side, nearer the net than auto.shortX.
+  if (side === 0 ? landing.x >= 0 || -landing.x >= cfg.shortX : landing.x <= 0 || landing.x >= cfg.shortX) return;
+  const sgn = side === 0 ? -1 : 1; // the incoming ball travels along this x sign after the bounce
+  const accelT = cfg.speed / (2 * cfg.accel); // extra time to accelerate from rest (s)
+  const fwd = side === 0 ? PLAYER.xMax : AI.net.minX;
+  for (let m = cfg.shortMarginMin; m <= cfg.shortMarginMax + 1e-9; m += cfg.shortMarginStep) {
+    const raw = landing.x + sgn * m - planeOff; // stance so the racket meets the ball m metres after the bounce
+    const stance = side === 0 ? clamp(raw, homeX, fwd) : clamp(raw, fwd, homeX);
+    const hp = predictArrival(v.ball, v, NET_SPEC, 3, v.surface, side, stance + planeOff, false);
+    if (!hp) continue;
+    if (hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) continue;
+    if (Math.abs(hp.z) > PLAYER.zLimit + cfg.offset) continue;
+    const dist = Math.abs(stance - playerX);
+    const fromRest = dist > 0.3 && Math.abs(auto.vx) < 0.5;
+    if (dist / cfg.speed + (fromRest ? accelT : 0) > hp.t + 0.05) continue; // cannot get there before the ball
+    auto.stanceX = stance;
+    return;
+  }
+}
+
+/**
+ * Full automatic movement (lateral + depth) for the phone player. Returns the new player position.
+ * move / moveX !== 0 (arrow keys) override that axis; slow (< 1) scales the speed (e.g. while charging a shot).
+ */
+export function stepAutoMoveAll(
+  auto: AutoMoveState,
+  playerX: number,
+  playerZ: number,
+  move: -1 | 0 | 1,
+  moveX: -1 | 0 | 1,
+  v: AutoMoveView,
+  dt = DT,
+  side: Player = 0,
+  slow = 1,
+): { x: number; z: number } {
+  const cfg = PLAYER.auto;
+  const homeX = homeXOf(side);
+  const planeOff = planeOffsetOf(side);
+
+  if (!v.incoming) {
+    auto.planId = -1;
+  } else if (auto.planId !== v.ballId) {
+    auto.planId = v.ballId;
+    auto.reactT = cfg.reaction;
+    auto.repredictT = 0;
+    auto.hasTarget = false;
+    auto.targetZ = playerZ;
+    auto.stanceX = homeX;
+    auto.shortDecided = false;
+    auto.targetX = playerX; // split-step: hold the depth while reacting
+  }
+
+  const active = v.incoming && auto.planId === v.ballId;
+  let wantZ = 0;
+  let wantX = homeX;
+  if (active) {
+    if (auto.reactT > 0) {
+      auto.reactT -= dt;
+      wantZ = playerZ;
+      wantX = playerX;
+    } else {
+      auto.repredictT -= dt;
+      if (auto.repredictT <= 0) {
+        auto.repredictT = 0.2;
+        if (!auto.shortDecided) {
+          auto.shortDecided = true;
+          planShortStance(auto, playerX, v, side, homeX, planeOff);
+        }
+        const plane = auto.stanceX + planeOff;
+        let hp = predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, plane, false);
+        const past = side === 0 ? v.ball.p.x < plane : v.ball.p.x > plane; // already bounced behind the racket plane
+        if (v.bounces >= 1 && past) hp = null;
+        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= PLAYER.zLimit + cfg.offset) {
+          if (!auto.hasTarget) {
+            auto.side = hp.z >= 0 ? 1 : -1;
+            auto.hasTarget = true;
+          }
+          auto.targetZ = clamp(hp.z - auto.side * cfg.offset, -PLAYER.zLimit, PLAYER.zLimit);
+          auto.targetX = auto.stanceX;
+        } else {
+          auto.hasTarget = false;
+          auto.targetZ = 0; // out or unplayable: let it go and go back home
+          auto.targetX = homeX;
+          auto.stanceX = homeX;
+        }
+      }
+      wantZ = auto.targetZ;
+      wantX = auto.targetX;
+    }
+  } else {
+    auto.targetZ = 0;
+    auto.targetX = homeX;
+  }
+
+  const maxV = cfg.speed * slow;
+  // Lateral: manual keys win; otherwise proportional speed toward wantZ.
+  let nextZ: number;
+  if (move !== 0) {
+    auto.vz = 0;
+    nextZ = clamp(playerZ + move * PLAYER.speed * slow * dt, -PLAYER.zLimit, PLAYER.zLimit);
+  } else {
+    const gap = wantZ - playerZ;
+    const targetV = clamp(gap * 5, -maxV, maxV);
+    auto.vz = clamp(auto.vz + clamp(targetV - auto.vz, -cfg.accel * dt, cfg.accel * dt), -maxV, maxV);
+    if (Math.abs(gap) < 0.03 && Math.abs(auto.vz) < cfg.accel * dt * 2) {
+      auto.vz = 0;
+      nextZ = wantZ;
+    } else {
+      nextZ = clamp(playerZ + auto.vz * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    }
+  }
+  // Depth: manual keys win; otherwise proportional speed toward wantX (stance or home).
+  const lo = side === 0 ? PLAYER.xMin : AI.net.minX;
+  const hi = side === 0 ? PLAYER.xMax : AI_X;
+  let nextX: number;
+  if (moveX !== 0) {
+    auto.vx = 0;
+    nextX = clamp(playerX + moveX * PLAYER.speed * slow * dt, lo, hi);
+  } else {
+    if (!active) {
+      // No ball to play (after the shot, or a new point): walk straight home at PLAYER.speed, like before.
+      auto.vx = 0;
+      const stepX = PLAYER.speed * slow * dt;
+      nextX = Math.abs(homeX - playerX) <= stepX ? homeX : playerX + Math.sign(homeX - playerX) * stepX;
+    } else {
+      const gapX = wantX - playerX;
+      const targetVX = clamp(gapX * 5, -maxV, maxV);
+      auto.vx = clamp(auto.vx + clamp(targetVX - auto.vx, -cfg.accel * dt, cfg.accel * dt), -maxV, maxV);
+      if (Math.abs(gapX) < 0.03 && Math.abs(auto.vx) < cfg.accel * dt * 2) {
+        auto.vx = 0;
+        nextX = wantX;
+      } else {
+        nextX = clamp(playerX + auto.vx * dt, lo, hi);
+      }
+    }
+  }
+  return { x: nextX, z: nextZ };
 }

@@ -63,7 +63,7 @@ test('keyboard alone: an incoming ball does not move the player by himself; with
   setBall(phone, [8, 1.6, 2.8], [-20, 1.5, 0]);
   for (let i = 0; i < 240; i++) stepMatch(phone, { move: 0, swing: false }, DT);
   assert.ok(Math.abs(phone.playerZ - z0) > 0.5, 'the autopilot moves toward the incoming ball');
-  assert.equal(phone.playerX, PLAYER.x, 'the autopilot stays on the baseline in depth');
+  assert.ok(phone.playerX > PLAYER.x + 0.5, 'this ball is short: the autopilot also steps in toward the net (see tests/autoDepth.test.ts)');
 });
 
 test('keys move the player sideways and forward/back at PLAYER.speed and stop at the limits', () => {

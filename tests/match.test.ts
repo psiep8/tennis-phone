@@ -4,7 +4,7 @@ import { BALL_RADIUS, DT, netHeight } from '../src/sim/ball.ts';
 import { NET_SPEC, PLAYER, SERVE } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchEvent, type MatchState } from '../src/sim/match.ts';
 import { MatchRewindBuffer } from '../src/sim/matchRewind.ts';
-import { isServeBoxIn } from '../src/sim/rules.ts';
+import { inReach, isServeBoxIn } from '../src/sim/rules.ts';
 import { predictArrival } from '../src/sim/ai.ts';
 import { newAutoMove, stepAutoMove } from '../src/sim/autoMove.ts';
 
@@ -48,9 +48,10 @@ function brain(s: MatchState): { move: -1 | 0 | 1; swing: boolean } {
     const dz = b.p.z - s.playerZ;
     const move = (Math.abs(dz) < 0.12 ? 0 : dz > 0 ? 1 : -1) as -1 | 0 | 1;
     let swing = false;
-    if (s.bounces >= 1) {
-      const eta = (b.p.x - (PLAYER.x + PLAYER.contactX)) / -b.v.x;
-      if (eta <= PLAYER.swing.contactSweet && eta > PLAYER.swing.contactSweet - 0.025) swing = true;
+    if (s.swingT < 0) {
+      // Predict the arrival at the racket plane (the phone player's autopilot may have stepped in for a short ball).
+      const hp = predictArrival(b, { isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces }, NET_SPEC, 3, s.surface, 0, s.playerX + PLAYER.contactX);
+      if (hp && hp.t <= PLAYER.swing.contactSweet) swing = true;
     }
     return { move, swing };
   }
@@ -359,17 +360,15 @@ test('rewind: a phone swing is judged at its peak during a match rally', () => {
       s.lastHitBy === 1 &&
       s.bounces >= 1 &&
       ball.v.x < 0 &&
-      Math.abs(ball.p.x - (PLAYER.x + PLAYER.contactX)) <= PLAYER.reachX &&
-      Math.abs(ball.p.z - s.playerZ) <= PLAYER.reachZ &&
-      ball.p.y >= PLAYER.minHeight &&
-      ball.p.y <= PLAYER.maxHeight
+      inReach(ball.p.x, ball.p.y, ball.p.z, s.playerX, PLAYER.contactX, s.playerZ) // the autopilot may have stepped in
     ) {
       kIn = n;
     }
   }
   assert.ok(kIn > 0, 'an AI ball reached the contact box');
   for (let i = 0; i < 8; i++) {
-    const input = brain(s);
+    const b = brain(s);
+    const input = { move: b.move, swing: s.phase === 'serve' && b.swing }; // rally swings come from the phone only
     stepMatch(s, input, DT);
     n++;
     buf.record(wall(n), input, s);
