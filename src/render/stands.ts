@@ -1,6 +1,7 @@
 // Venue dressing around the court: the parametric bowl of stands (bowl.ts, one builder for every venue)
 // plus the landmark pieces the venue description asks for: scoreboard, big screen, floodlight towers,
-// brick arcade, garden and umbrellas (Arena antica), club house, hedges and manual board (Club del giardino).
+// brick arcade, garden and umbrellas (Arena antica), club house, hedges and manual board (Club del giardino),
+// hall with closed roof, cube screen, LED ring and lit tunnel (Palazzetto notturno).
 // The bowl returns the spectator slots for the audience (stadium.ts).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -12,9 +13,11 @@ import { addArcade } from './arcade.ts';
 import { addGarden, addUmbrellas } from './garden.ts';
 import { addClubhouse, addHedges } from './club.ts';
 import { addFlipBoard } from './flipboard.ts';
+import { addPalace } from './palace.ts';
+import { addCubeScreen, addLedRing, addTunnel } from './palaceGear.ts';
 
 export type { Slot } from './bowl.ts';
-export type VenueView = { slots: Slot[] };
+export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean };
 
 const SCOREBOARD_FILE = 'models/stadium/scoreboard-3dassets.glb';
 const TOWER_FILE = 'models/stadium/stand-vinish-stadium-floodlight-tower.glb';
@@ -109,5 +112,10 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('clubhouse')) addClubhouse(court);
   if (lm.includes('hedges')) addHedges(court);
   if (lm.includes('manualboard')) addFlipBoard(court, bowl.outer.x + 1.3, bowl.wallTop + 0.55, -5.6, -Math.PI / 2);
-  return { slots: bowl.slots };
+  // Palazzetto notturno (indoor): hall with closed roof and trusses, cube screen, LED ring, lit tunnel.
+  if (lm.includes('palace')) addPalace(court, spec, { outerOff: bowl.outerOff, wallTop: bowl.wallTop, outer: bowl.outer });
+  if (lm.includes('cubescreen')) addCubeScreen(court);
+  if (lm.includes('ledring')) addLedRing(court);
+  if (lm.includes('tunnel')) addTunnel(court);
+  return { slots: bowl.slots, crowdDim: spec.style.crowdDim, flashes: spec.style.flashes };
 }

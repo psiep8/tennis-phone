@@ -121,11 +121,11 @@ function skinnedBox(root: THREE.Object3D): THREE.Box3 {
 }
 
 /** Give every clone its own slightly different brightness and tint so identical scans do not look copied. */
-function tintClone(person: THREE.Object3D, rnd: () => number): void {
+function tintClone(person: THREE.Object3D, rnd: () => number, dim = 1): void {
   const t = 0.92 + rnd() * 0.14;
-  const r = t * (0.98 + rnd() * 0.04);
-  const g = t * (0.95 + rnd() * 0.07);
-  const b = t * (0.92 + rnd() * 0.1);
+  const r = t * (0.98 + rnd() * 0.04) * dim;
+  const g = t * (0.95 + rnd() * 0.07) * dim;
+  const b = t * (0.92 + rnd() * 0.1) * dim;
   person.traverse((n) => {
     const m = n as THREE.Mesh;
     if (m.isMesh) {
@@ -136,7 +136,14 @@ function tintClone(person: THREE.Object3D, rnd: () => number): void {
   });
 }
 
-export async function dressAudience(court: THREE.Group, base: string, slots: Slot[], tier: QualityTier = 'media'): Promise<StadiumView> {
+export async function dressAudience(
+  court: THREE.Group,
+  base: string,
+  slots: Slot[],
+  tier: QualityTier = 'media',
+  look: { dim?: number; flashes?: boolean } = {},
+): Promise<StadiumView> {
+  const dim = look.dim ?? 1;
   const loader = new GLTFLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
   const staticIds = Object.keys(STATIC) as StaticKind[];
@@ -200,7 +207,7 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
       person.position.set(slot.x, slot.y - feetDrop, slot.z);
       person.userData.baseY = slot.y - feetDrop; // used by the cheer jump
       person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
-      tintClone(person, rnd);
+      tintClone(person, rnd, dim);
       setShadows(person, false, false);
       real.add(person);
       people.push(person);
@@ -245,7 +252,7 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
       person.position.set(slot.x, slot.y - drop, slot.z);
       person.userData.baseY = slot.y - drop; // used by the cheer jump
       person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
-      tintClone(person, rnd);
+      tintClone(person, rnd, dim);
       setShadows(person, false, false);
       real.add(person);
       people.push(person);
@@ -274,8 +281,9 @@ export async function dressAudience(court: THREE.Group, base: string, slots: Slo
   }
 
   // ---- Low tier card crowd + cheer reaction (the umpire stays a real figure in every tier) ----
-  const crowd = createCrowd(real, people, slots, rnd, tier, atlas);
+  const crowd = createCrowd(real, people, slots, rnd, tier, atlas, look);
   court.add(crowd.mesh);
+  if (crowd.flashes) court.add(crowd.flashes);
 
   return {
     setQuality: crowd.setQuality,

@@ -4,7 +4,7 @@ import type { SurfaceName } from '../../sim/ball.ts';
 
 export type Plan = 'rectangle' | 'rounded' | 'octagon' | 'horseshoe' | 'oval';
 export type SideName = 'near' | 'far' | 'left' | 'right';
-export type RoofKind = 'none' | 'cantilever' | 'canopy' | 'full'; // canopy = pitched roof on poles (Club del giardino)
+export type RoofKind = 'none' | 'cantilever' | 'canopy' | 'full'; // canopy = pitched roof on poles (Club del giardino), full = closed roof with exposed trusses (Palazzetto, built in palace.ts)
 
 export type Side = {
   rows: number; // rows of the first tier
@@ -28,6 +28,9 @@ export type Style = {
   glassRail?: boolean; // glass balustrades with steel handrails on the tier fronts
   bench?: boolean; // stone benches along the rows instead of plastic seats
   benchColor?: number; // bench stone colour (default: first seat colour)
+  skyboxes?: boolean; // glazed lit suites between the rings (Palazzetto)
+  crowdDim?: number; // crowd brightness 0..1: dark stands at night (default 1)
+  flashes?: boolean; // camera flashes twinkle in the stands (indoor night)
 };
 
 export type VenueSpec = {
@@ -39,6 +42,7 @@ export type VenueSpec = {
   right: Side; // near = side of the cameras: always low
   wall: { height: number; material: string };
   // 'floodlights' | 'scoreboard' | 'screen' | 'skyline' | 'arcade' | 'trees' | 'umbrellas' | 'clubhouse' | 'hedges' | 'manualboard'
+  // | 'palace' (hall + closed roof with trusses) | 'cubescreen' | 'ledring' | 'tunnel'
   landmarks: string[];
   style: Style;
   overview?: { r: number; y: number; a?: [number, number] }; // replay 'venue' orbit: radius, height and start/end angle for big bowls

@@ -287,10 +287,11 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
     treeBelt(group, tree, rnd, 14, 0xd6e6c6, 54, 48, 4.0, 5.6);
     softClouds(group, rnd, 11, 0xffffff, 0.95, 82, 130, 195, 280, 95, 170);
   } else {
-    // Indoor, night: dark blue sky with a moon and a ring of lit city buildings outside the hall windows.
+    // Indoor, night: dark blue sky with a moon and a ring of lit city buildings seen through the hall's
+    // glazed near wall.
     const [city] = await Promise.all([load('city-night.glb')]);
-    scene.fog = new THREE.Fog(0x0e1526, 36, 135);
-    scene.background = new THREE.Color(0x0a0f1c);
+    scene.fog = new THREE.Fog(0x0a0f1c, 55, 220);
+    scene.background = new THREE.Color(0x080c16);
     group.add(groundDisc(0x0c1220, 320, -0.05));
     group.add(skyDome(0x04060d, 0x0a1226, 0x1c2848));
     group.add(disc(0xe8eefc, 9, [-180, 150, -210]));

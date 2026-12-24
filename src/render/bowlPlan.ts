@@ -1,12 +1,14 @@
 // Plan of the bowl: the closed curve the terraces stand on, as edges around the court.
-// Plans: 'oval' (Grande catino), 'octagon' (Arena antica, Palazzetto) and 'rectangle' (Club del giardino:
-// four straight stands whose ends stop short of the corners, leaving the corners open).
+// Plans: 'oval' (Grande catino), 'octagon' (Arena antica), 'rectangle' (Club del giardino: four straight
+// stands whose ends stop short of the corners, leaving the corners open) and 'horseshoe' (Palazzetto:
+// far end and both long sides wrap the court, the near end stays open behind the cameras).
 import type { Plan, SideName } from './venues/types.ts';
 
 // Front wall round the court: just outside the court surround (players reach x = 14.5; the wall stays at 18.5 / 10.05).
 export const INNER = { x: 18.5, z: 10.05 };
 const CHAMFER = 5.4; // corner cut of the octagon
 export const RECT_GAP = 4.2; // open corner: metres each stand stops short of the rectangle corner
+const HS_CHAMFER = 5.0; // corner cut of the two far corners of the horseshoe
 const OVAL_P = 2.15; // superellipse exponent: 2 = ellipse, higher = boxier oval
 const OVAL_N = 72; // segments round the oval
 export const OVAL_SPLIT = (Math.PI * 2) / 3; // tall rings end exactly on a sampled vertex (+-120 deg)
@@ -94,6 +96,31 @@ export function loop(plan: Plan, off: number): E[] {
     let at = 0;
     for (const [ax, az, bx, bz, nx, nz, straight] of raw) {
       const side: SideName = Math.abs(nx) >= Math.abs(nz) ? (nx < 0 ? 'near' : 'far') : nz > 0 ? 'left' : 'right';
+      const e = edge(ax, az, bx, bz, nx, nz, side, straight, at);
+      at += e.len;
+      out.push(e);
+    }
+    return out;
+  }
+  if (plan === 'horseshoe') {
+    // Horseshoe: far straight, two chamfered far corners, both long sides, and the near side (front wall only:
+    // bowl.ts builds no stands there). 6 edges, closed loop.
+    const hx = INNER.x + off;
+    const hz = INNER.z + off;
+    const c = HS_CHAMFER + (2 - Math.SQRT2) * off;
+    const s = Math.SQRT1_2;
+    const raw: [number, number, number, number, number, number, boolean][] = [
+      [hx, -(hz - c), hx, hz - c, 1, 0, true],
+      [hx, hz - c, hx - c, hz, s, s, false],
+      [hx - c, hz, -hx, hz, 0, 1, true],
+      [-hx, hz, -hx, -hz, -1, 0, true],
+      [-hx, -hz, hx - c, -hz, 0, -1, true],
+      [hx - c, -hz, hx, -(hz - c), s, -s, false],
+    ];
+    const out: E[] = [];
+    let at = 0;
+    for (const [ax, az, bx, bz, nx, nz, straight] of raw) {
+      const side: SideName = Math.abs(nx) > Math.abs(nz) + 1e-9 ? (nx < 0 ? 'near' : 'far') : Math.abs(nz) > Math.abs(nx) + 1e-9 ? (nz > 0 ? 'left' : 'right') : 'far';
       const e = edge(ax, az, bx, bz, nx, nz, side, straight, at);
       at += e.len;
       out.push(e);

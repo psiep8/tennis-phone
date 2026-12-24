@@ -108,12 +108,14 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chairFile),
-  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [] }),
+  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined }),
   naturePromise,
   backdropPromise,
   courtsidePromise,
 ]);
-const stadiumView: StadiumView | null = stadiumOn ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media') : null;
+const stadiumView: StadiumView | null = stadiumOn
+  ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes })
+  : null;
 // Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts and clay marks.
 const quality = createQualityControl(forcedQuality, (tier) => {
   stage.setQuality(tier);

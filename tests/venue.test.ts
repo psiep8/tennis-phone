@@ -61,8 +61,45 @@ test('wall line and plan: wall just outside the court surround, oval loop closed
   assert.ok(Math.max(...nearX) < -10, 'near side is the -x end (behind the cameras)');
   const [x, z] = ovalPoint(0, 0);
   assert.ok(Math.abs(x - INNER.x) < 1e-9 && Math.abs(z) < 1e-9);
-  // The octagon plan still serves Arena antica and Palazzetto.
+  // The octagon plan still serves Arena antica.
   assert.equal(loop('octagon', 0).length, 8);
+});
+
+test('Palazzetto notturno (indoor): horseshoe with two rings, glass suites, cube screen, LED ring and tunnel', () => {
+  const g = VENUES.indoor;
+  assert.equal(g.name, 'Palazzetto notturno');
+  assert.equal(g.plan, 'horseshoe');
+  assert.equal(g.near.rows, 0, 'open end behind the cameras: no stands on the near side');
+  for (const k of ['far', 'left', 'right'] as const) {
+    assert.equal(g[k].tiers, 2, `${k}: two rings`);
+    assert.equal(g[k].rows, 10);
+    assert.ok((g[k].upperRows ?? 0) >= 6 && (g[k].upperRows ?? 0) < g[k].rows, `${k}: upper ring present`);
+    assert.equal(g[k].rise, 0.42);
+    assert.equal(g[k].roof, 'full', `${k}: closed roof`);
+  }
+  for (const l of ['cubescreen', 'ledring', 'tunnel']) assert.ok(g.landmarks.includes(l), `landmark ${l}`);
+  for (const l of ['floodlights', 'screen', 'scoreboard', 'arcade', 'clubhouse']) assert.ok(!g.landmarks.includes(l), `no ${l}`);
+  assert.equal(g.style.glassRail, true, 'glass balustrades and glass suites');
+  assert.equal(g.style.skyboxes, true, 'glazed suites between the rings');
+  assert.equal(g.style.led, true, 'LED boards at night');
+  assert.ok((g.style.crowdDim ?? 1) < 0.6, 'dark-dressed crowd in the shadow');
+  assert.equal(g.style.flashes, true, 'camera flashes in the stands');
+  assert.ok(g.overview && g.overview.r >= 20 && g.overview.r <= 30, 'replay orbit inside the hall');
+  // Horseshoe loop: closed chain of 6 edges; far end with 2 chamfered corners, two long sides, near edge open.
+  const ring: E[] = loop('horseshoe', 0);
+  assert.equal(ring.length, 6);
+  for (let i = 0; i < ring.length; i++) {
+    const a: E = ring[i]!;
+    const b: E = ring[(i + 1) % ring.length]!;
+    assert.ok(Math.abs(a.bx - b.ax) < 1e-9 && Math.abs(a.bz - b.az) < 1e-9, 'edge chain closed');
+    assert.ok(a.nx * a.mx + a.nz * a.mz > 0, 'normal points outwards');
+  }
+  assert.equal(ring.filter((e) => e.side === 'far').length, 3, 'far straight + two corner chamfers');
+  assert.equal(ring.filter((e) => e.side === 'left').length, 1);
+  assert.equal(ring.filter((e) => e.side === 'right').length, 1);
+  const near = ring.filter((e) => e.side === 'near');
+  assert.equal(near.length, 1);
+  assert.ok(Math.abs(near[0]!.len - 2 * INNER.z) < 1e-6 && Math.abs(near[0]!.mx + INNER.x) < 1e-6, 'open near edge on the wall line');
 });
 
 test('Club del giardino (erba): rectangle with open corners, low unequal stands, canopies, club house and hedges', () => {
@@ -176,7 +213,9 @@ test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its styl
   assert.ok(CARD.w > 0.6 && CARD.h > 1.2 && CARD.drop > 0.3, 'seated scan cards keep real proportions');
   assert.equal(VENUES.hard.style.led, true);
   assert.equal(VENUES.hard.style.glassRail, true);
-  for (const s of ['clay', 'grass', 'indoor'] as const) {
+  assert.equal(VENUES.indoor.style.led, true, 'indoor: LED boards at night');
+  assert.equal(VENUES.indoor.style.glassRail, true, 'indoor: glass balustrades and suites');
+  for (const s of ['clay', 'grass'] as const) {
     assert.ok(!VENUES[s].style.led, `${s}: printed boards`);
     assert.ok(!VENUES[s].style.glassRail, `${s}: steel tube railings`);
   }

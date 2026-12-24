@@ -1,7 +1,8 @@
 // One parametric builder for every stadium (MD 3.2): it reads a VenueSpec (descriptions in venues/) and builds
 // the bowl: terraces per side (rows, tiers, rise), fascia walls, glass or steel railings, molded seats or stone
 // benches, ad boards, flags, the roof (cantilever wing or pitched canopy), and reports where the landmarks go.
-// Plans: oval (Grande catino), octagon (Arena antica, Palazzetto), rectangle with open corners (Club del giardino).
+// Plans: oval (Grande catino), octagon (Arena antica), rectangle with open corners (Club del giardino),
+// horseshoe with the open end behind the cameras (Palazzetto notturno).
 import * as THREE from 'three';
 import { INNER, OVAL_SPLIT, loop, ovalPoint, type E } from './bowlPlan.ts';
 import { band, box, quad, tread, type Pts } from './bowlSweep.ts';
@@ -46,6 +47,10 @@ function planTiers(spec: VenueSpec, fascia: number, setback: number): Record<Sid
   for (const s of SIDES) {
     const side = spec[s];
     const list: Tier[] = [];
+    if (side.rows <= 0) {
+      out[s] = list; // open side: front wall only (horseshoe near end)
+      continue;
+    }
     let base = 0;
     let y = spec.wall.height;
     for (let t = 0; t < side.tiers; t++) {
@@ -103,7 +108,10 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
   };
   // Stand edges of a side. Rectangle plan: only the middle straight edge carries stands; the short arms at the
   // corners belong to the front wall and the ad ribbon, so the four corners stay open (hedges, club house).
-  const part = (off: number, side: SideName): E[] => ring(off).filter((e) => e.side === side && (plan !== 'rectangle' || e.straight));
+  const part = (off: number, side: SideName): E[] => {
+    if (plan === 'horseshoe' && side === 'near') return []; // open end: no stands
+    return ring(off).filter((e) => e.side === side && (plan !== 'rectangle' || e.straight));
+  };
   const capEdges = (off: number, side: SideName): E[] => ring(off).filter((e) => e.side === side);
 
   const totalWeight = st.seats.reduce((s, [, w]) => s + w, 0);
@@ -183,7 +191,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
 
   // Close the ends of taller rows where they meet the lower near side: oval at +-120 deg, octagon at the two
   // corners beside the near side (so a steep single ring can also be cut low behind the cameras).
-  const nearTop = tiers.near[0]!.top;
+  const nearTop = tiers.near[0]?.top ?? 0; // horseshoe: no near stands
   const splits: [SideName, (off: number) => [number, number]][] = [];
   if (plan === 'oval') {
     splits.push(['left', (off) => ovalPoint(off, OVAL_SPLIT)], ['right', (off) => ovalPoint(off, -OVAL_SPLIT)]);
@@ -211,6 +219,32 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec): BowlResult {
       const A = pt(T.base + T.rows * TREAD);
       const B = pt(T.base + T.rows * TREAD + 0.3);
       quad(walls, [A[0], T.top, A[1]], [B[0], T.top, B[1]], [B[0], T.top + WALL_UP, B[1]], [A[0], T.top + WALL_UP, A[1]]);
+    }
+  }
+  if (plan === 'horseshoe') {
+    // Open near end of the horseshoe: the two long stands stop against the near wall line and are closed by
+    // mitered stepped walls on the 45-degree plane (from the front-wall corner outward).
+    for (const side of ['left', 'right'] as SideName[]) {
+      const sz = side === 'left' ? 1 : -1;
+      const At = (off: number): [number, number] => [-(INNER.x + off), sz * (INNER.z + off)];
+      for (let t = 0; t < tiers[side].length; t++) {
+        const T = tiers[side][t]!;
+        for (let r = 0; r < T.rows; r++) {
+          const top = T.y + r * T.rise;
+          const A = At(T.base + r * TREAD);
+          const B = At(T.base + (r + 1) * TREAD);
+          quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], top, B[1]], [A[0], top, A[1]]);
+        }
+        const next = tiers[side][t + 1];
+        if (next) {
+          const A = At(T.base + T.rows * TREAD);
+          const B = At(next.base);
+          quad(walls, [A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], T.top, B[1]], [A[0], T.top, A[1]]);
+        }
+        const A = At(T.base + T.rows * TREAD);
+        const B = At(T.base + T.rows * TREAD + 0.3);
+        quad(walls, [A[0], T.top, A[1]], [B[0], T.top, B[1]], [B[0], T.top + WALL_UP, B[1]], [A[0], T.top + WALL_UP, A[1]]);
+      }
     }
   }
   if (plan === 'rectangle') {

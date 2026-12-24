@@ -1,6 +1,7 @@
 // Audience extras (tennis-stadiums skill): photo impostor crowd cards (one InstancedMesh whose texture cells
-// are real seated scans baked into an atlas) filling the seats, and the cheer reaction when a point ends.
-// If the atlas is not available the cards fall back to plain coloured silhouettes.
+// are real seated scans baked into an atlas) filling the seats, the cheer reaction when a point ends, and
+// optional camera flashes twinkling in the dark stands (Palazzetto notturno). If the atlas is not available
+// the cards fall back to plain coloured silhouettes.
 import * as THREE from 'three';
 import { QUALITY } from '../config.ts';
 import type { QualityTier } from './quality.ts';
@@ -54,13 +55,39 @@ const CARD_COLORS = [
 
 // A seated silhouette's head sits about 0.2 m above the step (the card base is lifted in the geometry).
 const CARD_LIFT = 0.2;
+const FLASH_DUR = 0.14; // one camera flash lasts this long (s)
 
+export type CrowdLook = { dim?: number; flashes?: boolean };
 export type Crowd = {
   mesh: THREE.InstancedMesh; // crowd cards
+  flashes: THREE.InstancedMesh | null; // camera flashes (null unless the venue asks for them)
   setQuality(tier: QualityTier): void;
   cheer(strength: number): void;
   update(dt: number): void;
 };
+
+/** Soft four-point camera flash sprite (white core, warm halo). */
+function flashTexture(): THREE.CanvasTexture {
+  const S = 64;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const g = cv.getContext('2d')!;
+  const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.22, 'rgba(255,250,235,0.95)');
+  gr.addColorStop(0.5, 'rgba(255,235,190,0.35)');
+  gr.addColorStop(1, 'rgba(255,220,160,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = 'lighter';
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.fillRect(S / 2 - 1.5, 4, 3, S - 8);
+  g.fillRect(4, S / 2 - 1.5, S - 8, 3);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 export function createCrowd(
   real: THREE.Group,
@@ -69,9 +96,21 @@ export function createCrowd(
   rnd: () => number,
   tier: QualityTier,
   photo: THREE.Texture | null = null,
+  look: CrowdLook = {},
 ): Crowd {
+  const dim = look.dim ?? 1; // < 1: dark-dressed crowd in the shadow of the stands
   // Seats taken by scanned 3D people get no card; every other seat gets a card spectator.
   const free = slots.filter((s) => !s.taken);
+  // Fixed-seed shuffle: when a quality tier shows fewer cards than free seats, the empty ones stay spread all
+  // round the bowl instead of leaving a solid block at the end of the slot list.
+  let mix = 0x9e3779b9;
+  for (let i = free.length - 1; i > 0; i--) {
+    mix = (Math.imul(mix, 1664525) + 1013904223) >>> 0;
+    const j = mix % (i + 1);
+    const tmp = free[i]!;
+    free[i] = free[j]!;
+    free[j] = tmp;
+  }
   const maxCards = [QUALITY.bassa.crowdCount, QUALITY.media.crowdCount, QUALITY.alta.crowdCount].reduce((a, b) => Math.max(a, b), 0);
   const n = Math.min(free.length, maxCards);
   const usePhoto = photo !== null;
@@ -119,10 +158,10 @@ export function createCrowd(
     base.push({ x: s.x, y: s.y, z: s.z, face: s.face + (rnd() - 0.5) * 0.16, k });
     if (cells) cells[i] = Math.floor(rnd() * ATLAS.cells);
     if (usePhoto) {
-      const b = 0.8 + rnd() * 0.2;
+      const b = (0.8 + rnd() * 0.2) * dim;
       cards.setColorAt(i, C.setRGB(b * (0.97 + rnd() * 0.06), b * (0.97 + rnd() * 0.06), b * (0.94 + rnd() * 0.08)));
     } else {
-      cards.setColorAt(i, C.setHex(CARD_COLORS[Math.floor(rnd() * CARD_COLORS.length)]!));
+      cards.setColorAt(i, C.setHex(CARD_COLORS[Math.floor(rnd() * CARD_COLORS.length)]!).multiplyScalar(dim));
     }
   }
   if (cells) geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 1));
@@ -151,6 +190,79 @@ export function createCrowd(
   let cheerT = -1;
   let amp = 1;
 
+  // ---- Camera flashes twinkling in the stands (one instanced draw call) ----
+  let flashes: THREE.InstancedMesh | null = null;
+  const flashPos: { x: number; y: number; z: number; yaw: number; size: number }[] = [];
+  const flashNext: number[] = [];
+  const flashLife: number[] = [];
+  const FM = new THREE.Matrix4();
+  const FQ = new THREE.Quaternion();
+  const FP = new THREE.Vector3();
+  const FS = new THREE.Vector3();
+  const FC = new THREE.Color();
+  const writeFlash = (i: number, k: number, bright: number): void => {
+    const f = flashPos[i]!;
+    FP.set(f.x, f.y, f.z);
+    FQ.setFromAxisAngle(Y, f.yaw);
+    FS.set(k, k, k);
+    FM.compose(FP, FQ, FS);
+    flashes!.setMatrixAt(i, FM);
+    flashes!.setColorAt(i, FC.setRGB(bright, bright * 0.97, bright * 0.9));
+  };
+  if (look.flashes && n > 0) {
+    const count = Math.max(8, Math.min(32, Math.round(n * 0.011)));
+    flashes = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: flashTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.9, 1.75, 1.45) }),
+      count,
+    );
+    for (let i = 0; i < count; i++) {
+      const s = free[Math.floor(rnd() * free.length)]!;
+      flashPos.push({ x: s.x + Math.sin(s.face) * 0.42, y: s.y + 1.08 + rnd() * 0.32, z: s.z + Math.cos(s.face) * 0.42, yaw: s.face, size: 0.5 + rnd() * 0.55 });
+      flashNext.push(0.2 + rnd() * 2.6);
+      flashLife.push(-1);
+      writeFlash(i, 0, 0);
+    }
+    flashes.instanceMatrix.needsUpdate = true;
+    if (flashes.instanceColor) flashes.instanceColor.needsUpdate = true;
+    flashes.castShadow = false;
+    flashes.frustumCulled = false;
+    flashes.name = 'audience-flashes';
+  }
+  const stepFlashes = (dt: number): void => {
+    if (!flashes) return;
+    let dirty = false;
+    for (let i = 0; i < flashPos.length; i++) {
+      const life = flashLife[i]!;
+      if (life >= 0) {
+        const t = life + dt;
+        if (t >= FLASH_DUR) {
+          flashLife[i] = -1;
+          flashNext[i] = 0.35 + rnd() * rnd() * 3.2;
+          writeFlash(i, 0, 0);
+        } else {
+          flashLife[i] = t;
+          const u = t / FLASH_DUR;
+          writeFlash(i, flashPos[i]!.size * (0.55 + 0.8 * u), 0.35 + 1.6 * Math.sin(Math.PI * u));
+        }
+        dirty = true;
+      } else {
+        const tn = flashNext[i]! - dt;
+        if (tn <= 0) {
+          flashLife[i] = 0;
+          writeFlash(i, flashPos[i]!.size * 0.55, 0.4);
+          dirty = true;
+        } else {
+          flashNext[i] = tn;
+        }
+      }
+    }
+    if (dirty) {
+      flashes.instanceMatrix.needsUpdate = true;
+      if (flashes.instanceColor) flashes.instanceColor.needsUpdate = true;
+    }
+  };
+
   const applyTier = (t: QualityTier): void => {
     // Cards fill the stands on every tier; scanned people join the front rows on medium and high.
     cards.count = Math.min(n, QUALITY[t].crowdCount);
@@ -163,12 +275,17 @@ export function createCrowd(
 
   return {
     mesh: cards,
+    flashes,
     setQuality: applyTier,
     cheer(strength) {
       amp = Math.max(0.4, Math.min(1.4, strength));
       cheerT = 0;
+      if (flashes) {
+        for (let k = 0; k < 6; k++) flashLife[Math.floor(rnd() * flashPos.length)] = 0; // a burst of flashes
+      }
     },
     update(dt) {
+      stepFlashes(dt);
       if (cheerT < 0) return;
       cheerT += dt;
       if (real.visible) {
