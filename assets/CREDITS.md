@@ -11,6 +11,12 @@ Tutti i modelli qui sotto sono stati ricompressi nella dieta S4 (24/12): meshopt
 | `public/models/player.glb` | Teenager (rigged) | Grab3D — https://grab3d.com/models/characters/teen-character/ | CC0 1.0 | Giocatore con maglietta, pantaloncini, calze e scarpe da ginnastica; mesh semplificata (300k → 50k triangoli), texture ridotte a 1024 px WebP, clip walk/run rimosse, scheletro (24 ossa, stessi nomi) guidato dal codice |
 | `public/models/opponent.glb` | Female Athlete (rigged) | Grab3D — https://grab3d.com/models/characters/female-athlete/ | CC0 1.0 | Mesh semplificata (490k → 61k triangoli), texture ridotte a 1024 px WebP, clip walk/run rimosse, scheletro guidato dal codice |
 
+### Valutati e non usati (F10, 24/12)
+
+| Modello | Autore / fonte | Licenza | Perché non è in gioco |
+| --- | --- | --- | --- |
+| Universal Base Characters [Standard] (2 corpi FullBody Superhero uomo/donna + 8 acconciature, glTF/FBX, 128 MB) | Quaternius — https://quaternius.itch.io/universal-base-characters (pagina: https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | Scaricato il 24/12 e scartato: stile cartoon; nella versione Standard gratis ci sono solo 2 corpi in mutande, senza Regular/Teen e senza vestiti; scheletro stile Unreal (`root`, `pelvis`, `upperarm_l`, ...) diverso dalle 24 ossa del gioco; 14–15 mila triangoli per corpo più texture 1–4 MB l'una. Nessun file è stato copiato in `public/models` né nel progetto. |
+
 ## Palline da tennis
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |

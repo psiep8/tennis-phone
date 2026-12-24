@@ -18,7 +18,7 @@ Il giocatore sul PC ora è un personaggio creato da zero: sesso, carnagione, cap
 | Colore testa | 6 colori |
 | Colore racchetta | 6 colori |
 
-In tutto circa 1.680.000 combinazioni. Ogni combinazione ha lo stesso numero di pezzi e di triangoli: i colori sono tinte (vertex colours, un solo materiale), non modelli diversi.
+In tutto 16.796.160 combinazioni (2 × 6 × 5 × 6 × 6 × 2 × 6 × 6 × 3 × 6 × 6, circa 16,8 milioni). Ogni combinazione ha lo stesso numero di pezzi e di triangoli: i colori sono tinte (vertex colours, un solo materiale), non modelli diversi.
 
 ## Base e scheletro
 
@@ -26,7 +26,8 @@ In tutto circa 1.680.000 combinazioni. Ogni combinazione ha lo stesso numero di 
 - **Niente nuovi file**: nessun modello o texture in più, quindi meno di 6 MB per personaggio (solo geometria in memoria, 28–60 pezzi, tra 1.500 e 20.000 triangoli).
 - **Vestiti senza pelle che buca**: ogni capo è un guscio più largo della pelle che copre (manica 0,058 m > braccio 0,042 m; pantaloncini 0,094 m > coscia 0,076 m; calzino 0,055 m > stinco 0,050 m; maglia più larga e profonda del busto). La gonna è un cono svasato sulle anche (raggio al fondo 0,34 m, lungo 0,36 m) e sotto non ci sono i pantaloncini. Cappellino e fascia sono più larghi dei capelli.
 - **Anima con tutto**: le parti seguono le ossa, quindi pose procedurali, mocap, battuta, scivolate, tuffi e riavvolgimento funzionano come prima (in `human.ts` cambia solo il modello disegnato).
-- **Stile**: low-poly pulito, non fotorrealistico come il modello Grab3D originale. È il compromesso per avere parti separate e vestiti che coprono la pelle senza Blender/MPFB2. La base si può sostituire in seguito con MPFB2 o Universal Base Characters (CC0) tenendo `character.ts` e l'interfaccia `AvatarRig` di `avatar.ts`.
+- **Stile**: low-poly pulito, non fotorrealistico come il modello Grab3D originale. È il compromesso per avere parti separate e vestiti che coprono la pelle senza Blender/MPFB2. La base si può sostituire in seguito tenendo `character.ts` e l'interfaccia `AvatarRig` di `avatar.ts`.
+- **Universal Base Characters (CC0): valutato e non usato (24/12)**. Scaricata la versione Standard gratis da itch.io (128 MB): contiene solo 2 corpi interi "Superhero" (uomo e donna) in mutande e 8 acconciature (glTF/FBX), niente Regular/Teen, niente vestiti, scheletro in stile Unreal (`root`, `pelvis`, `upperarm_l`, ...) diverso dalle 24 ossa del gioco. Lo stile è cartoon, non fotografico: non avvicina al realismo dei giocatori Grab3D e non dà abiti da tennis. Per giocatori veri e reali la strada giusta sono i modelli CC0 di Grab3D (come `player.glb` e `opponent.glb`, stesso scheletro) o MPFB2 in Blender. Dettagli in `assets/CREDITS.md`.
 - Nei menu il personaggio non è ancora mostrato in anteprima fuori dalla schermata Personaggio.
 
 ## Come si usa
@@ -56,4 +57,4 @@ In tutto circa 1.680.000 combinazioni. Ogni combinazione ha lo stesso numero di 
   3. Invio su «Fatto» → `localStorage['tp.character'] = 'd|4|1|4|2|g|1|1|c|4|1'`, pagina ricaricata su `?superficie=clay&vista=vicina&qualita=media` con il menu impostazioni; «Inizia a giocare» → in campo c'è il personaggio scelto.
   4. In partita (terra, vista vicina): posa di battuta con il braccio alzato e racchetta rossa; con il telefono collegato (stesso link in un iframe invisibile per l'autopilota) e una palla lontana, scivolata sulla terra a 4,64 m/s con gonna, cappellino, polvere e segno sul campo; nessuna pelle fuori dai vestiti nelle due pose viste.
   5. Console senza errori di gioco.
-- **Non provato**: un telefono e una TV veri (OK del pad Menu TV nella schermata Personaggio: stessa strada della tastiera, non provata dal vivo); tutte le combinazioni in movimento (test su 60, browser su 2 personaggi); gonna in scivolata laterale spinta (vista solo di schiena); sostituzione della base con MPFB2/Universal Base Characters.
+- **Non provato**: un telefono e una TV veri (OK del pad Menu TV nella schermata Personaggio: stessa strada della tastiera, non provata dal vivo); tutte le combinazioni in movimento (test su 60, browser su 2 personaggi); gonna in scivolata laterale spinta (vista solo di schiena); base realistica (modelli Grab3D/MPFB2): non ancora fatta.

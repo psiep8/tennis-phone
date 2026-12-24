@@ -66,11 +66,10 @@ test('F10 character: palettes, rows, cycling, encode/decode and sanitize', () =>
     }
     assert.ok(seen.size >= 2, `${id} changes value`);
     if (id === 'hair') {
-      for (const c2 of [cycleCharacter(d, 'sex', 1)]) {
-        const styles = new Set<string>();
-        for (let i = 0; i < 5; i++) styles.add(characterRows({ ...c2, hair: i }).find((r) => r.id === 'hair')!.value);
-        assert.equal(styles.size, 5, '5 hair styles per sex');
-      }
+      const donna = cycleCharacter(d, 'sex', 1);
+      const styles = new Set<string>();
+      for (let i = 0; i < 5; i++) styles.add(characterRows({ ...donna, hair: i }).find((r) => r.id === 'hair')!.value);
+      assert.equal(styles.size, 5, '5 hair styles per sex');
     }
   }
   // Encode → decode round-trip for a mixed character; garbage is rejected and sanitized.
@@ -84,29 +83,23 @@ test('F10 character: palettes, rows, cycling, encode/decode and sanitize', () =>
 
 test('F10 avatar: every sex, hair style, bottom, headwear and palette builds within budget', () => {
   let builds = 0;
-  let paletteHits = 0;
   for (const sex of ['uomo', 'donna'] as const) {
     for (let hair = 0; hair < 5; hair++) {
       for (const bottom of ['pantaloncini', 'gonna'] as const) {
         for (const head of ['niente', 'fascia', 'cappellino'] as const) {
-          const k = builds;
           const c: Character = {
             sex, hair, bottom, head,
-            skin: k % 6, hairColor: (k + 1) % 6, shirt: (k + 2) % 6, bottomColor: (k + 3) % 6, shoes: (k + 4) % 6, headColor: (k + 5) % 6, racket: k % 6,
+            skin: builds % 6, hairColor: (builds + 1) % 6, shirt: (builds + 2) % 6, bottomColor: (builds + 3) % 6, shoes: (builds + 4) % 6, headColor: (builds + 5) % 6, racket: builds % 6,
           };
-          const { r } = rig();
-          const built = buildAvatar(r, c);
+          const built = buildAvatar(rig().r, c);
           builds++;
-          if (k === 59) paletteHits++;
           assert.ok(built.meshes >= 28 && built.meshes <= 60, `${sex}/${hair}/${bottom}/${head}: ${built.meshes} parts`);
           assert.ok(built.triangles > 1500 && built.triangles <= 20000, `${sex}/${hair}/${bottom}/${head}: ${built.triangles} triangles`);
-          assert.ok(r as unknown);
         }
       }
     }
   }
   assert.equal(builds, 2 * 5 * 2 * 3);
-  assert.equal(paletteHits, 1);
 });
 
 test('F10 avatar: clothes cover the skin and colours are tints, not new models', () => {
