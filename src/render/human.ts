@@ -5,9 +5,11 @@ import { gltfLoader } from './gltf.ts';
 import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './anim.ts';
 import { loadRacket } from './racket.ts';
 import { createRetargeter } from './retarget.ts';
+import { buildAvatar } from './avatar.ts';
+import type { Character } from '../character/character.ts';
 import type { Frame } from './mocapClips.ts';
 
-export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string };
+export type HumanOptions = { url: string; x: number; facing: 1 | -1; racket: number; racketUrl?: string; avatar?: Character };
 export type Human = {
   root: THREE.Group;
   apply(pose: Pose, blend?: number): void;
@@ -43,7 +45,7 @@ const toM = (v: Vec3): THREE.Vector3 => new THREE.Vector3(-v.z, v.y, v.x); // ca
 const dirArm = (yaw: number, tilt: number): Vec3 => ({ x: -Math.sin(tilt) * Math.sin(yaw), y: -Math.cos(tilt), z: -Math.sin(tilt) * Math.cos(yaw) });
 const dirLeg = (hip: number, roll: number): Vec3 => ({ x: Math.sin(hip), y: -Math.cos(hip) * Math.cos(roll), z: -Math.cos(hip) * Math.sin(roll) });
 
-function makeRacket(color: number): THREE.Group {
+export function makeRacket(color: number): THREE.Group {
   const g = new THREE.Group();
   const frame = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.25 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1d2128, roughness: 0.85 });
@@ -86,6 +88,23 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
     }
   });
   for (const n of BONES) if (!bones[n]) throw new Error(`Bone ${n} not found in ${opts.url}`);
+
+  // F10: the modular character replaces the baked single mesh (same skeleton, same bone names).
+  let avatarTris = 0;
+  if (opts.avatar) {
+    model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.visible = false;
+    });
+    model.updateMatrixWorld(true);
+    const built = buildAvatar({
+      joint: (name) => (model.getObjectByName(name) ?? model).getWorldPosition(new THREE.Vector3()),
+      attach: (mesh, bone) => {
+        (model.getObjectByName(bone) as THREE.Object3D).attach(mesh);
+      },
+    }, opts.avatar);
+    avatarTris = built.triangles;
+  }
 
   // Rest pose in model space (unscaled, before the model goes into the holder).
   const restPos: Record<string, THREE.Vector3> = {};
@@ -251,7 +270,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
 
   return {
     root,
-    triangles,
+    triangles: opts.avatar ? avatarTris : triangles,
     applyFrame,
     apply,
     applyMix(pose, frame, u) {

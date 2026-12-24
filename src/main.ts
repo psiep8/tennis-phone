@@ -41,6 +41,8 @@ import { createKeyboard } from './input/keyboard.ts';
 import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
+import { createCreatorView } from './ui/creatorView.ts';
+import { loadCharacter, saveCharacter, RACKET_COLORS } from './character/character.ts';
 import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type MenuCommand } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
@@ -121,9 +123,11 @@ const courtsidePromise = dressCourtside(court, base, surface);
 const mocapUrl = query.get('pose') === 'vecchie' ? undefined : `${base}mocap/strokes.json`;
 const gaitUrl = mocapUrl ? `${base}mocap/gait.json` : undefined; // M4 run clips
 const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
+// F10: the player's character (saved by the creator in localStorage); the opponent keeps the realistic model.
+const profile = loadCharacter();
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
-  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, backhand: backhandHands, mocapUrl, gaitUrl, avatar: profile, racket: parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), racketUrl: undefined }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined }),
@@ -159,6 +163,7 @@ function updateHint(): void {
 }
 updateHint();
 const menuView = createMenuView(onMenuCommand); // TV menu: setup at start, screen at the end of the match, phone pause
+const creatorView = createCreatorView(); // F10: character creator screen on top of the setup menu
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
 let pauseKey = ''; // last phone-pause screen shown (missing slots + mode): rebuilt only when it changes
 
@@ -245,6 +250,18 @@ function replayNet(r: Rec): void {
 replayBtn.addEventListener('click', () => (replay ? stopReplay() : startReplay()));
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (creatorView.open) {
+    // Character creator: arrows, Enter and OK from the phone drive it; Esc cancels without saving.
+    const mk = MENU_KEY_BY_CODE[e.code];
+    if (mk) {
+      e.preventDefault();
+      creatorView.key(mk);
+    } else if (e.code === 'Escape') {
+      e.preventDefault();
+      creatorView.cancel();
+    }
+    return;
+  }
   if (menuView.open) {
     // While the TV menu is open the arrows and Enter drive it, like the phone's "Menu TV" pad.
     const mk = MENU_KEY_BY_CODE[e.code];
@@ -278,7 +295,7 @@ const MAX_STEPS = 12;
 const phoneSwings: LinkSwing[] = [];
 const link = createLink({
   onSwing: (sw) => phoneSwings.push(sw),
-  onKey: (k) => menuView.key(k), // phone "Menu TV" pad: acts only while the menu is open
+  onKey: (k) => (creatorView.open ? creatorView.key(k) : menuView.key(k)), // phone "Menu TV" pad: menu or creator
   onStatus: (s) => {
     // A phone that answers again is a phone the match waits for again (slot 1 only matters in two-player mode).
     phoneNeed = notePhonePresent(phoneNeed, twoPlayer, s.slots);
@@ -396,6 +413,17 @@ function resetMatch(c: MenuChoices): void {
 
 /** The TV menu asked for something: start, rematch or back to the choices. */
 function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): void {
+  if (cmd === 'character') {
+    // F10: save the new character, then reload on the setup screen with the same choices so the avatar is rebuilt.
+    creatorView.show((c) => {
+      if (!c) return;
+      saveCharacter(c);
+      const u = new URLSearchParams(menuUrl(currentChoices(), location.search).slice(1));
+      u.delete('avvio');
+      location.search = `?${u.toString()}`;
+    });
+    return;
+  }
   if (cmd === 'to-setup') {
     menuView.openSetup(currentChoices());
     return;
@@ -459,7 +487,7 @@ if (query.get('avvio') !== '1') menuView.openSetup(startChoices);
 
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, aimMark, keys,
+    renderer: stage.renderer, scene: stage.scene, camera: stage.camera, match, rewind, link, surface, fx, hud, post, quality, audio, menu: menuView, creator: creatorView, aimMark, keys,
     views: { player: playerView, ai: aiView, stadium: stadiumView, ball: ballView }, rackets: RACKETS, net: netView,
     // Development helper: pretend a phone in `slot` swung (same path as a real phone swing; opts: F7 power, calibrated
     // gesture direction (-1 left .. +1 right) and how long ago the peak was).

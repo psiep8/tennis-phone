@@ -65,10 +65,10 @@ test('menu: menuUrl writes the choices with avvio=1 and keeps unrelated paramete
   assert.deepEqual(choicesFromQuery(menuUrl(c, '')), c);
 });
 
-test('menu: setup rows list players, difficulty, surface, quality and start', () => {
+test('menu: setup rows list players, difficulty, surface, quality, character and start', () => {
   const rows = menuRows(newSetupMenu(base));
-  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'surface', 'quality', 'start']);
-  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Cemento', 'Auto', 'Inizia a giocare']);
+  assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'surface', 'quality', 'character', 'start']);
+  assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Cemento', 'Auto', 'Personaggio', 'Inizia a giocare']);
 });
 
 test('menu: left/right cycles every option and wraps around', () => {
@@ -85,24 +85,32 @@ test('menu: left/right cycles every option and wraps around', () => {
 
 test('menu: up/down move with wrap; OK on an option confirms and goes to the next row', () => {
   const m = newSetupMenu(base);
-  assert.equal(press(m, 'up').state.row, 4);
+  assert.equal(press(m, 'up').state.row, 5);
   assert.equal(press(m, 'down', 'down').state.row, 2);
   assert.equal(press(m, 'ok').state.row, 1);
-  assert.equal(menuSelect(m, 99).row, 4);
+  assert.equal(menuSelect(m, 99).row, 5);
   assert.equal(menuSelect(m, -3).row, 0);
 });
 
 test('menu: OK or right on «Inizia a giocare» starts the match with the chosen values', () => {
   const m = newSetupMenu(base);
   // difficulty=hard, surface=clay, quality=bassa (1 player, so difficulty can change), then down to the action row.
-  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down');
-  assert.equal(r.state.row, 4);
+  const r = press(m, 'down', 'right', 'down', 'right', 'down', 'right', 'down', 'down');
+  assert.equal(r.state.row, 5);
   assert.equal(r.command, null);
   assert.deepEqual(r.state.choices, { players: 1, difficulty: 'hard', surface: 'clay', quality: 'bassa' });
   assert.equal(press(r.state, 'ok').command, 'start');
   assert.equal(press(r.state, 'right').command, 'start');
   // 2 players: difficulty stays as it was.
   assert.deepEqual(press(m, 'right').state.choices, { ...base, players: 2 });
+});
+
+test('menu: the «Personaggio» row opens the character creator (F10)', () => {
+  const m = newSetupMenu(base);
+  const r = press(m, 'down', 'down', 'down', 'down');
+  assert.equal(r.state.row, 4);
+  assert.equal(press(r.state, 'ok').command, 'character');
+  assert.equal(press(r.state, 'right').command, 'character');
 });
 
 test('menu: with 2 players the difficulty row is disabled («Non serve») and does not change', () => {

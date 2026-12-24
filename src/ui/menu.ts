@@ -9,11 +9,11 @@ import type { MenuKey } from '../net/protocol.ts';
 export type MenuQuality = 'auto' | QualityTier;
 export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; surface: SurfaceName; quality: MenuQuality };
 export type MenuScreen = 'setup' | 'over' | 'pause';
-export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | null;
+export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | null;
 
 export type MenuRow =
   | { kind: 'option'; id: 'players' | 'difficulty' | 'surface' | 'quality'; label: string; value: string; disabled: boolean }
-  | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard'; label: string };
+  | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character'; label: string };
 
 export type MenuState = {
   screen: MenuScreen;
@@ -111,6 +111,7 @@ export function menuRows(m: MenuState): MenuRow[] {
     { kind: 'option', id: 'difficulty', label: 'Difficoltà', value: two ? 'Non serve' : DIFF_LABEL[c.difficulty], disabled: two },
     { kind: 'option', id: 'surface', label: 'Superficie', value: SURFACES.find((s) => s.id === c.surface)!.label, disabled: false },
     { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[c.quality], disabled: false },
+    { kind: 'action', id: 'character', label: 'Personaggio' }, // F10: opens the character creator
     { kind: 'action', id: 'start', label: 'Inizia a giocare' },
   ];
 }
@@ -185,7 +186,7 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
 
   const cur = rows[row]!;
   if (cur.kind === 'action') {
-    if (key === 'ok' || key === 'right') command = 'start';
+    if (key === 'ok' || key === 'right') command = cur.id === 'character' ? 'character' : 'start';
   } else if (cur.disabled) {
     // e.g. difficulty in a two-player match: nothing to change.
   } else if (key === 'left' || key === 'right') {
