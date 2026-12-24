@@ -21,7 +21,7 @@ export const PLAYER = {
   speed: 7.0, // m/s across and along the court
   zLimit: 4.6,
   xMin: -14.5, // how far the player can move back behind the baseline (m)
-  xMax: -6.4, // how far the player can move forward: the service line (m)
+  xMax: -1.0, // how far the player can move forward: one metre from the net (volleys and net play) (m)
   contactX: 0.55, // racket reaches this far in front of the player
   reachX: 0.55, // half length of the contact box
   reachZ: 1.15, // half width of the contact box
@@ -154,6 +154,22 @@ export const AI = {
     zSpread: 0.7,
     riskZ: 3.9, // aiming close to the singles sideline
     riskDepth: 11.1, // aiming close to the baseline
+  },
+  // Net play (F6): the AI attacks the net on short balls and, when the human is at the net, passes or lobs.
+  net: {
+    shortBounceX: 7.4, // a ball bouncing nearer the net than this on the AI side invites the AI to approach (m)
+    standX: 2.2, // where the AI stands when it plays at the net (m from the net)
+    minX: 1.0, // closest the AI can get to the net (m)
+    humanNetX: -4.0, // the human counts as "at the net" when closer than this (m)
+    lobChance: 0.4, // chance the AI answers the net player with a lob instead of a passing shot
+    passDepthMin: 7.2, // passing shot landing depth on the human side (m from the net)
+    passDepthMax: 10.2,
+    passZMin: 2.4, // passing shot lands at least this far from the centre line, on the open side (m)
+    passZMax: 3.9,
+    lobDepthMin: 10.2, // lob landing depth on the human side (m from the net)
+    lobDepthMax: 11.2,
+    lobZMin: 0.6,
+    lobZMax: 2.4,
   },
 } as const;
 

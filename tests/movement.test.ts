@@ -73,17 +73,17 @@ test('keys move the player sideways and forward/back at PLAYER.speed and stop at
   assert.ok(near(s.playerX, PLAYER.x + PLAYER.speed * DT * 30));
   for (let i = 0; i < 30; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
   assert.ok(near(s.playerZ, PLAYER.speed * DT * 30));
-  // Clamps: forward at the service line, back behind the baseline, sideways at zLimit.
-  for (let i = 0; i < 240; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT); // 1 s = 7 m: more than enough
+  // Clamps: forward one metre from the net, back behind the baseline, sideways at zLimit.
+  for (let i = 0; i < 480; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT); // 2 s = 14 m: from the baseline to the net limit
   assert.equal(s.playerX, PLAYER.xMax);
-  for (let i = 0; i < 360; i++) stepMatch(s, { ...MANUAL, moveX: -1 }, DT);
+  for (let i = 0; i < 600; i++) stepMatch(s, { ...MANUAL, moveX: -1 }, DT); // 2.5 s = 17.5 m: enough to reach the back limit
   assert.equal(s.playerX, PLAYER.xMin);
   for (let i = 0; i < 180; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
   assert.equal(s.playerZ, PLAYER.zLimit);
   for (let i = 0; i < 400; i++) stepMatch(s, { ...MANUAL, move: -1 }, DT);
   assert.equal(s.playerZ, -PLAYER.zLimit);
-  // Limits are where the design says: the service line in front, a bit more than 2 m behind the baseline.
-  assert.equal(PLAYER.xMax, -6.4);
+  // Limits are where the design says: one metre from the net in front, a bit more than 2 m behind the baseline.
+  assert.equal(PLAYER.xMax, -1.0);
   assert.equal(PLAYER.xMin, -14.5);
 });
 

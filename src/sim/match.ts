@@ -1,11 +1,11 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
-import { DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
+import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
 import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE } from '../config.ts';
 import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry } from './rules.ts';
-import { AI_X, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
+import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
 import { newAutoMove, resetAutoMove, stepAutoMove } from './autoMove.ts';
 import { chooseStroke } from './stroke.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
@@ -272,12 +272,14 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     p1Start = stepAi(s.ai, view1, tuningOf(s.difficulty), s.rng, dt, s.surface);
   }
   if (p1Start) {
+    // AI: with the human at the net it answers with a lob or a passing shot (no extra RNG draws otherwise).
+    if (!s.twoPlayer) s.aiShot = chooseAiShot(s.rng, s.playerX > AI.net.humanNetX);
     s.aiStroke = chooseStroke({
       serve: false,
       ballY: b.p.y,
       ballZ: s.ai.z - b.p.z, // character space: the far player faces -x, so its right side is -z
       bounces: s.bounces,
-      shot: s.aiShot, // the AI always plays topspin; player 1 uses the shot of his phone swing
+      shot: s.aiShot, // player 1 in two-player mode uses the shot of his phone swing
       backhand: 2,
     });
   }
@@ -339,13 +341,27 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     }
   }
 
-  // Racket contact: the ball must have bounced once on the hitter's side (no volleys in this version).
-  if (s.bounces >= 1) {
-    if (b.v.x < 0 && s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd && inReach(b.p.x, b.p.y, b.p.z, s.playerX, PLAYER.contactX, s.playerZ)) {
+  // Racket contact. A groundstroke needs one bounce on the hitter's side; a volley is met in the air before the
+  // bounce (bounces === 0, not on a serve). The ball must be on the hitter's side of the net, never over it.
+  const canHit = s.bounces >= 1 || (!s.isServe && s.bounces === 0);
+  if (canHit) {
+    if (
+      s.lastHitBy === 1 &&
+      b.v.x < 0 &&
+      b.p.x <= -BALL_RADIUS &&
+      s.swingT >= sw.contactStart && s.swingT <= sw.contactEnd &&
+      inReach(b.p.x, b.p.y, b.p.z, s.playerX, PLAYER.contactX, s.playerZ)
+    ) {
       hitBall(s, 0, hitQuality(s.swingT, b.p.y, b.p.z, s.playerZ), s.swingShot);
       return;
     }
-    if (b.v.x > 0 && s.ai.swingT >= sw.contactStart && s.ai.swingT <= sw.contactEnd && inReach(b.p.x, b.p.y, b.p.z, AI_X, -PLAYER.contactX, s.ai.z)) {
+    if (
+      s.lastHitBy === 0 &&
+      b.v.x > 0 &&
+      b.p.x >= BALL_RADIUS &&
+      s.ai.swingT >= sw.contactStart && s.ai.swingT <= sw.contactEnd &&
+      inReach(b.p.x, b.p.y, b.p.z, s.ai.x, -PLAYER.contactX, s.ai.z)
+    ) {
       hitBall(s, 1, hitQuality(s.ai.swingT, b.p.y, b.p.z, s.ai.z), s.aiShot);
       return;
     }

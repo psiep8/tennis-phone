@@ -21,9 +21,9 @@ Tastiera e telefono si possono usare insieme: i tasti vincono sempre sul movimen
 - **Con il telefono sul Posto 1** (o in due giocatori con il telefono del Posto 1): movimento automatico in stile Wii. Senza tasti il personaggio segue la riga della palla che arriva, va verso il fondo campo quando serve e, a fine scambio, torna da solo sul punto di battuta. I tasti (frecce/WASD) lo spostano lo stesso.
 - **Con la sola tastiera** (nessun telefono sul Posto 1): **nessun movimento automatico**. Il personaggio sta fermo dove lo lasci; lo muovi tu con `← →` e `↑ ↓` (o `A D` e `W S`).
 - **Due giocatori**: il Posto 2 (secondo telefono) resta sul movimento automatico laterale come prima. Il Posto 1 segue la regola qui sopra: con il telefono è automatico, con la tastiera è manuale.
-- **Velocità e limiti** (`PLAYER` in `src/config.ts`): 7,0 m/s su tutti e due gli assi; laterale fino a ±4,6 m; indietro fino a −14,5 m (poco più di 2 m dietro la linea di fondo, x = −11,885); avanti fino a −6,4 m, cioè la linea di servizio.
+- **Velocità e limiti** (`PLAYER` in `src/config.ts`): 7,0 m/s su tutti e due gli assi; laterale fino a ±4,6 m; indietro fino a −14,5 m (poco più di 2 m dietro la linea di fondo, x = −11,885); avanti fino a −1,0 m, cioè a un metro dalla rete (dal 24/12, tappa F6: volée e gioco a rete).
 - **Ogni punto riparte dalla battuta**: il giocatore torna a x = −12,35 (subito dietro la linea di fondo).
-- **Colpire da dentro il campo**: la racchetta colpisce dove si trova il personaggio. Avanzando si prendono le palle corte e si colpisce prima; anche la linea della «palla persa» segue il giocatore (1,2 m dietro di lui, `FEED.behind`).
+- **Colpire da dentro il campo**: la racchetta colpisce dove si trova il personaggio. Avanzando si prendono le palle corte, si colpisce prima e vicino alla rete si gioca la volée (senza rimbalzo) e la schiacciata; anche la linea della «palla persa» segue il giocatore (1,2 m dietro di lui, `FEED.behind`). Dettagli in `docs/COLPI.md`, sezione «Volée, schiacciata e gioco a rete».
 - Il colpo, la qualità e il timing non cambiano con il movimento: restano quelli di `docs/COLPI.md`.
 
 ## Le quattro viste
@@ -46,7 +46,7 @@ Le posizioni e le ottiche sono in `RENDER.views` (`src/config.ts`), il codice in
 
 - **Test automatici** (`npm test`): `tests/cameras.test.ts` (2 test: quattro viste distinte, Lontana più lontana e più alta di Media e fissa, Vicina e POV seguono il giocatore) e `tests/movement.test.ts`, 6 test:
   - con la tastiera sola il personaggio non si muove da solo (né in battuta né con la palla in arrivo); con il telefono (`auto`) l'autopilota lo muove;
-  - i tasti spostano a 7,0 m/s su entrambi gli assi e si fermano ai limiti (−14,5 / −6,4 / ±4,6);
+  - i tasti spostano a 7,0 m/s su entrambi gli assi e si fermano ai limiti (−14,5 / −1,0 / ±4,6); i test della volée e del gioco a rete sono in `tests/netPlay.test.ts`;
   - con il telefono torna da solo a −12,35; con la tastiera resta dove lo lasci; ogni nuovo punto riporta a −12,35;
   - da x = −8 la racchetta colpisce una palla che dalla linea di fondo è fuori portata;
   - la linea della palla persa segue il giocatore.

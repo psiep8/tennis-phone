@@ -1,6 +1,6 @@
 // Shots of a match: event helper, solved launch, serve and racket contact. Pure TS, no DOM.
 import type { Vec3 } from './ball.ts';
-import { COURT, PLAYER, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
+import { AI, COURT, PLAYER, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, range } from './rng.ts';
 import { solveShot } from './shot.ts';
@@ -61,7 +61,7 @@ export function launchServe(s: MatchState, qTime: number): boolean {
   return true;
 }
 
-/** A racket meets the ball: aim with quality error and launch with the shot solver. The AI always plays topspin; a human player 1 aims like player 0. */
+/** A racket meets the ball: aim with quality error and launch with the shot solver. The AI passes or lobs when the human is at the net; a human player 1 aims like player 0. */
 export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType = 'topspin'): void {
   const b = s.ball;
   const dir = dirOf(by);
@@ -71,7 +71,7 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   let errScale = 1;
   if (by === 1 && !s.twoPlayer) {
     const cfg = tuningOf(s.difficulty);
-    base = planAiShot(cfg, s.rng, b.p.z);
+    base = planAiShot(cfg, s.rng, b.p.z, { humanAtNet: s.playerX > AI.net.humanNetX, playerZ: s.playerZ, shot });
     errScale = cfg.aimErrorScale;
   } else {
     const depth = kind.depthMin + (kind.depthMax - kind.depthMin) * range(s.rng, 0.2, 1);

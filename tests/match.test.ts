@@ -303,9 +303,15 @@ test('game, set, tie-break and match flow; a new match starts after the pause', 
 test('rally against the AI: the AI returns balls using the real ball physics', () => {
   const s = newMatchState(21, 'normal');
   const evs: MatchEvent[] = [];
+  let liveMax = 0; // furthest |x| of the ball while the point is being played
+  let liveFinite = true;
   for (let i = 0; i < 240 * 30; i++) {
     stepMatch(s, brain(s), DT);
     evs.push(...drainMatchEvents(s));
+    if (s.phase === 'serveFlight' || s.phase === 'rally') {
+      liveMax = Math.max(liveMax, Math.abs(s.ball.p.x));
+      if (!Number.isFinite(s.ball.p.x) || !Number.isFinite(s.ball.p.y) || !Number.isFinite(s.ball.p.z)) liveFinite = false;
+    }
   }
   const aiHits = evs.filter((e) => e.type === 'hit' && e.by === 1 && !e.serve);
   const humanHits = evs.filter((e) => e.type === 'hit' && e.by === 0 && !e.serve);
@@ -316,7 +322,8 @@ test('rally against the AI: the AI returns balls using the real ball physics', (
   for (const e of [...aiHits, ...humanHits]) {
     assert.ok(e.type === 'hit' && e.quality >= 0 && e.quality <= 1 && e.speedKmh > 40, 'sane hit values');
   }
-  assert.ok(Number.isFinite(s.ball.p.x) && Math.abs(s.ball.p.x) < 30, 'ball stays on the court area');
+  // Dead balls keep rolling away for the pause, so only the live rally is checked (every step, not just the last one).
+  assert.ok(liveFinite && liveMax < 30, `ball stays on the court area while in play (max |x| ${liveMax.toFixed(2)} m)`);
 });
 
 test('determinism: the same seed and inputs give the same match', () => {

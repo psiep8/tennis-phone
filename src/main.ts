@@ -158,12 +158,12 @@ const REC_WINDOW = 440; // replay window: about 1.8 s of play
 /** One recorded sim step (everything the views need to show it again). */
 type Rec = {
   bx: number; by: number; bz: number; bvx: number; bvy: number; bvz: number;
-  px: number; pz: number; az: number; pSw: number; aSw: number; pSv: number; aSv: number; hitBy: number; inPlay: number; t: number;
+  px: number; pz: number; az: number; ax: number; pSw: number; aSw: number; pSv: number; aSv: number; hitBy: number; inPlay: number; t: number;
   pStroke: StrokeName; aStroke: StrokeName;
   npId: number; npKind: NetPing['kind'] | ''; npZ: number; npY: number; npSide: number; npSpeed: number; // net contact (for the replay)
 };
 const hist: Rec[] = Array.from({ length: REC_N }, () => ({
-  bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, px: PLAYER.x, pz: 0, az: 0, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
+  bx: 0, by: 0, bz: 0, bvx: 0, bvy: 0, bvz: 0, px: PLAYER.x, pz: 0, az: 0, ax: AI_X, pSw: -1, aSw: -1, pSv: -1, aSv: -1, hitBy: -1, inPlay: 0, t: 0,
   pStroke: 'forehand', aStroke: 'forehand',
   npId: 0, npKind: '', npZ: 0, npY: 0, npSide: 1, npSpeed: 0,
 }));
@@ -177,6 +177,7 @@ const recordStep = (): void => {
   r.px = match.playerX;
   r.pz = match.playerZ;
   r.az = match.ai.z;
+  r.ax = match.ai.x;
   r.pSw = match.swingT;
   r.aSw = match.ai.swingT;
   r.pStroke = match.swingStroke;
@@ -568,7 +569,7 @@ stage.renderer.setAnimationLoop(() => {
       serveT: r0.pSv, ball: rBall, incoming: rPlay && r0.hitBy === 1 && rvx < 0, mood: 'none', moodT: 0,
     });
     aiView.update({
-      t: rt, z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
+      t: rt, x: L(r0.ax, r1.ax), z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
       serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0,
     });
     const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
@@ -600,6 +601,7 @@ stage.renderer.setAnimationLoop(() => {
     });
     aiView.update({
       t: match.t,
+      x: match.ai.x,
       z: match.ai.z,
       swingT: match.ai.swingT,
       stroke: match.aiStroke,

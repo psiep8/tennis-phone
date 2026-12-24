@@ -54,7 +54,7 @@ export type MatchState = {
   bounces: number; // bounces since the last hit (or serve)
   ballId: number; // increments on every serve or hit
   deadT: number; // countdown while the ball is dead
-  playerX: number; // depth of the human player (m): PLAYER.x behind the baseline, up to PLAYER.xMax at the service line
+  playerX: number; // depth of the human player (m): PLAYER.x behind the baseline, up to PLAYER.xMax one metre from the net
   playerZ: number;
   auto: AutoMoveState; // automatic movement of the human player (Wii style)
   swingT: number; // -1 idle, else seconds since the human swing started
@@ -63,7 +63,7 @@ export type MatchState = {
   backhand: 1 | 2; // hands on the backhand animation (?rovescio=1|2)
   ai: AiState;
   aiStroke: StrokeName; // stroke animation latched when the player 1 swing started
-  aiShot: SwingType; // shot type of the player 1 swing (the AI always plays topspin)
+  aiShot: SwingType; // shot type of the player 1 swing (the AI plays topspin, or a lob when the human is at the net)
   twoPlayer: boolean; // player 1 is a second human on a phone instead of the AI
   auto2: AutoMoveState; // automatic movement of player 1 in two-player mode
   difficulty: Difficulty;
