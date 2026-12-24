@@ -29,6 +29,25 @@ export type SwingEvent = {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
+/** F7: direction calibration from the three practice swings (left, centre, right), all raw direction values. */
+export type DirectionCalib = { mid: number; half: number; ok: boolean };
+
+/** F7: build the left/right calibration from the three practice swings. ok = the left and right swings differ enough. */
+export function calibrateDirection(left: number, centre: number, right: number): DirectionCalib {
+  const lo = Math.min(left, right);
+  const hi = Math.max(left, right);
+  const mid = (left + centre + right) / 3;
+  const half = (hi - lo) / 2;
+  return { mid, half, ok: half >= SWING.directionMinHalf };
+}
+
+/** F7: normalized, calibrated gesture direction (-1 left .. 0 centre .. +1 right); 0 when the calibration is off. */
+export function directionOffset(raw: number, cal: DirectionCalib | null): number {
+  if (!cal || !cal.ok) return 0;
+  const n = clamp((raw - cal.mid) / cal.half, -1, 1);
+  return Math.abs(n) < SWING.directionDead ? 0 : n;
+}
+
 /** Shot type from the swing gesture (skill tennis-swing-input). */
 export function classifyShot(elevation: number, power: number, durationMs: number): SwingType {
   if (durationMs <= SWING.dropMaxMs && power < SWING.dropPowerBelow) return 'drop';

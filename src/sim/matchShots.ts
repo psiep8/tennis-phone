@@ -38,9 +38,11 @@ export function aimTarget(aimX: number, aimY: number, shot: SwingType = 'topspin
 /** F4: data of a human swing (keyboard hold-release; phone power/aim from F7). dev = signed timing error -1..1. */
 export type HumanShot = {
   power: number; // 0..1
-  aimX: number; // -1..1 left/right (+ = the striker's right)
+  aimX: number; // -1..1 left/right (+ = the striker's right); phone: gesture direction offset (SHOT.aim.dirAim)
   aimY: number; // -1..1 short/deep
   dev: number; // signed timing error: -1 earliest contact, 0 sweet, +1 latest
+  /** F7: phone swing — contact timing aims the shot (early = left, late = right, sweet = centre). */
+  timingAim?: boolean;
 };
 
 const DEFAULT_HUMAN: HumanShot = { power: SHOT.aim.basePower, aimX: 0, aimY: 0, dev: 0 };
@@ -124,7 +126,10 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     const dev = clamp(hs.dev, -1, 1);
     const t = Math.abs(dev); // tempismo: 0 perfect .. 1 worst
     const power = clamp(hs.power, 0, 1); // potenza
-    const tgt = aimTarget(hs.aimX, hs.aimY, shot);
+    // F7: phone swings aim with the timing (MD: early = cross-court/left, right time = centre, late = down-the-line/right,
+    // from the striker's view); the calibrated gesture direction in aimX adds at most 30%. Keyboard keeps its cursor.
+    const aimX = clamp(hs.aimX + (hs.timingAim ? dev * SHOT.aim.timingAim : 0), -1, 1);
+    const tgt = aimTarget(aimX, hs.aimY, shot);
     // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × (1 + stanchezza) × scomodità
     // (stanchezza arrives with F8: factor 1 for now).
     const discomfort = 1 + SHOT.aim.discomfortHeight * (1 - q.qHeight) + SHOT.aim.discomfortLateral * (1 - q.qLateral);

@@ -72,6 +72,8 @@ export const SHOT = {
     depthMax: 11.0, // ... or deeper than this (m)
     sideRange: 3.1, // aimX -1..+1 moves the target this far to the left/right (m, from the striker's view)
     cursorSpeed: 2.0, // aim units per second while an aim arrow is held (full range in 0.5 s)
+    timingAim: 1.6, // F7: phone swings aim with timing: aimX moves 1.6 per unit of dev (full side at |dev| 0.62); early = left, late = right
+    dirAim: 0.3, // F7: most a calibrated gesture direction can correct the aim (fraction of full side; MD says 30%)
     basePower: 0.5, // power when a swing arrives without hold data (phone default until F7)
     baseError: 0.085, // m: aim error at normal difficulty, perfect timing, power 0.5, sweet contact
     difficulty: { easy: 0.85, normal: 1, hard: 1.15 }, // base(difficoltà) multiplier of the player's error
@@ -236,20 +238,15 @@ export const SWING = {
   dropMaxMs: 150,
   dropPowerBelow: 0.7,
   gravityFallback: 9.81, // used when there are too few calm samples before the swing
+  // F7 direction calibration (three swings: left, centre, right). Raw direction is -1..1; the left and right swings
+  // set the two ends. If they differ by less than 2 * directionMinHalf the calibration is ignored (no correction).
+  directionMinHalf: 0.12,
+  directionDead: 0.15, // normalized directions nearer than this to the centre count as no correction
   // swipe fallback (screen pixels and milliseconds)
   swipeMinPx: 24,
   swipeMinMs: 20,
   swipeSpeedMax: 1.6,
   swipeRateForDisplay: 700,
-} as const;
-
-// F7 — touch hold on the phone screen: press to charge, drag to aim, release to swing.
-export const PHONE = {
-  aimDragPx: 70, // dragging this far from the touch start reaches full aim (±1)
-  liveEveryMs: 50, // how often the touch hold sends charge and aim to the PC (unreliable live channel)
-  holdGraceMs: 300, // PC: a phone hold stays active while live messages arrive within this time
-  gestureHoldMinMs: 50, // a motion swing during a hold uses the hold charge once the finger has been down this long
-  flickMaxMs: 250, // swipe mode: a shorter touch is a flick (shot from the swipe), a longer one is hold-release
 } as const;
 
 export const RENDER = {

@@ -16,11 +16,12 @@ export type RingInput = RallyInput & {
   swingAimY?: number;
   holdAimX?: number; // F7: absolute aim while a phone holds (replay keeps the same aim cursor)
   holdAimY?: number;
+  swingTimingAim?: boolean; // F7: the swing inserted here aims with its timing (phone swing)
   p2?: P2Input;
 };
 
 /** F7: what a phone swing brings to the swing it inserts. Missing fields keep the normal defaults (topspin, base power, centre aim). */
-export type SwingSpec = { shot?: SwingType; power?: number; aimX?: number; aimY?: number };
+export type SwingSpec = { shot?: SwingType; power?: number; aimX?: number; aimY?: number; timingAim?: boolean };
 
 export type SwingResult =
   | 'applied' // swing inserted in the recorded history and replayed
@@ -127,11 +128,13 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
           if (spec.power !== undefined) inp.power = spec.power;
           if (spec.aimX !== undefined) inp.swingAimX = spec.aimX;
           if (spec.aimY !== undefined) inp.swingAimY = spec.aimY;
+          if (spec.timingAim !== undefined) inp.swingTimingAim = spec.timingAim;
         } else {
           const p2: P2Input = { ...(inp.p2 ?? { swing: false }), swing: true, swingLead: lead, shot };
           if (spec.power !== undefined) p2.power = spec.power;
           if (spec.aimX !== undefined) p2.aimX = spec.aimX;
           if (spec.aimY !== undefined) p2.aimY = spec.aimY;
+          if (spec.timingAim !== undefined) p2.timingAim = spec.timingAim;
           inp.p2 = p2;
         }
       }

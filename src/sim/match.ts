@@ -70,9 +70,11 @@ function setupServe(s: MatchState): void {
   s.swingPower = SHOT.aim.basePower;
   s.swingAimX = 0;
   s.swingAimY = 0;
+  s.swingTimingAim = false;
   s.p2Power = SHOT.aim.basePower;
   s.p2AimX = 0;
   s.p2AimY = 0;
+  s.p2TimingAim = false;
   s.aimX = 0;
   s.aimY = 0;
 }
@@ -107,9 +109,11 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     swingPower: SHOT.aim.basePower,
     swingAimX: 0,
     swingAimY: 0,
+    swingTimingAim: false,
     p2Power: SHOT.aim.basePower,
     p2AimX: 0,
     p2AimY: 0,
+    p2TimingAim: false,
     aimX: 0,
     aimY: 0,
     backhand: 2,
@@ -236,6 +240,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         s.swingPower = powerNow;
         s.swingAimX = s.aimX;
         s.swingAimY = s.aimY;
+        s.swingTimingAim = false;
         launchServe(s, qTime);
       }
     } else if (s.twoPlayer) {
@@ -295,6 +300,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     // F7: a phone swing brings its own aim; keyboard uses the aim cursor.
     s.swingAimX = input.swingAimX !== undefined ? clamp(input.swingAimX, -1, 1) : s.aimX;
     s.swingAimY = input.swingAimY !== undefined ? clamp(input.swingAimY, -1, 1) : s.aimY;
+    s.swingTimingAim = input.swingTimingAim === true;
     s.swingStroke = chooseStroke({
       serve: false,
       ballY: b.p.y,
@@ -324,6 +330,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.p2Power = clamp(input.p2.power ?? SHOT.aim.basePower, 0, 1);
       s.p2AimX = clamp(input.p2.aimX ?? 0, -1, 1);
       s.p2AimY = clamp(input.p2.aimY ?? 0, -1, 1);
+      s.p2TimingAim = input.p2.timingAim === true;
       p1Start = true;
     }
   } else {
@@ -415,6 +422,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         aimX: s.swingAimX,
         aimY: s.swingAimY,
         dev: timingDev(s.swingT),
+        timingAim: s.swingTimingAim,
       });
       return;
     }
@@ -431,6 +439,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
         aimX: s.p2AimX,
         aimY: s.p2AimY,
         dev: timingDev(s.ai.swingT),
+        timingAim: s.p2TimingAim,
       });
       return;
     }

@@ -33,6 +33,8 @@ export type P2Input = {
   power?: number;
   aimX?: number;
   aimY?: number;
+  /** F7: phone swing: timing aims the shot (early = left, late = right); aimX is only the gesture direction offset. */
+  timingAim?: boolean;
 };
 
 export type MatchInput = {
@@ -59,6 +61,8 @@ export type MatchInput = {
   /** F4/F7: explicit aim latched by the swing starting this step (phone); default = the aim cursor. */
   swingAimX?: number;
   swingAimY?: number;
+  /** F7: phone swing: the timing (dev) aims the shot on top of swingAimX; the keyboard leaves this off. */
+  swingTimingAim?: boolean;
   p2?: P2Input;
 };
 
@@ -91,9 +95,11 @@ export type MatchState = {
   swingPower: number; // F4: power 0..1 latched when the current swing started
   swingAimX: number; // F4: aim left/right -1..1 latched when the current swing started
   swingAimY: number; // F4: aim depth -1..1 latched when the current swing started
+  swingTimingAim: boolean; // F7: the latched swing aims with its timing (phone swing)
   p2Power: number; // F7: power 0..1 latched when player 1's (second phone) swing started
-  p2AimX: number; // F7: aim left/right of player 1's swing
+  p2AimX: number; // F7: aim left/right off player 1's swing
   p2AimY: number; // F7: aim depth of player 1's swing
+  p2TimingAim: boolean; // F7: player 1's swing aims with its timing (second phone)
   aimX: number; // F4: current aim cursor left/right (-1..1, + = the striker's right)
   aimY: number; // F4: current aim cursor depth (-1 short .. +1 deep)
   backhand: 1 | 2; // hands on the backhand animation (?rovescio=1|2)
