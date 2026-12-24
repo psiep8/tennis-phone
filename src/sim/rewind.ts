@@ -1,6 +1,8 @@
 // Ring buffer of the last ~200 ms of simulation states.
-// A phone swing is judged at its true peak time: rewind to the step that contains the peak,
-// start the swing there so its contact-sweet moment is the peak, then replay to the present.
+// A phone swing is judged at its true peak time: rewind to the step that covers the swing start
+// (contactSweet before the peak, so the sweet spot is the peak) and replay to the present.
+// Replaying from the swing start lets the ball be met before the peak (early contact → aims left)
+// as well as after it (late contact → aims right).
 // Pure TS: no DOM, no three.js. Rewind is capped at NET.rewindMs.
 import { DT } from './ball.ts';
 import { NET, PLAYER } from '../config.ts';
@@ -100,20 +102,25 @@ export class RewindRing<S extends Rewindable, Snap extends { eventSeq: number }>
     player: Player = 0,
   ): SwingResult {
     if (this.len === 0) return 'none';
+    if (this.len < 2) return 'pending'; // need the snapshot before the first replayed step
     if (peakWallMs >= this.latestWallMs()) return 'pending';
 
     const oldest = this.at(0).wallMs;
     const target = Math.max(peakWallMs, nowWallMs - maxRewindMs, oldest);
-    // First record whose end time is >= target: the step during which the peak happened.
-    let k = this.len - 1;
-    while (k > 0 && this.at(k - 1).wallMs >= target) k--;
-    if (k === 0) return 'pending'; // history too short to cover the peak
+    const sweet = PLAYER.swing.contactSweet;
+    // The swing began `sweet` seconds before its peak: replay from the step that covers that start
+    // (at least step 1, because step k needs the snapshot of step k - 1). History may be shorter than
+    // sweet + maxRewind, so when the start is older than the buffer the swing starts already in progress
+    // at step 1; the swing timer still reaches contactSweet exactly at `target`.
+    const startMs = target - sweet * 1000;
+    let k = 1;
+    while (k < this.len - 1 && this.at(k).wallMs < startMs) k++;
 
     const spec: SwingSpec = typeof swing === 'string' ? { shot: swing } : swing;
     const shot = spec.shot ?? 'topspin';
 
-    // Swing timer at the end of step k so that swingT == contactSweet at time `target`.
-    const lead = PLAYER.swing.contactSweet + (this.at(k).wallMs - target) / 1000;
+    // Swing timer at the end of step k so that swingT == contactSweet at time `target` (the peak).
+    const lead = Math.max(0, sweet + (this.at(k).wallMs - target) / 1000);
 
     // Keep the inputs of the steps we are about to replay (the snapshots get overwritten).
     // Step k gets the phone swing (with its F7 power and aim); the later steps replay as recorded.

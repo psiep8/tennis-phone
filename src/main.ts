@@ -273,7 +273,8 @@ match.backhand = query.get('rovescio') === '1' ? 1 : 2;
 const rewind = new MatchRewindBuffer();
 const MAX_STEPS = 12;
 
-// Swings from the phone, with their peak on the PC clock (ms). They are judged at their peak time below.
+  // Swings from the phone, with their peak on the PC clock (ms). They are judged at their peak time below.
+  // The swing is replayed from 0.13 s before the peak, so the ball can be met before the peak (aims left) or after it (aims right).
 const phoneSwings: LinkSwing[] = [];
 const link = createLink({
   onSwing: (sw) => phoneSwings.push(sw),
@@ -492,7 +493,8 @@ stage.renderer.setAnimationLoop(() => {
       pendingHoldMs = keyHoldMs;
     }
 
-    // Phone swings: rewind to the phone's peak (capped) and start the swing with its sweet spot there.
+    // Phone swings: rewind to the phone's peak (capped) and replay from the swing start (0.13 s before the peak),
+    // so its sweet-spot moment is the peak and the ball can be met either before it (aims left) or after it (aims right).
     // Slot 0 is the near player; in two-player mode slot 1 swings for the far player. Other slots have no racket.
     let phoneSwung = false;
     while (phoneSwings.length > 0) {
@@ -502,24 +504,30 @@ stage.renderer.setAnimationLoop(() => {
       // F7 (MD): the phone swing aims with its timing; the calibrated gesture direction adds at most 30% to the side.
       const dirAim = Math.min(1, Math.max(-1, sw.direction * SHOT.aim.dirAim));
       const spec = { shot: sw.shot, power: sw.power, aimX: dirAim, aimY: 0, timingAim: true };
-      const res = rewind.applySwingAt(match, sw.t, nowMs(), NET.rewindMs, spec, second ? 1 : 0);
+      const nowSw = nowMs();
+      const res = rewind.applySwingAt(match, sw.t, nowSw, NET.rewindMs, spec, second ? 1 : 0);
       if (res === 'applied') phoneSwung = true;
-      else if (second) {
-        pendingSwing2 = true;
-        pendingLead2 = PLAYER.swing.contactSweet;
-        pendingShot2 = sw.shot;
-        pendingPower2 = sw.power;
-        pendingAimX2 = dirAim;
-        pendingAimY2 = 0;
-        pendingTimingAim2 = true;
-      } else {
-        pendingSwing = true;
-        pendingLead = PLAYER.swing.contactSweet;
-        pendingShot = sw.shot;
-        pendingPower = sw.power;
-        pendingAimX = dirAim;
-        pendingAimY = 0;
-        pendingTimingAim = true;
+      else {
+        // Peak now or later, or history too short: start the swing at the next step. If the peak is still ahead,
+        // the swing starts earlier in its arc (lower lead), so the ball can also be met before the peak.
+        const lead = Math.max(0, PLAYER.swing.contactSweet - Math.max(0, sw.t - nowSw) / 1000);
+        if (second) {
+          pendingSwing2 = true;
+          pendingLead2 = lead;
+          pendingShot2 = sw.shot;
+          pendingPower2 = sw.power;
+          pendingAimX2 = dirAim;
+          pendingAimY2 = 0;
+          pendingTimingAim2 = true;
+        } else {
+          pendingSwing = true;
+          pendingLead = lead;
+          pendingShot = sw.shot;
+          pendingPower = sw.power;
+          pendingAimX = dirAim;
+          pendingAimY = 0;
+          pendingTimingAim = true;
+        }
       }
     }
     // A swing request ends the replay at once and gives control back to the live match.

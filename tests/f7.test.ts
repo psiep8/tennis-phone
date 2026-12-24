@@ -213,6 +213,72 @@ test('F7 rewind: a phone swing at its peak brings power, direction offset and ti
   assert.ok(s2.ball.v.z < s.ball.v.z, 'without the direction offset the ball stays more central');
 });
 
+test('F7 rewind timing aim: replay from the swing start lets the ball be met before the peak (early, left) and after it (late, right)', () => {
+  const T0 = 12_000_000;
+  const wall = (i: number) => T0 + i * DT * 1000;
+  const staged = (): MatchState => {
+    const s = newMatchState(8, 'easy');
+    s.phase = 'rally';
+    s.isServe = false;
+    s.lastHitBy = 1;
+    s.bounces = 1;
+    s.playerX = PLAYER.x;
+    s.playerZ = 0;
+    const edge = PLAYER.x + PLAYER.contactX + PLAYER.reachX; // near edge of the racket box
+    s.ball = { p: { x: edge + 0.6, y: 1.06, z: 0 }, v: { x: -4, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 } };
+    s.prev = { p: { ...s.ball.p }, v: { ...s.ball.v }, w: { ...s.ball.w } };
+    return s;
+  };
+  /** Record the incoming ball (no swing) from ~0.15 s before the box to 16 steps after it enters the box. */
+  const record = (s: MatchState) => {
+    const buf = new MatchRewindBuffer();
+    let steps = 0;
+    let kIn = -1;
+    while (steps < 240 && (kIn < 0 || steps < kIn + 16)) {
+      const input: MatchInput = { move: 0, moveX: 0, auto: false, swing: false };
+      stepMatch(s, input, DT);
+      steps++;
+      buf.record(wall(steps), input, s);
+      drainMatchEvents(s);
+      if (kIn < 0 && inReach(s.ball.p.x, s.ball.p.y, s.ball.p.z, s.playerX, PLAYER.contactX, s.playerZ)) kIn = steps;
+    }
+    assert.ok(kIn > 30, 'the ball was recorded approaching the box');
+    return { buf, steps, kIn };
+  };
+  /** Phone swing (timing aim on, no direction) whose peak falls `offsetMs` after the step when the ball enters the box. */
+  const rewindHit = (offsetMs: number) => {
+    const s = staged();
+    const r = record(s);
+    const peak = wall(r.kIn) + offsetMs;
+    const res = r.buf.applySwingAt(s, peak, wall(r.steps), NET.rewindMs, { shot: 'topspin', power: 0.6, aimX: 0, aimY: 0, timingAim: true }, 0);
+    assert.equal(res, 'applied', `peak offset ${offsetMs} ms`);
+    const hits = drainMatchEvents(s).filter((e): e is Extract<MatchEvent, { type: 'hit' }> => e.type === 'hit' && e.by === 0 && !e.serve);
+    assert.equal(hits.length, 1, `one hit (peak offset ${offsetMs} ms)`);
+    return { s, hit: hits[0]!, land: flyLanding(s) };
+  };
+
+  // Peak 55 ms AFTER the ball enters the box: the contact comes early in the swing (dev ≈ -0.5) → «Presto!», left.
+  const early = rewindHit(55);
+  // Peak 55 ms BEFORE the ball enters the box: the contact comes late in the swing (dev ≈ +0.5) → «Tardi!», right.
+  const late = rewindHit(-55);
+  // Peak on the ball's entry into the box: sweet contact (dev ≈ 0) → «Perfetto!», centre.
+  const sweet = rewindHit(0);
+
+  assert.equal(early.hit.timing, 'early', 'contact before the peak is early timing');
+  assert.equal(early.hit.label, 'weak');
+  assert.deepEqual(feedbackForMatchEvent(early.hit, 0), { text: 'Presto!', tone: 'weak' });
+  assert.equal(late.hit.timing, 'late', 'contact after the peak is late timing');
+  assert.equal(late.hit.label, 'weak');
+  assert.deepEqual(feedbackForMatchEvent(late.hit, 0), { text: 'Tardi!', tone: 'weak' });
+  assert.equal(sweet.hit.label, 'perfect');
+  assert.equal(sweet.hit.timing, undefined);
+  for (const r of [early, late, sweet]) assert.ok(r.land && !r.land.net && !r.land.out, 'the timing shot lands in court');
+  assert.ok(early.land!.z < -1.2, `early contact aims left: z ${early.land!.z.toFixed(2)}`);
+  assert.ok(late.land!.z > 1.2, `late contact aims right: z ${late.land!.z.toFixed(2)}`);
+  assert.ok(Math.abs(sweet.land!.z) < 0.8, `sweet timing aims centre: z ${sweet.land!.z.toFixed(2)}`);
+  assert.ok(early.s.ball.v.z < late.s.ball.v.z - 1, 'the same swing aims on both sides of the centre');
+});
+
 test('F7 second phone: player 1 uses its own swing power and timing aim in two-player mode', () => {
   const build = (power: number, opts: { timingAim?: boolean; aimX?: number; swingT?: number } = {}) => {
     const s = newMatchState(5, 'easy', 1, 'hard', true);
