@@ -67,7 +67,6 @@ try {
 }
 const post = createPost(stage);
 const base = import.meta.env.BASE_URL;
-const audio = createGameAudio(base);
 const query = new URLSearchParams(location.search);
 // Start choices from the address: ?giocatori=2, ?difficolta=easy|normal|hard, ?superficie=terra|erba|indoor|outdoor,
 // ?qualita=bassa|media|alta (quality "auto" = picked from the first seconds of frame time). The TV menu can change them.
@@ -80,6 +79,7 @@ const netView = courtView.net; // net, tape and posts: they bend when the ball h
 stage.scene.add(court);
 applyVenue(stage, court, surface);
 const fx = createEffects(stage.scene, surface);
+const audio = createGameAudio(base, surface);
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
 // Defaults chosen from the preview: player sf-yanez, opponent sf-rhcreations, ball sf-cecile.
 const racketFor = (id: string | null, color: number, fallback: string): { racket: number; racketUrl?: string } => {

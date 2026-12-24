@@ -5,6 +5,7 @@ import { writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { venueLoops } from './audio-venues.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'audio');
@@ -151,40 +152,6 @@ function step(surface, v) {
   return normalize(out, 0.5);
 }
 
-// ---- Crowd murmur: 4 s seamless loop (crossfaded tail) ----
-function crowdAmb() {
-  const total = len(4.5);
-  const xf = len(0.5);
-  const loopN = total - xf;
-  const r = rng(900);
-  const out = new Float32Array(total);
-  const layers = [[260, 0.9, 1.0], [420, 0.8, 0.8], [700, 1.0, 0.55], [1100, 1.2, 0.35], [1700, 1.5, 0.2]];
-  for (const [f, q, g] of layers) {
-    const n = bandpass(noise(total, r), f, q);
-    const p1 = 0.7 + r() * 0.8;
-    const p2 = 1.1 + r() * 1.3;
-    const ph1 = r() * 6.28;
-    const ph2 = r() * 6.28;
-    for (let i = 0; i < total; i++) {
-      const t = i / SR;
-      const lfo = 0.55 + 0.25 * Math.sin((2 * Math.PI * t) / p1 + ph1) + 0.2 * Math.sin((2 * Math.PI * t) / p2 + ph2);
-      out[i] += n[i] * g * lfo;
-    }
-  }
-  for (let k = 0; k < 90; k++) {
-    const at = Math.floor(r() * (total - len(0.02)));
-    const g = 0.05 + r() * 0.1;
-    for (let i = 0; i < len(0.015); i++) out[at + i] += (r() * 2 - 1) * Math.exp(-i / SR / 0.004) * g;
-  }
-  const fin = new Float32Array(loopN);
-  fin.set(out.subarray(0, loopN));
-  for (let i = 0; i < xf; i++) {
-    const u = i / xf;
-    fin[i] = out[i] * u + out[loopN + i] * (1 - u);
-  }
-  return normalize(fin, 0.45);
-}
-
 // ---- Cheers: applause + crowd roar (+ whistles on the big one) ----
 function cheer(sec, density, roar, seed) {
   const n = len(sec);
@@ -233,10 +200,11 @@ for (const s of ['hard', 'clay', 'grass', 'indoor']) for (let v = 0; v < 2; v++)
 add('cord0', net('cord'));
 add('net0', net('body'));
 for (const s of ['hard', 'clay', 'grass', 'indoor']) for (let v = 0; v < 2; v++) add(`st_${s}${v}`, step(s, v));
-add('crowd_amb', crowdAmb());
 add('cheer0', cheer(1.3, 90, 0.45, 301));
 add('cheer1', cheer(2.0, 130, 0.7, 302));
 add('cheer2', cheer(2.9, 170, 1.0, 303));
+const loops = venueLoops({ SR, len, rng, noise, bandpass, normalize });
+for (const name of ['amb_hard', 'amb_clay', 'amb_grass', 'amb_indoor', 'music_indoor']) add(name, loops[name]);
 
 const gapN = len(GAP);
 let cursor = 0;
