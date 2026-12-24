@@ -242,8 +242,28 @@ function movePose(inp: AnimInput): Pose {
   };
 }
 
-/** Celebrate (arms up, little jumps) or disappointment (head down, slumped). */
+/** Celebrate (arms up, little jumps), disappointment (head down, slumped) or tired (F8: bent over, breathing). */
 function moodPose(inp: AnimInput): Pose {
+  if (inp.mood === 'tired') {
+    // F8: under 30 stamina between points the player bends over with hands near the knees, chest heaving.
+    const b = Math.sin(inp.moodT * 3.4);
+    const torso: Torso = { lean: 0.72 + 0.05 * b, twist: 0, roll: 0.03 * Math.sin(inp.moodT * 1.7) };
+    const legR: LegPose = { hip: 0.34, roll: 0.03, knee: 0.55 };
+    const legL: LegPose = { hip: 0.34, roll: -0.03, knee: 0.55 };
+    const rootY = groundOffset(legR, legL);
+    return {
+      rootY,
+      torsoLean: torso.lean,
+      torsoTwist: 0,
+      torsoRoll: torso.roll,
+      headPitch: -0.42 + 0.06 * b,
+      headYaw: 0,
+      armR: aim(1, { x: 0.3, y: 0.86 + 0.03 * b, z: 0.26 }, torso, rootY),
+      armL: aim(-1, { x: 0.3, y: 0.86 + 0.03 * b, z: -0.26 }, torso, rootY),
+      legR,
+      legL,
+    };
+  }
   if (inp.mood === 'celebrate') {
     const s = Math.sin(inp.moodT * 6.5);
     const torso: Torso = { lean: -0.06, twist: 0.12 * s, roll: 0.05 * s };

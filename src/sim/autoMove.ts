@@ -142,7 +142,8 @@ function planShortStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, 
 
 /**
  * Full automatic movement (lateral + depth) for the phone player. Returns the new player position.
- * move / moveX !== 0 (arrow keys) override that axis; slow (< 1) scales the speed (e.g. while charging a shot).
+ * move / moveX !== 0 (arrow keys) override that axis; slow (< 1) scales the speed (e.g. while charging a shot);
+ * vig (< 1, F8 stamina) scales speed and acceleration (tired legs: slower, slower start).
  */
 export function stepAutoMoveAll(
   auto: AutoMoveState,
@@ -154,6 +155,7 @@ export function stepAutoMoveAll(
   dt = DT,
   side: Player = 0,
   slow = 1,
+  vig = 1,
 ): { x: number; z: number } {
   const cfg = PLAYER.auto;
   const homeX = homeXOf(side);
@@ -214,17 +216,18 @@ export function stepAutoMoveAll(
     auto.targetX = homeX;
   }
 
-  const maxV = cfg.speed * slow;
+  const maxV = cfg.speed * slow * vig;
+  const acc = cfg.accel * vig;
   // Lateral: manual keys win; otherwise proportional speed toward wantZ.
   let nextZ: number;
   if (move !== 0) {
     auto.vz = 0;
-    nextZ = clamp(playerZ + move * PLAYER.speed * slow * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    nextZ = clamp(playerZ + move * PLAYER.speed * slow * vig * dt, -PLAYER.zLimit, PLAYER.zLimit);
   } else {
     const gap = wantZ - playerZ;
     const targetV = clamp(gap * 5, -maxV, maxV);
-    auto.vz = clamp(auto.vz + clamp(targetV - auto.vz, -cfg.accel * dt, cfg.accel * dt), -maxV, maxV);
-    if (Math.abs(gap) < 0.03 && Math.abs(auto.vz) < cfg.accel * dt * 2) {
+    auto.vz = clamp(auto.vz + clamp(targetV - auto.vz, -acc * dt, acc * dt), -maxV, maxV);
+    if (Math.abs(gap) < 0.03 && Math.abs(auto.vz) < acc * dt * 2) {
       auto.vz = 0;
       nextZ = wantZ;
     } else {
@@ -237,18 +240,18 @@ export function stepAutoMoveAll(
   let nextX: number;
   if (moveX !== 0) {
     auto.vx = 0;
-    nextX = clamp(playerX + moveX * PLAYER.speed * slow * dt, lo, hi);
+    nextX = clamp(playerX + moveX * PLAYER.speed * slow * vig * dt, lo, hi);
   } else {
     if (!active) {
       // No ball to play (after the shot, or a new point): walk straight home at PLAYER.speed, like before.
       auto.vx = 0;
-      const stepX = PLAYER.speed * slow * dt;
+      const stepX = PLAYER.speed * slow * vig * dt;
       nextX = Math.abs(homeX - playerX) <= stepX ? homeX : playerX + Math.sign(homeX - playerX) * stepX;
     } else {
       const gapX = wantX - playerX;
       const targetVX = clamp(gapX * 5, -maxV, maxV);
-      auto.vx = clamp(auto.vx + clamp(targetVX - auto.vx, -cfg.accel * dt, cfg.accel * dt), -maxV, maxV);
-      if (Math.abs(gapX) < 0.03 && Math.abs(auto.vx) < cfg.accel * dt * 2) {
+      auto.vx = clamp(auto.vx + clamp(targetVX - auto.vx, -acc * dt, acc * dt), -maxV, maxV);
+      if (Math.abs(gapX) < 0.03 && Math.abs(auto.vx) < acc * dt * 2) {
         auto.vx = 0;
         nextX = wantX;
       } else {

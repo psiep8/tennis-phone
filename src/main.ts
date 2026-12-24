@@ -46,7 +46,7 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { MATCH, NET, PLAYER, QUALITY, SHOT } from './config.ts';
+import { MATCH, NET, PLAYER, QUALITY, SHOT, STAMINA } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -626,6 +626,9 @@ stage.renderer.setAnimationLoop(() => {
   const inPlay = match.phase === 'serveFlight' || match.phase === 'rally';
   const ball = match.ball;
   const moodT = match.t - moods.t;
+  // F8: under 30 stamina the player bends over and breathes between points (dead ball and while waiting to serve).
+  const tiredMood = (stamina: number, base: Mood): Mood =>
+    (match.phase === 'dead' || match.phase === 'serve') && stamina < STAMINA.tiredAt && base !== 'celebrate' ? 'tired' : base;
 
   // F4: the aimed-target mark lives only on the live court, only while charging, and not on Hard.
   aimMark.visible = false;
@@ -679,7 +682,7 @@ stage.renderer.setAnimationLoop(() => {
       serveT: match.phase === 'serve' && match.score.server === 0 ? match.serveT : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 1 && ball.v.x < 0,
-      mood: moods.player,
+      mood: tiredMood(match.stamina[0], moods.player),
       moodT,
     });
     aiView.update({
@@ -691,7 +694,7 @@ stage.renderer.setAnimationLoop(() => {
       serveT: match.phase === 'serve' && match.score.server === 1 ? match.ai.serveT : -1,
       ball: ball.p,
       incoming: inPlay && match.lastHitBy === 0 && ball.v.x > 0,
-      mood: moods.ai,
+      mood: tiredMood(match.stamina[1], moods.ai),
       moodT,
     });
     applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p });

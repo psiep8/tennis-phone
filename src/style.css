@@ -138,6 +138,7 @@ body {
 }
 
 .sb-name {
+  position: relative;
   flex: 1 1 auto;
   min-width: 9.4em;
   max-width: 14em;
@@ -169,6 +170,32 @@ body {
 .sb-name.long .sb-text {
   font-size: 0.78em;
   letter-spacing: 0;
+}
+
+/* F8: small stamina bar under each name; orange when the player is tired (below 30). */
+.sb-stam {
+  position: absolute;
+  left: 0.95em;
+  right: 0.9em;
+  bottom: 0.22em;
+  height: 0.18em;
+  border-radius: 0.1em;
+  background: rgba(243, 238, 221, 0.2);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sb-stam i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.1em;
+  background: var(--ball);
+  transition: width 0.25s linear, background 0.25s var(--ease);
+}
+
+.sb-stam.low i {
+  background: #ff8a5c;
 }
 
 .sb-serve {

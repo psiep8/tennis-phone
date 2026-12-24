@@ -1,13 +1,14 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
-import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT } from '../config.ts';
+import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA } from '../config.ts';
 import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
 import { AI_X, chooseAiShot, newAi, resetAi, stepAi, tuningOf, type Difficulty } from './ai.ts';
 import { newAutoMove, resetAutoMove, stepAutoMoveAll } from './autoMove.ts';
 import { chooseStroke } from './stroke.ts';
+import { drainRun, powerCap, recover, speedMul } from './stamina.ts';
 import { clamp, cloneBall, emit, hitBall, launchServe } from './matchShots.ts';
 import type { MatchEvent, MatchInput, MatchState, PointReason } from './matchTypes.ts';
 
@@ -63,6 +64,7 @@ function setupServe(s: MatchState): void {
   resetAutoMove(s.auto);
   resetAutoMove(s.auto2);
   s.aiShot = 'topspin';
+  s.rallyHits = 0; // F8: a new point starts a new rally (stamina carries over)
   // F4: every point starts with no charge and the aim back in the middle.
   s.holding = false;
   s.holdT = 0;
@@ -124,6 +126,8 @@ export function newMatchState(seed = 1, difficulty: Difficulty = AI.defaultDiffi
     auto2: newAutoMove(),
     difficulty,
     surface,
+    stamina: [STAMINA.max, STAMINA.max],
+    rallyHits: 0,
     lastSpeedKmh: 0,
     netPing: { id: 0, kind: 'net', z: 0, y: 0, side: 1, speed: 0 },
     events: [],
@@ -157,6 +161,12 @@ export function awardPoint(s: MatchState, winner: Player, reason: PointReason): 
     emit(s, { type: 'set', winner });
     s.deadT = MATCH.setPause;
   }
+  // F8: both players recover between points (+15); a changeover (an odd total of games after a game) gives +35;
+  // a new set refills stamina completely.
+  const changeover = gameWon && !setWon && (m.games[0] + m.games[1]) % 2 === 1;
+  const gain = setWon ? STAMINA.recover.set : changeover ? STAMINA.recover.changeover : STAMINA.recover.point;
+  s.stamina[0] = recover(s.stamina[0], gain);
+  s.stamina[1] = recover(s.stamina[1], gain);
   if (m.winner !== null) {
     emit(s, { type: 'match', winner: m.winner });
     s.phase = 'over';
@@ -183,6 +193,7 @@ function restartMatch(s: MatchState): void {
   s.serveNumber = 1;
   setupServe(s);
   s.lastSpeedKmh = 0;
+  s.stamina = [STAMINA.max, STAMINA.max]; // F8: a new match starts fresh
 }
 
 /** Advance the whole match by one fixed step. */
@@ -227,7 +238,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     else if (s.holding) powerNow = s.holdT / SHOT.power.chargeTime;
     else powerNow = SHOT.aim.basePower;
   }
-  powerNow = clamp(powerNow, 0, 1);
+  powerNow = Math.min(clamp(powerNow, 0, 1), powerCap(s.stamina[0])); // F8: tired arms cannot reach full power
 
   if (s.phase === 'serve') {
     s.serveT += dt;
@@ -273,21 +284,26 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   // pressed: it follows the ball line, steps in for short rally balls and walks him back behind the baseline
   // once the ball is hit; arrows always win. With the keyboard alone (auto = false) nothing moves by itself:
   // the keys steer sideways (move) and forward/back (moveX).
+  const px0 = s.playerX; // F8: positions at the start of the step, for the distance run
+  const pz0 = s.playerZ;
+  const ax0 = s.ai.x;
+  const az0 = s.ai.z;
   const auto = input.auto ?? true;
   const incomingHuman = s.lastHitBy === 1 && b.v.x < 0;
   const view = { ball: b, ballId: s.ballId, incoming: incomingHuman, isServe: s.isServe, server: s.score.server, serveSide: s.serveSide, bounces: s.bounces, surface: s.surface };
   const slow = s.holding ? PLAYER.chargeSlow : 1; // F4: the player slows down while charging a shot
+  const vig0 = speedMul(s.stamina[0]); // F8: tired legs move slower and start slower
   if (auto) {
-    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt, 0, slow);
+    const pos = stepAutoMoveAll(s.auto, s.playerX, s.playerZ, input.move, input.moveX ?? 0, view, dt, 0, slow, vig0);
     s.playerX = pos.x;
     s.playerZ = pos.z;
   } else {
     s.auto.planId = -1;
     s.auto.vz = 0;
     s.auto.vx = 0;
-    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * slow * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * slow * vig0 * dt, -PLAYER.zLimit, PLAYER.zLimit);
     const moveX = input.moveX ?? 0;
-    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * slow * dt, PLAYER.xMin, PLAYER.xMax);
+    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * slow * vig0 * dt, PLAYER.xMin, PLAYER.xMax);
   }
   if (s.swingT >= 0) {
     s.swingT += dt;
@@ -316,7 +332,7 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
   let p1Start = false; // player 1 starts a swing this step
   if (s.twoPlayer) {
     // Player 1 is a human: the autopilot moves the character, the second phone swings.
-    const pos2 = stepAutoMoveAll(s.auto2, s.ai.x, s.ai.z, 0, 0, { ...view1, surface: s.surface }, dt, 1);
+    const pos2 = stepAutoMoveAll(s.auto2, s.ai.x, s.ai.z, 0, 0, { ...view1, surface: s.surface }, dt, 1, 1, speedMul(s.stamina[1]));
     s.ai.x = pos2.x;
     s.ai.z = pos2.z;
     if (s.ai.swingT >= 0) {
@@ -327,14 +343,14 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       s.ai.swingT = input.p2.swingLead ?? 0;
       s.aiShot = input.p2.shot ?? 'topspin';
       // F7: the second phone brings its own power and aim.
-      s.p2Power = clamp(input.p2.power ?? SHOT.aim.basePower, 0, 1);
+      s.p2Power = Math.min(clamp(input.p2.power ?? SHOT.aim.basePower, 0, 1), powerCap(s.stamina[1])); // F8 power cap
       s.p2AimX = clamp(input.p2.aimX ?? 0, -1, 1);
       s.p2AimY = clamp(input.p2.aimY ?? 0, -1, 1);
       s.p2TimingAim = input.p2.timingAim === true;
       p1Start = true;
     }
   } else {
-    p1Start = stepAi(s.ai, view1, tuningOf(s.difficulty), s.rng, dt, s.surface);
+    p1Start = stepAi(s.ai, view1, tuningOf(s.difficulty), s.rng, dt, s.surface, speedMul(s.stamina[1]));
   }
   if (p1Start) {
     // AI: with the human at the net it answers with a lob or a passing shot (no extra RNG draws otherwise).
@@ -347,6 +363,14 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
       shot: s.aiShot, // player 1 in two-player mode uses the shot of his phone swing
       backhand: 2,
     });
+  }
+
+  // F8: running costs stamina by the metre run (sprinting costs double). Both sides pay: humans and the AI alike.
+  if (dt > 0) {
+    const d0 = Math.hypot(s.playerX - px0, s.playerZ - pz0);
+    s.stamina[0] = drainRun(s.stamina[0], d0, d0 / dt, s.surface);
+    const d1 = Math.hypot(s.ai.x - ax0, s.ai.z - az0);
+    s.stamina[1] = drainRun(s.stamina[1], d1, d1 / dt, s.surface);
   }
 
   const res = stepWithNet(b, SURFACES[s.surface], NET_SPEC, () => next(s.rng), dt);

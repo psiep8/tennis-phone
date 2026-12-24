@@ -110,6 +110,8 @@ export type MatchState = {
   auto2: AutoMoveState; // automatic movement of player 1 in two-player mode
   difficulty: Difficulty;
   surface: SurfaceName; // court surface for the bounce physics and shot solving
+  stamina: [number, number]; // F8: 0–100 for player 0 and player 1 (same for the AI)
+  rallyHits: number; // F8: hits since the serve (long rallies cost stamina)
   lastSpeedKmh: number;
   netPing: NetPing; // last net contact (post, tape or mesh); id 0 = none yet
   events: MatchEvent[];

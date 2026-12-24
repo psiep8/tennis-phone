@@ -249,6 +249,31 @@ export const SWING = {
   swipeRateForDisplay: 700,
 } as const;
 
+// F8 — stamina (0–100 per player). Drains with running, sprinting, full-power shots, lunges, slides and long rallies;
+// recovers between points (+15), at changeovers (+35) and fully at each set. Effects start below `effectsFrom`.
+export const STAMINA = {
+  max: 100,
+  effectsFrom: 60, // effects start below this value
+  speedLoss: 0.2, // up to -20% movement speed at 0
+  accelLoss: 0.2, // up to -20% acceleration (slower start) at 0
+  errorGain: 0.6, // up to +60% aim error at 0
+  powerLoss: 0.12, // up to -12% maximum shot power at 0
+  tiredAt: 30, // below this the player bends over and breathes between points
+  sprintSpeed: 5.0, // m/s above which running counts as a sprint (costs double per metre)
+  drain: {
+    perMetre: 0.7, // stamina lost per metre run
+    fullPowerFrom: 0.9, // swing power at or above this is a full-power shot
+    fullPower: 1.5, // stamina lost for a full-power shot
+    lungeQ: 0.45, // lateral contact quality below this is a lunge
+    lunge: 1.5, // stamina lost for a lunge
+    lateRallyFrom: 8, // hits in the rally before long rallies start costing
+    lateRallyHit: 0.6, // stamina lost for every hit after that
+    slide: 1.2, // stamina lost for a slide (F9 movement will use it)
+  },
+  surface: { clay: 1.25, hard: 1, indoor: 1, grass: 0.8 }, // drain multiplier: clay hurts more, grass less
+  recover: { point: 15, changeover: 35, set: 100 }, // between points, at changeovers, full at each set
+} as const;
+
 export const RENDER = {
   pixelRatioCap: 1.5,
   ballVisualRadius: 0.06, // slightly larger than the real ball for readability

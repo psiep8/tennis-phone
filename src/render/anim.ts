@@ -26,7 +26,7 @@ export type Pose = {
   legR: LegPose;
   legL: LegPose;
 };
-export type Mood = 'none' | 'celebrate' | 'down';
+export type Mood = 'none' | 'celebrate' | 'down' | 'tired'; // 'tired' (F8): bent over, breathing between points
 
 export type AnimInput = {
   t: number; // match time (s)

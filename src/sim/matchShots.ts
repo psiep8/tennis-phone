@@ -4,6 +4,7 @@ import { AI, COURT, PLAYER, SERVE, SHOT, SHOT_TABLE } from '../config.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, range } from './rng.ts';
 import { solveShot } from './shot.ts';
+import { drainSwing, errorMul } from './stamina.ts';
 import { dirOf, serveGeometry, type Quality } from './rules.ts';
 import { AI_X, planAiShot, tuningOf } from './ai.ts';
 import type { HitLabel, HitTiming, MatchEvent, MatchState } from './matchTypes.ts';
@@ -117,8 +118,9 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     const err = 1 - q.q;
     const cfg = tuningOf(s.difficulty);
     const base = planAiShot(cfg, s.rng, b.p.z, { humanAtNet: s.playerX > AI.net.humanNetX, playerZ: s.playerZ, shot });
-    depth = clamp(base.x * dir + gaussian(s.rng) * SHOT.errorX * err * cfg.aimErrorScale, 0.8, COURT.length / 2 + 3.2);
-    z = clamp(base.z + gaussian(s.rng) * SHOT.errorZ * err * cfg.aimErrorScale, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
+    const tired = errorMul(s.stamina[1]); // F8: a tired AI misses more
+    depth = clamp(base.x * dir + gaussian(s.rng) * SHOT.errorX * err * cfg.aimErrorScale * tired, 0.8, COURT.length / 2 + 3.2);
+    z = clamp(base.z + gaussian(s.rng) * SHOT.errorZ * err * cfg.aimErrorScale * tired, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
     label = labelOf(q.q);
   } else {
     const hs = human ?? DEFAULT_HUMAN;
@@ -130,10 +132,9 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
     // from the striker's view); the calibrated gesture direction in aimX adds at most 30%. Keyboard keeps its cursor.
     const aimX = clamp(hs.aimX + (hs.timingAim ? dev * SHOT.aim.timingAim : 0), -1, 1);
     const tgt = aimTarget(aimX, hs.aimY, shot);
-    // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × (1 + stanchezza) × scomodità
-    // (stanchezza arrives with F8: factor 1 for now).
+    // errore = base(difficoltà) × (1 + tempismo² × 3) × (1 + potenza² × 0.8) × stanchezza (F8) × scomodità
     const discomfort = 1 + SHOT.aim.discomfortHeight * (1 - q.qHeight) + SHOT.aim.discomfortLateral * (1 - q.qLateral);
-    const sigma = SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + power * power * 0.8) * discomfort;
+    const sigma = SHOT.aim.baseError * SHOT.aim.difficulty[s.difficulty] * (1 + t * t * 3) * (1 + power * power * 0.8) * errorMul(s.stamina[by]) * discomfort;
     const shift = dev * T.sideShift * sideFactor(t);
     depth = clamp(tgt.x + gaussian(s.rng) * sigma, 0.8, COURT.length / 2 + 3.2);
     z = clamp(dir * (tgt.z + shift) + gaussian(s.rng) * sigma, -SHOT.aimMaxZ - 0.8, SHOT.aimMaxZ + 0.8);
@@ -167,4 +168,12 @@ export function hitBall(s: MatchState, by: Player, q: Quality, shot: SwingType =
   s.ballId++;
   s.lastSpeedKmh = Math.round(Math.hypot(s.ball.v.x, s.ball.v.z) * 3.6);
   emit(s, { type: 'hit', by, quality: q.q, label, speedKmh: s.lastSpeedKmh, serve: false, ...(timing ? { timing } : {}) });
+  // F8: the hit costs stamina (long rallies, full-power shots, lunges). The AI has no power value: rally and lunges only.
+  s.rallyHits++;
+  s.stamina[by] = drainSwing(s.stamina[by], {
+    power: by === 1 && !s.twoPlayer ? undefined : human?.power,
+    qLateral: q.qLateral,
+    rallyHit: s.rallyHits,
+    surface: s.surface,
+  });
 }

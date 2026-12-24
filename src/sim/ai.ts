@@ -184,7 +184,9 @@ function planNetStance(ai: AiState, v: AiView, cfg: AiTuning, surface: SurfaceNa
 }
 
 /** Advance the AI by one step: move toward the predicted spot and start a swing at the right time. */
-export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT, surface: SurfaceName = 'hard'): boolean {
+/** F8: speedMul < 1 (tired AI) scales speed and acceleration; reaction and timing stay the same. */
+export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT, surface: SurfaceName = 'hard', speedMul = 1): boolean {
+  const sp = speedMul === 1 ? cfg : { ...cfg, speed: cfg.speed * speedMul, accel: cfg.accel * speedMul };
   if (ai.swingT >= 0) {
     ai.swingT += dt;
     if (ai.swingT > PLAYER.swing.duration) ai.swingT = -1;
@@ -222,7 +224,7 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
         let hp: { t: number; y: number; z: number } | null = null;
         if (netTactic) {
           // Move in only as far as the ball allows: meet it at the most forward stance reachable in time.
-          const plan = planNetStance(ai, v, cfg, surface);
+          const plan = planNetStance(ai, v, sp, surface);
           if (plan) hp = plan.hp;
           ai.targetX = plan ? plan.x : ai.x;
           // No stance works and the ball is going over the AI (lob) or has bounced behind it: run back.
@@ -234,7 +236,7 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
         }
         const playable = hp !== null && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= PLAYER.zLimit + 0.3;
         if (playable && hp) {
-          const canReach = Math.abs(hp.z - ai.z) <= cfg.speed * hp.t + PLAYER.reachZ;
+          const canReach = Math.abs(hp.z - ai.z) <= sp.speed * hp.t + PLAYER.reachZ;
           ai.wantHit = canReach;
           ai.targetZ = canReach ? clamp(hp.z, -PLAYER.zLimit, PLAYER.zLimit) : 0;
           ai.interceptT = hp.t;
@@ -256,9 +258,9 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
   // Move toward the target with limited speed and acceleration: sideways, then in depth.
   const wantZ = active && ai.reactT <= 0 ? ai.targetZ : active ? ai.z : ai.homeZ;
   const gap = wantZ - ai.z;
-  const targetV = clamp(gap * 5, -cfg.speed, cfg.speed);
-  ai.vz = clamp(ai.vz + clamp(targetV - ai.vz, -cfg.accel * dt, cfg.accel * dt), -cfg.speed, cfg.speed);
-  if (Math.abs(gap) < 0.03 && Math.abs(ai.vz) < cfg.accel * dt * 2) {
+  const targetV = clamp(gap * 5, -sp.speed, sp.speed);
+  ai.vz = clamp(ai.vz + clamp(targetV - ai.vz, -sp.accel * dt, sp.accel * dt), -sp.speed, sp.speed);
+  if (Math.abs(gap) < 0.03 && Math.abs(ai.vz) < sp.accel * dt * 2) {
     ai.z = wantZ;
     ai.vz = 0;
   } else {
@@ -272,9 +274,9 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
     else wantX = ai.x; // split-step while reacting
   }
   const gapX = wantX - ai.x;
-  const targetVX = clamp(gapX * 5, -cfg.speed, cfg.speed);
-  ai.vx = clamp(ai.vx + clamp(targetVX - ai.vx, -cfg.accel * dt, cfg.accel * dt), -cfg.speed, cfg.speed);
-  if (Math.abs(gapX) < 0.03 && Math.abs(ai.vx) < cfg.accel * dt * 2) {
+  const targetVX = clamp(gapX * 5, -sp.speed, sp.speed);
+  ai.vx = clamp(ai.vx + clamp(targetVX - ai.vx, -sp.accel * dt, sp.accel * dt), -sp.speed, sp.speed);
+  if (Math.abs(gapX) < 0.03 && Math.abs(ai.vx) < sp.accel * dt * 2) {
     ai.x = wantX;
     ai.vx = 0;
   } else {

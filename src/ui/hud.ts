@@ -1,5 +1,5 @@
 // DOM heads-up display for the match: broadcast scoreboard, server, serve timing bar, ball speed and calls.
-import { SERVE, SHOT } from '../config.ts';
+import { SERVE, SHOT, STAMINA } from '../config.ts';
 import type { MatchEvent, MatchState } from '../sim/match.ts';
 import { playerPointLabel, pointLabel, type Player } from '../sim/scoring.ts';
 
@@ -102,6 +102,8 @@ export function createHud(twoPlayer = false): Hud {
   const rowEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-row-0')!, document.querySelector<HTMLElement>('#sb-row-1')!];
   const pointEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-points-0')!, document.querySelector<HTMLElement>('#sb-points-1')!];
   const setEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-sets-0')!, document.querySelector<HTMLElement>('#sb-sets-1')!];
+  const stamEls: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-stam-0')!, document.querySelector<HTMLElement>('#sb-stam-1')!];
+  const stamBoxes: [HTMLElement, HTMLElement] = [document.querySelector<HTMLElement>('#sb-stam-box-0')!, document.querySelector<HTMLElement>('#sb-stam-box-1')!];
   const serverEl = document.querySelector<HTMLElement>('#server')!;
   const msgEl = document.querySelector<HTMLElement>('#message')!;
   const speedEl = document.querySelector<HTMLElement>('#speed')!;
@@ -129,6 +131,7 @@ export function createHud(twoPlayer = false): Hud {
   let lastSpeed = -1;
   let lastBar = -1;
   let lastPower = -1;
+  let lastStam: [number, number] = [-1, -1];
 
   const show = (text: string, tone: string) => {
     msgEl.textContent = text;
@@ -213,6 +216,15 @@ export function createHud(twoPlayer = false): Hud {
       if (s.lastSpeedKmh !== lastSpeed) {
         lastSpeed = s.lastSpeedKmh;
         speedEl.textContent = s.lastSpeedKmh > 0 ? `${s.lastSpeedKmh} km/h` : '';
+      }
+      // F8: small stamina bar under each name; orange below STAMINA.tiredAt (the player bends over between points).
+      for (const i of [0, 1] as const) {
+        const pct = Math.round(Math.min(100, Math.max(0, s.stamina[i])));
+        if (pct !== lastStam[i]) {
+          lastStam[i] = pct;
+          stamEls[i].style.width = `${pct}%`;
+          stamBoxes[i].classList.toggle('low', pct < STAMINA.tiredAt);
+        }
       }
       // Serve timing bar: while a human is about to serve (in two-player mode both players serve by hand).
       const showBar = s.phase === 'serve' && (s.score.server === 0 || s.twoPlayer);

@@ -100,3 +100,27 @@ Il telefono è la racchetta: si gioca muovendo il braccio con il telefono in man
 - `tests/f7.test.ts`, 6 test: protocollo (messaggi vecchi ancora validi, campi opzionali mira/tenuta, valori tagliati, tipi errati rifiutati); calibrazione direzione (sinistra = −1, centro = 0, destra = +1, metà = 0,5, limiti, spenta se i tre swing si somigliano); mira col tempismo (anticipo → sinistra, ritardo → destra, dolce → centro; tastiera invariata; etichette Perfetto/Presto/Tardi); potenza → velocità, direzione ≤ 30%, tipo di colpo (palla corta corta, topspin profondo); riavvolgimento che porta potenza, direzione e mira a tempo nel colpo (e default del vecchio comando); secondo telefono con potenza e mira a tempo.
 - **Prova nel browser** (Chromium, 1280×720, dev server, telefono simulato con gli stessi ingressi del link): pagina di gioco, colpo dolce con direzione +0,3 → `aimX` 0,09, 113 km/h, «Perfetto!», palla a destra (vz +0,19); direzione −0,3 → vz −0,32; palla che arriva dopo il picco → «Tardi!», vy alzato, vz +3,57 (mira a destra dal tempismo); colpo slice → tipo `slice`, 80 km/h. Pagina telecomando in modalità scivolate: niente cerchio mira né puntino nel DOM, nuovo suggerimento; scivolata in alto a destra → «Topspin · 93% · verso destra»; in basso a sinistra → «Slice · 77% · verso sinistra»; in alto corta → «Palla corta · 60%»; barra a zero dopo il rilascio.
 - **Non provato**: un telefono vero (sensori, calibrazione sinistra/centro/destra col braccio, direzione reale, mira a tempo in partita), una TV vera. Checklist in `docs/PROVA-TELEFONO.md`.
+
+## Stamina (F8, 24/12)
+
+Valore 0–100 per entrambi i giocatori (`src/sim/stamina.ts`, costanti `STAMINA` in `src/config.ts`). Lo stato è in `match.stamina[0]` (tu) e `match.stamina[1]` (avversario o Posto 2); il riavvolgimento lo salva e lo ripristina con il resto dello stato.
+
+- **Cala**:
+  - **metri corsi**: 0,7 per metro (`drainRun` in `stepMatch`, per il giocatore e per l'IA/Posto 2); **scatto** sopra 5 m/s = il doppio per metro;
+  - **colpi a piena potenza**: potenza ≥ 0,9 → 1,5 (`drainSwing` in `hitBall`; l'IA non ha potenza);
+  - **allunghi**: qualità laterale del contatto < 0,45 → 1,5 (umano e IA);
+  - **scambi oltre 8 colpi**: ogni colpo dal 9° in poi → 0,6;
+  - **scivolate**: 1,2 (`drainSlide`, pronta per F9; le scivolate non ci sono ancora);
+  - **superficie**: terra ×1,25, cemento/indoor ×1, erba ×0,80 su ogni costo.
+- **Recupera**: tra un punto e l'altro +15, ai cambi campo +35 (fine game con totale game dispari, in `awardPoint`), a ogni set tutto pieno; a inizio partita e dopo «Rigioca» 100. Il recupero vale per entrambi.
+- **Effetti sotto 60** (`fatigue = (60 − valore) / 60`):
+  - velocità di movimento fino a −20% e partenza più lenta (accelerazione −20%): `speedMul` passata a `stepAutoMoveAll` (nuovo parametro `vig`) e alla corsa manuale; IA: `stepAi(..., speedMul)` scala velocità e accelerazione;
+  - errore di mira fino a +60% (`errorMul` in `hitBall`, umano e IA);
+  - potenza massima fino a −12%: `powerCap` taglia `swingPower` e `p2Power` al momento dello swing.
+- **Sotto 30**: il giocatore si piega in avanti con le mani vicino alle ginocchia e respira tra i punti (`Mood = 'tired'` in `anim.ts`, posa in `poses.ts` con oscillazione del busto; `tiredMood` in `main.ts` la mostra nelle fasi `dead` e `serve`).
+- **HUD**: barra piccola sotto ogni nome nella placca (`#sb-stam-0/1` in `index.html`, `.sb-stam` in `style.css`, aggiornata in `hud.ts`); sotto 30 diventa arancione (`.low`).
+
+### Prove fatte (24/12)
+- `tests/f8.test.ts`, 6 test: effetti sotto 60 (velocità −20%, partenza, errore +60%, potenza −12%, superfici); costi (metri, scatto doppio, piena potenza, allungo, colpi oltre l'8°, scivolata) e recuperi (+15, +35, set pieno, tetto 100); partita: scambio duro di 20 colpi → entrambi sotto 60 (umano più stanco dell'IA), punto +15, cambio campo +35, set a 100; effetti in partita: potenza tagliata e palla più lenta, errore più largo sotto 60 e identico a 60/100; corsa all'80% a stanchezza 0 e IA più lenta con `speedMul`; posa «stanco» piegata e con respiro, altre pose invariate.
+- **Prova nel browser** (Chromium, 1280×720, dev server): la scheda era in secondo piano (niente frame automatici), quindi la placca è stata aggiornata chiamando `hud.update` e la posa disegnata con `views.player.update` più un render manuale. Barra di TU a 22% con classe `low` (arancione sotto 30), AVVERSARIO a 48% senza `low`; schermata con il giocatore piegato in avanti, racchetta bassa vicino al ginocchio. Nessun errore in console.
+- **Non provato**: una partita giocata in diretta con lo scambio da 20 colpi (la scheda non era visibile: il ciclo del gioco non girava), il respiro in movimento, una TV vera.
