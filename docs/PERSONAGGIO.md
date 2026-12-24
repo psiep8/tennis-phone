@@ -1,60 +1,52 @@
 # Personaggio (F10)
 
-Il giocatore sul PC ora è un personaggio creato da zero: sesso, carnagione, capelli, vestiti, scarpe, copricapo e colore della racchetta. L'avversario resta il modello realistico `opponent.glb`.
+Il giocatore sul PC è una persona vera: un modello 3D realistico **Grab3D (CC0)**, come `player.glb` e `opponent.glb`. Niente manichino low-poly. Il creatore permette di scegliere tra 5 giocatori reali (uomini e donne, con i loro corpi, vestiti, capelli e scarpe) e il colore della racchetta. L'avversario resta `opponent.glb` (Atleta).
 
 ## Scelte
 
 | Voce | Valori |
 |---|---|
 | Sesso | Uomo, Donna |
-| Carnagione | 6 toni, dal chiaro allo scuro |
-| Capelli | 5 acconciature per sesso (uomo: Corti, Ricci, Ciuffo, Lunghi, Cresta; donna: Raccolti, Coda di cavallo, Lunghi, Ricci, Caschetto) |
-| Colore capelli | 6 (Nero, Castano scuro, Castano, Biondo scuro, Biondo, Rosso) |
-| Maglia | 6 colori (Blu, Bianca, Rossa, Verde, Gialla, Nera) |
-| Pantaloncini o gonna | 2 forme |
-| Colore sotto | 6 colori |
-| Scarpe | 6 colori |
-| Fascia o cappellino | Nessuno, Fascia, Cappellino |
-| Colore testa | 6 colori |
-| Colore racchetta | 6 colori |
+| Personaggio | Uomo: Teenager (`player.glb`), Uomo in maglietta (`characters/man-in-tshirt.glb`), Pugile (`characters/boxer.glb`). Donna: Atleta (`opponent.glb`), Ragazza in felpa (`characters/teen-girl.glb`) |
+| Colore racchetta | 6 colori (Blu, Rosso, Giallo, Verde, Nero, Bianco) |
 
-In tutto 16.796.160 combinazioni (2 × 6 × 5 × 6 × 6 × 2 × 6 × 6 × 3 × 6 × 6, circa 16,8 milioni). Ogni combinazione ha lo stesso numero di pezzi e di triangoli: i colori sono tinte (vertex colours, un solo materiale), non modelli diversi.
+In tutto 5 modelli reali × 6 colori = 30 combinazioni. La voce Sesso passa all'altro sesso e sceglie il primo modello; la voce Personaggio gira solo tra i modelli dello stesso sesso.
 
-## Base e scheletro
+## Modelli reali e scheletro
 
-- **Un solo scheletro per tutti**: si usano i due scheletri realistici CC0 già in gioco (`public/models/player.glb` per l'uomo, `public/models/opponent.glb` per la donna), che hanno le stesse 24 ossa con gli stessi nomi (`Hips`, `Spine`, `Head`, `LeftArm`, ...). Il corpo unico in GLB viene nascosto; al suo posto `src/render/avatar.ts` costruisce parti separate agganciate alle stesse ossa.
-- **Niente nuovi file**: nessun modello o texture in più, quindi meno di 6 MB per personaggio (solo geometria in memoria, 28–60 pezzi, tra 1.500 e 20.000 triangoli).
-- **Vestiti senza pelle che buca**: ogni capo è un guscio più largo della pelle che copre (manica 0,058 m > braccio 0,042 m; pantaloncini 0,094 m > coscia 0,076 m; calzino 0,055 m > stinco 0,050 m; maglia più larga e profonda del busto). La gonna è un cono svasato sulle anche (raggio al fondo 0,34 m, lungo 0,36 m) e sotto non ci sono i pantaloncini. Cappellino e fascia sono più larghi dei capelli.
-- **Anima con tutto**: le parti seguono le ossa, quindi pose procedurali, mocap, battuta, scivolate, tuffi e riavvolgimento funzionano come prima (in `human.ts` cambia solo il modello disegnato).
-- **Stile**: low-poly pulito, non fotorrealistico come il modello Grab3D originale. È il compromesso per avere parti separate e vestiti che coprono la pelle senza Blender/MPFB2. La base si può sostituire in seguito tenendo `character.ts` e l'interfaccia `AvatarRig` di `avatar.ts`.
-- **Universal Base Characters (CC0): valutato e non usato (24/12)**. Scaricata la versione Standard gratis da itch.io (128 MB): contiene solo 2 corpi interi "Superhero" (uomo e donna) in mutande e 8 acconciature (glTF/FBX), niente Regular/Teen, niente vestiti, scheletro in stile Unreal (`root`, `pelvis`, `upperarm_l`, ...) diverso dalle 24 ossa del gioco. Lo stile è cartoon, non fotografico: non avvicina al realismo dei giocatori Grab3D e non dà abiti da tennis. Per giocatori veri e reali la strada giusta sono i modelli CC0 di Grab3D (come `player.glb` e `opponent.glb`, stesso scheletro) o MPFB2 in Blender. Dettagli in `assets/CREDITS.md`.
-- Nei menu il personaggio non è ancora mostrato in anteprima fuori dalla schermata Personaggio.
+- **Stessa ossatura del gioco**: tutti e 5 i GLB hanno le stesse **24 ossa con gli stessi nomi** (`Hips`, `Spine02`, `Head`, `LeftArm`, ..., `RightHand`) e la stessa posa di riposo a A. Per questo pose procedurali, mocap, battuta, scivolate, tuffi e riavvolgimento funzionano senza cambiare il codice dell'animazione (`human.ts`, `retarget.ts`).
+- **Nuovi modelli Grab3D (CC0)**: `man-in-tshirt.glb`, `boxer.glb`, `teen-girl.glb`, scaricati dai file rigati di Grab3D (300.000 triangoli, texture 1–4 MB). Ridotti come i modelli già in gioco: **18.000 triangoli**, texture WebP 640 px, meshopt + quantizzazione, animazioni walk/run rimosse. Peso: 0,34–0,41 MB l'uno (sotto 6 MB per personaggio). Dettagli e fonti in `assets/CREDITS.md`.
+- **Racketta**: procedurale (`makeRacket`) con il colore scelto; la racchetta colorata si vede in campo e nell'anteprima.
+- **Universal Base Characters (Quaternius, CC0)**: valutato e non usato (stile cartoon, solo 2 corpi in mutande, nessun vestito, scheletro Unreal diverso). Vedi `assets/CREDITS.md`.
+- **Cosa si può più cambiare**: i modelli Grab3D sono corpi unici con i vestiti già dipinti; non si possono cambiare carnagione, acconciatura o singoli capi senza altri modelli reali. Per questo il creatore ora sceglie tra persone reali complete, non più 11 voci finte.
 
 ## Come si usa
 
-- Nel menu TV (senza `?avvio=1`) c'è la voce **Personaggio** tra Qualità e Inizia a giocare. Invio (o OK sul telefono) apre la schermata: 11 voci a destra, anteprima 3D che ruota a sinistra (con la racchetta del colore scelto) e la voce **Fatto** in fondo.
-- Comandi: Su/Giù per scegliere la voce, ← → per cambiarla, Invio oppure OK del telefono per confermare (su Fatto salva e chiude), Esc per annullare senza salvare. Anche il mouse funziona (frecce e pulsanti).
-- La scelta si salva in `localStorage` con la chiave `tp.character` come testo compatto (esempio: `d|4|1|4|2|g|1|1|c|4|1` = donna, tono 5, coda di cavallo, biondo, maglia rossa, gonna blu, scarpe nere, cappellino giallo, racchetta rossa). Valori rotti o vecchi vengono ripuliti da `sanitizeCharacter`.
-- Dopo «Fatto» la pagina si ricarica sul menu delle impostazioni (stesse scelte, senza `?avvio=1`) e il personaggio nuovo è già in campo.
+- Nel menu TV (senza `?avvio=1`) c'è la voce **Personaggio** tra Qualità e Inizia a giocare. Invio (o OK sul telefono) apre la schermata: le 3 voci a destra, l'anteprima 3D che ruota a sinistra col modello reale e la racchetta colorata, e **Fatto** in fondo.
+- Comandi: Su/Giù per scegliere, ← → per cambiare, Invio oppure OK del telefono per confermare (su Fatto salva e chiude), Esc per annullare. Funziona anche il mouse.
+- Salvataggio in `localStorage` con la chiave `tp.character`, testo compatto `modello|racchetta` (esempio `1|3` = Uomo in maglietta, racchetta verde). Valori vecchi o rotti vengono ripuliti da `sanitizeCharacter` e tornano al default (Teenager, racchetta blu).
+- Dopo «Fatto» la pagina si ricarica sul menu delle impostazioni (stesse scelte) e il personaggio nuovo è già in campo.
 
 ## File
 
-- `src/character/character.ts` (nuovo): dati puri, palette, voci, ciclo, codifica/decodifica, salvataggio.
-- `src/render/avatar.ts` (nuovo): costruisce il personaggio sopra un `AvatarRig` (ossa in posa di riposo + aggancio).
-- `src/render/avatarPreview.ts` (nuovo): anteprima 3D che ruota, con scheletro sintetico e racchetta colorata.
-- `src/ui/creatorView.ts` (nuovo): schermata TV del creatore.
-- `src/render/human.ts`: `avatar` opzionale, nasconde il GLB e costruisce il personaggio; `makeRacket` esportata per l'anteprima.
-- `src/render/player.ts`, `src/main.ts`, `src/ui/menu.ts`, `src/style.css`: voce di menu, apertura creatore, tasti (anche Esc e pad del telefono), ricarica, stili.
+- `src/character/character.ts`: elenco modelli reali, colori racchetta, voci, ciclo, codifica/decodifica, salvataggio.
+- `src/render/avatarPreview.ts`: anteprima 3D che ruota; carica il GLB reale scelto (in cache) e gli mette in mano la racchetta colorata.
+- `src/ui/creatorView.ts`: schermata TV del creatore.
+- `src/main.ts`, `src/ui/menu.ts`, `src/render/human.ts`, `src/render/player.ts`, `src/style.css`: voce di menu, apertura creatore, tasti, caricamento del modello scelto, ricarica.
+- `public/models/characters/{man-in-tshirt,boxer,teen-girl}.glb`: nuovi modelli reali.
+- Tolto il manichino procedurale (`src/render/avatar.ts` rimosso).
 
 ## Prove fatte (24/12)
 
-- `tests/f10.test.ts`, 4 test: palette da 6 colori validi e nomi delle 11 voci; ciclo con ritorno al punto di partenza; 5 acconciature per sesso; codifica/decodifica e pulizia di dati non validi; 60 combinazioni (2 sessi × 5 capelli × 2 sotto × 3 testa, colori a rotazione) costruite senza errori, 28–60 pezzi e 1.500–20.000 triangoli ciascuna; un solo materiale; camicia più larga e profonda del busto; gonna = cono sulle anche senza pantaloncini; fascia = anello, cappellino = cupola + visiera; 5 capelli con forme diverse per sesso; cambiando solo i colori non cambiano pezzi e triangoli.
-- `tests/menu.test.ts` aggiornato: la voce «Personaggio» compare nel menu e apre il creatore (`command: 'character'`).
+- `tests/f10.test.ts`, 2 test:
+  - dati: 5 modelli con file esistenti in `public/models`, almeno 2 per sesso, id e file unici; 3 voci (Sesso, Personaggio, Colore racchetta); Sesso cambia sesso, Personaggio gira solo tra i modelli dello stesso sesso e torna al punto di partenza, Colore gira su 6 e torna; codifica/decodifica (`1|3`), testi rotti rifiutati, salvataggio vecchio del manichino ripulito al default; 30 combinazioni.
+  - modelli: ogni GLB della lista ha 1 scheletro con le stesse 24 ossa di `player.glb`, 1 mesh, 1 materiale, 0 animazioni, 15.000–60.000 triangoli, texture WebP, meno di 6 MB.
+- `tests/menu.test.ts`: la voce «Personaggio» apre il creatore.
 - `npm run typecheck` pulito, `npm test` 198/198, `npm run build` ok.
-- **Prova nel browser** (Chromium, 1280×720, dev server, tasti veri `keydown` sulla tastiera):
-  1. Menu delle impostazioni con la voce «Personaggio»; frecce fino alla voce e Invio → si apre la schermata con 11 voci + Fatto e l'anteprima 3D dell'uomo (capelli castani, maglia blu, pantaloncini bianchi, racchetta blu) che ruota.
-  2. Cambiate le voci: Donna, Tono 5, Coda di cavallo, Biondo, Maglia rossa, Gonna blu, Scarpe nere, Cappellino giallo, Racchetta rossa; l'anteprima si aggiorna a ogni cambio (vista nella schermata).
-  3. Invio su «Fatto» → `localStorage['tp.character'] = 'd|4|1|4|2|g|1|1|c|4|1'`, pagina ricaricata su `?superficie=clay&vista=vicina&qualita=media` con il menu impostazioni; «Inizia a giocare» → in campo c'è il personaggio scelto.
-  4. In partita (terra, vista vicina): posa di battuta con il braccio alzato e racchetta rossa; con il telefono collegato (stesso link in un iframe invisibile per l'autopilota) e una palla lontana, scivolata sulla terra a 4,64 m/s con gonna, cappellino, polvere e segno sul campo; nessuna pelle fuori dai vestiti nelle due pose viste.
+- **Prova nel browser** (Chromium, 1280×720, dev server, tasti veri `keydown`):
+  1. Menu → Personaggio: schermata con Sesso, Personaggio, Colore racchetta, Fatto; anteprima del Teenager reale con racchetta blu.
+  2. Cambiate le voci: Donna → Ragazza in felpa con racchetta rossa; Uomo → Uomo in maglietta con racchetta rossa; Pugile (verificato che si carichi); nessun errore in console. Anteprime guardate: Teenager, Ragazza in felpa, Uomo in maglietta.
+  3. Scelto Uomo in maglietta + racchetta verde, «Fatto» → `localStorage['tp.character'] = '1|3'`, pagina ricaricata sul menu (`?superficie=clay&vista=vicina&qualita=media`), «Inizia a giocare» → in campo c'è l'uomo reale con la racchetta verde.
+  4. In partita (terra, vista vicina): posa di battuta con braccio alzato e racchetta in mano; con il telefono collegato (stesso link in un iframe invisibile per l'autopilota) e una palla lontana, scivolata a 4,64 m/s vista di schiena: il modello reale segue la posa d'affondo, con polvere e segno sul campo; nessuna deformazione anomala vista.
   5. Console senza errori di gioco.
-- **Non provato**: un telefono e una TV veri (OK del pad Menu TV nella schermata Personaggio: stessa strada della tastiera, non provata dal vivo); tutte le combinazioni in movimento (test su 60, browser su 2 personaggi); gonna in scivolata laterale spinta (vista solo di schiena); base realistica (modelli Grab3D/MPFB2): non ancora fatta.
+- **Non provato**: un telefono e una TV veri (OK del pad Menu TV nella schermata Personaggio, stessa strada della tastiera); tutti e 5 i modelli in tutte le pose (in campo provato Uomo in maglietta in battuta e scivolata; gli altri visti in anteprima).

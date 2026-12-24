@@ -1,172 +1,122 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import fs from 'node:fs';
 import {
-  BOTTOM_COLORS, CHARACTER_ROW_IDS, HAIR_COLORS, HAIR_STYLES, HEAD_COLORS, RACKET_COLORS, SHOES_COLORS, SHIRT_COLORS, SKIN_COLORS,
-  characterRows, cycleCharacter, decodeCharacter, defaultCharacter, encodeCharacter, sanitizeCharacter, type Character,
+  CHARACTER_MODELS, CHARACTER_ROW_IDS, RACKET_COLORS, RACKET_NAMES, characterRows, cycleCharacter, decodeCharacter,
+  defaultCharacter, encodeCharacter, modelOf, modelsFor, sanitizeCharacter, type Character,
 } from '../src/character/character.ts';
-import { AVATAR_SIZE, buildAvatar, type AvatarRig } from '../src/render/avatar.ts';
 
-// Standing rest skeleton (metres, model faces +Z, left side +X) with the same bone names as the game models.
-const JOINTS: Record<string, [number, number, number]> = {
-  Hips: [-0.004, 0.92, 0], Spine02: [-0.003, 1.03, 0], Spine01: [-0.002, 1.14, 0], Spine: [-0.002, 1.24, 0],
-  neck: [-0.001, 1.3, 0.002], Head: [0, 1.38, 0.002], head_end: [0.017, 1.62, 0.028],
-  LeftArm: [0.16, 1.26, -0.04], RightArm: [-0.16, 1.26, -0.04], LeftForeArm: [0.3, 1.08, -0.03], RightForeArm: [-0.3, 1.08, -0.03],
-  LeftHand: [0.43, 0.93, 0.02], RightHand: [-0.43, 0.93, 0.02], LeftShoulder: [0.06, 1.28, 0], RightShoulder: [-0.06, 1.28, 0],
-  LeftUpLeg: [0.085, 0.83, 0], RightUpLeg: [-0.085, 0.83, 0], LeftLeg: [0.11, 0.49, 0], RightLeg: [-0.11, 0.49, 0],
-  LeftFoot: [0.15, 0.13, -0.02], RightFoot: [-0.15, 0.13, -0.02], LeftToeBase: [0.19, 0.04, 0.06], RightToeBase: [-0.19, 0.04, 0.06],
-};
-type Part = { mesh: THREE.Mesh; bone: string };
+// The 24 bones every player model must have (same names as player.glb and human.ts).
+const GAME_BONES = [
+  'Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase',
+  'Spine02', 'Spine01', 'Spine', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'neck', 'Head', 'head_end', 'headfront',
+  'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
+];
 
-function rig(): { r: AvatarRig; parts: Part[] } {
-  const parts: Part[] = [];
+type GlbInfo = { bytes: number; bones: string[]; trunks: number; meshes: number; materials: number; animations: number; images: string[]; skins: number };
+
+function readGlb(file: string): GlbInfo {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('utf8', 0, 4), 'glTF', `${file} is a GLB`);
+  const n = b.readUInt32LE(12);
+  const j = JSON.parse(b.slice(20, 20 + n).toString('utf8')) as {
+    nodes: { name?: string }[];
+    meshes?: { primitives: { indices?: number; attributes: Record<string, number> }[] }[];
+    accessors: { count: number }[];
+    materials?: unknown[];
+    animations?: unknown[];
+    images?: { mimeType?: string }[];
+    skins?: { joints: number[] }[];
+  };
+  const tris = (j.meshes ?? []).reduce(
+    (s, m) => s + m.primitives.reduce((t, p) => t + (p.indices !== undefined ? j.accessors[p.indices]!.count : j.accessors[p.attributes.POSITION!]!.count) / 3, 0),
+    0,
+  );
+  const skin = j.skins?.[0];
   return {
-    parts,
-    r: {
-      joint: (name) => new THREE.Vector3(...(JOINTS[name] ?? [0, 0, 0])),
-      attach: (mesh, bone) => parts.push({ mesh, bone }),
-    },
+    bytes: b.length,
+    bones: (skin ? skin.joints.map((i) => j.nodes[i]!.name ?? '') : []),
+    trunks: Math.round(tris),
+    meshes: (j.meshes ?? []).length,
+    materials: (j.materials ?? []).length,
+    animations: (j.animations ?? []).length,
+    images: (j.images ?? []).map((i) => i.mimeType ?? ''),
+    skins: (j.skins ?? []).length,
   };
 }
 
-const rgb = (hex: string): [number, number, number] => {
-  const c = new THREE.Color(hex);
-  return [c.r, c.g, c.b];
-};
-function colorOf(mesh: THREE.Mesh): [number, number, number] {
-  const a = mesh.geometry.attributes.color!;
-  return [a.getX(0), a.getY(0), a.getZ(0)];
-}
-const hasColor = (p: Part, hex: string): boolean => {
-  const [r, g, b] = rgb(hex);
-  const c = colorOf(p.mesh);
-  return Math.abs(c[0] - r) + Math.abs(c[1] - g) + Math.abs(c[2] - b) < 1e-4;
-};
-const allHex = (pal: readonly string[]): boolean => pal.every((h) => /^#[0-9a-f]{6}$/i.test(h));
-
-test('F10 character: palettes, rows, cycling, encode/decode and sanitize', () => {
-  for (const pal of [SKIN_COLORS, HAIR_COLORS, SHIRT_COLORS, BOTTOM_COLORS, SHOES_COLORS, HEAD_COLORS, RACKET_COLORS]) {
-    assert.equal(pal.length, 6);
-    assert.ok(allHex(pal));
+test('F10 character: real Grab3D models, sexes, rows, cycling, encode/decode and sanitize', () => {
+  assert.ok(CHARACTER_MODELS.length >= 4, 'several real player models');
+  assert.equal(modelsFor('uomo').length + modelsFor('donna').length, CHARACTER_MODELS.length);
+  assert.ok(modelsFor('uomo').length >= 2 && modelsFor('donna').length >= 2, 'both sexes have real models');
+  // Each model is a real file under public/models, and labels/settings are filled in.
+  for (const m of CHARACTER_MODELS) {
+    assert.ok(fs.existsSync(`public/models/${m.file}`), `public/models/${m.file} exists`);
+    assert.ok(m.label.length > 0 && m.id.length > 0);
+    assert.ok(m.sex === 'uomo' || m.sex === 'donna');
   }
-  assert.equal(HAIR_STYLES.uomo.length, 5);
-  assert.equal(HAIR_STYLES.donna.length, 5);
+  assert.equal(new Set(CHARACTER_MODELS.map((m) => m.id)).size, CHARACTER_MODELS.length, 'unique ids');
+  assert.equal(new Set(CHARACTER_MODELS.map((m) => m.file)).size, CHARACTER_MODELS.length, 'unique files');
+  assert.equal(RACKET_COLORS.length, 6);
+  assert.equal(RACKET_NAMES.length, 6);
+  assert.ok(RACKET_COLORS.every((h) => /^#[0-9a-f]{6}$/i.test(h)));
+
   const d = defaultCharacter();
-  assert.equal(CHARACTER_ROW_IDS.length, 11);
+  assert.equal(CHARACTER_ROW_IDS.length, 3);
   const rows = characterRows(d);
-  assert.equal(rows.length, 11);
-  assert.ok(rows.every((r) => r.value.length > 0 && r.label.length > 0));
-  // Every row cycles through its values and wraps back to the start.
-  for (const id of CHARACTER_ROW_IDS) {
-    let c: Character = d;
-    const seen = new Set<string>();
-    for (let i = 0; i < 12; i++) {
-      c = cycleCharacter(c, id, 1);
-      seen.add(characterRows(c).find((r) => r.id === id)!.value);
-    }
-    assert.ok(seen.size >= 2, `${id} changes value`);
-    if (id === 'hair') {
-      const donna = cycleCharacter(d, 'sex', 1);
-      const styles = new Set<string>();
-      for (let i = 0; i < 5; i++) styles.add(characterRows({ ...donna, hair: i }).find((r) => r.id === 'hair')!.value);
-      assert.equal(styles.size, 5, '5 hair styles per sex');
-    }
+  assert.deepEqual(rows.map((r) => r.id), ['sex', 'model', 'racket']);
+  assert.deepEqual(rows.map((r) => r.label), ['Sesso', 'Personaggio', 'Colore racchetta']);
+  assert.ok(rows.every((r) => r.value.length > 0));
+
+  // Sex row: switches to the other sex and picks a model of that sex.
+  const donna = cycleCharacter(d, 'sex', 1);
+  assert.equal(modelOf(donna).sex, 'donna');
+  assert.equal(modelOf(cycleCharacter(donna, 'sex', 1)).sex, 'uomo');
+  // Model row: cycles only among models of the same sex and wraps around.
+  const men = modelsFor('uomo');
+  let h: Character = d;
+  for (let i = 1; i <= men.length; i++) {
+    h = cycleCharacter(h, 'model', 1);
+    assert.equal(modelOf(h).sex, 'uomo');
+    if (i === men.length) assert.equal(h.model, d.model, 'model cycle wraps within the sex');
   }
-  // Encode → decode round-trip for a mixed character; garbage is rejected and sanitized.
-  const c: Character = { sex: 'donna', skin: 5, hair: 4, hairColor: 3, shirt: 2, bottom: 'gonna', bottomColor: 1, shoes: 4, head: 'cappellino', headColor: 2, racket: 5 };
+  const women = modelsFor('donna');
+  let w: Character = donna;
+  for (let i = 1; i <= women.length; i++) w = cycleCharacter(w, 'model', 1);
+  assert.equal(w.model, donna.model, 'female model cycle wraps');
+  // Racket row: six colours and wraps.
+  let r: Character = d;
+  for (let i = 1; i <= 6; i++) r = cycleCharacter(r, 'racket', 1);
+  assert.equal(r.racket, d.racket);
+  assert.deepEqual(cycleCharacter({ ...d, racket: 0 }, 'racket', -1), { ...d, racket: 5 });
+
+  // Encode → decode round-trip; bad text is rejected; bad fields are sanitized.
+  const c: Character = { model: CHARACTER_MODELS.length - 1, racket: 4 };
   assert.deepEqual(decodeCharacter(encodeCharacter(c)), c);
+  assert.deepEqual(decodeCharacter('0|0'), defaultCharacter());
   assert.equal(decodeCharacter('nonsense'), null);
-  assert.equal(decodeCharacter(null), null);
-  assert.deepEqual(sanitizeCharacter({ sex: 'alien', skin: 99, hair: -1, bottom: 'kilt', head: 'crown', color: 'x' }), d);
-  assert.deepEqual(sanitizeCharacter(null), d);
+  assert.equal(decodeCharacter('1'), null);
+  assert.equal(decodeCharacter('1|2|3'), null);
+  assert.equal(decodeCharacter('x|2'), null);
+  assert.deepEqual(sanitizeCharacter({ model: 99, racket: -1 }), d);
+  assert.deepEqual(sanitizeCharacter({ model: 1.5, racket: 2 }), { model: d.model, racket: 2 });
+  assert.deepEqual(sanitizeCharacter('old mannequin save d|4|1|4|2|g|1|1|c|4|1'), d);
+  // Total combinations: real models × racket colours.
+  assert.equal(CHARACTER_MODELS.length * RACKET_COLORS.length, 30);
 });
 
-test('F10 avatar: every sex, hair style, bottom, headwear and palette builds within budget', () => {
-  let builds = 0;
-  for (const sex of ['uomo', 'donna'] as const) {
-    for (let hair = 0; hair < 5; hair++) {
-      for (const bottom of ['pantaloncini', 'gonna'] as const) {
-        for (const head of ['niente', 'fascia', 'cappellino'] as const) {
-          const c: Character = {
-            sex, hair, bottom, head,
-            skin: builds % 6, hairColor: (builds + 1) % 6, shirt: (builds + 2) % 6, bottomColor: (builds + 3) % 6, shoes: (builds + 4) % 6, headColor: (builds + 5) % 6, racket: builds % 6,
-          };
-          const built = buildAvatar(rig().r, c);
-          builds++;
-          assert.ok(built.meshes >= 28 && built.meshes <= 60, `${sex}/${hair}/${bottom}/${head}: ${built.meshes} parts`);
-          assert.ok(built.triangles > 1500 && built.triangles <= 20000, `${sex}/${hair}/${bottom}/${head}: ${built.triangles} triangles`);
-        }
-      }
-    }
-  }
-  assert.equal(builds, 2 * 5 * 2 * 3);
-});
-
-test('F10 avatar: clothes cover the skin and colours are tints, not new models', () => {
-  // Shell sizes: sleeves wider than arms, shorts wider than thighs, socks wider than shins, skirt wider than shorts.
-  assert.ok(AVATAR_SIZE.sleeveR > AVATAR_SIZE.armR);
-  assert.ok(AVATAR_SIZE.shortsR > AVATAR_SIZE.thighR);
-  assert.ok(AVATAR_SIZE.sockR > AVATAR_SIZE.shinR);
-  assert.ok(AVATAR_SIZE.skirtHemR > AVATAR_SIZE.shortsR * 2);
-  assert.ok(AVATAR_SIZE.hatDome > AVATAR_SIZE.hairCap && AVATAR_SIZE.hairCap > AVATAR_SIZE.headRx);
-
-  const c: Character = { sex: 'uomo', skin: 1, hair: 0, hairColor: 2, shirt: 3, bottom: 'pantaloncini', bottomColor: 1, shoes: 4, head: 'niente', headColor: 0, racket: 0 };
-  const { r, parts } = rig();
-  const built = buildAvatar(r, c);
-  assert.equal(parts.length, built.meshes);
-  // One shared material for every part (colours come from vertex colours).
-  assert.equal(new Set(parts.map((p) => p.mesh.material)).size, 1);
-  // Shirt colour on torso, 2 shoulder caps and 2 sleeves.
-  assert.ok(parts.filter((p) => hasColor(p, SHIRT_COLORS[c.shirt]!)).length >= 5);
-  // Skin colour on head, arms, hands, legs.
-  assert.ok(parts.filter((p) => hasColor(p, SKIN_COLORS[c.skin]!)).length >= 10);
-  // Hair on the Head bone; shoes on the feet; shorts on the thighs.
-  assert.ok(parts.some((p) => p.bone === 'Head' && hasColor(p, HAIR_COLORS[c.hairColor]!)));
-  assert.ok(parts.filter((p) => p.bone.endsWith('Foot') && hasColor(p, SHOES_COLORS[c.shoes]!)).length >= 2);
-  assert.equal(parts.filter((p) => p.bone.endsWith('UpLeg') && hasColor(p, BOTTOM_COLORS[c.bottomColor]!)).length, 2);
-  // Geometry check: the shirt torso shell is wider and deeper than the skin torso it hides.
-  const torso = parts.filter((p) => p.bone === 'Spine');
-  const shirtTorso = torso.find((p) => hasColor(p, SHIRT_COLORS[c.shirt]!))!;
-  const skinTorso = torso.find((p) => hasColor(p, SKIN_COLORS[c.skin]!))!;
-  shirtTorso.mesh.geometry.computeBoundingBox();
-  skinTorso.mesh.geometry.computeBoundingBox();
-  const sb = shirtTorso.mesh.geometry.boundingBox!;
-  const kb = skinTorso.mesh.geometry.boundingBox!;
-  assert.ok(sb.max.x - sb.min.x > kb.max.x - kb.min.x && sb.max.z - sb.min.z > kb.max.z - kb.min.z, 'shirt hides the skin torso');
-  // Same colour choice changes tint only: same part count and triangle count for two different colours.
-  const a = rig(), b = rig();
-  const ca = buildAvatar(a.r, { ...c, shirt: 0, skin: 0 });
-  const cb = buildAvatar(b.r, { ...c, shirt: 5, skin: 5 });
-  assert.equal(ca.meshes, cb.meshes);
-  assert.equal(ca.triangles, cb.triangles);
-  assert.notDeepEqual(colorOf(a.parts.find((p) => p.bone === 'Spine' && hasColor(p, SHIRT_COLORS[0]!))!.mesh), colorOf(b.parts.find((p) => p.bone === 'Spine' && hasColor(p, SHIRT_COLORS[5]!))!.mesh));
-});
-
-test('F10 avatar: skirt, trousers, headwear and hair styles are real separate parts', () => {
-  const base: Character = { sex: 'donna', skin: 2, hair: 0, hairColor: 1, shirt: 0, bottom: 'pantaloncini', bottomColor: 1, shoes: 0, head: 'niente', headColor: 0, racket: 0 };
-  const build = (c: Character) => { const { r, parts } = rig(); const b = buildAvatar(r, c); return { parts, b }; };
-  const pants = build(base);
-  const skirt = build({ ...base, bottom: 'gonna' });
-  const kinds = (parts: Part[]): string[] => parts.map((p) => p.mesh.geometry.type);
-  assert.equal(kinds(pants.parts).includes('CylinderGeometry'), false, 'trousers have no skirt');
-  const skirtPart = skirt.parts.find((p) => p.mesh.geometry.type === 'CylinderGeometry');
-  assert.ok(skirtPart && skirtPart.bone === 'Hips', 'skirt is a cone on the hips');
-  // Skirt hem is wide enough that thighs stay inside it at rest.
-  skirtPart!.mesh.geometry.computeBoundingBox();
-  const hb = skirtPart!.mesh.geometry.boundingBox!;
-  assert.ok((hb.max.x - hb.min.x) / 2 >= AVATAR_SIZE.skirtHemR * 0.9);
-  assert.ok(skirt.parts.filter((p) => p.bone.endsWith('UpLeg') && hasColor(p, BOTTOM_COLORS[1]!)).length === 0, 'no shorts under the skirt');
-
-  const none = build(base);
-  const band = build({ ...base, head: 'fascia', headColor: 3 });
-  const cap = build({ ...base, head: 'cappellino', headColor: 3 });
-  assert.equal(kinds(none.parts).includes('TorusGeometry'), false);
-  assert.ok(band.parts.some((p) => p.bone === 'Head' && p.mesh.geometry.type === 'TorusGeometry' && hasColor(p, HEAD_COLORS[3]!)));
-  assert.ok(cap.parts.filter((p) => p.bone === 'Head' && hasColor(p, HEAD_COLORS[3]!)).length >= 2, 'cap dome and visor');
-  // Five different hair styles per sex → five different shapes (part counts differ across the 5 styles).
-  for (const sex of ['uomo', 'donna'] as const) {
-    const counts = new Set<number>();
-    for (let hair = 0; hair < 5; hair++) counts.add(build({ ...base, sex, hair }).b.meshes);
-    assert.ok(counts.size >= 4, `${sex}: hair styles change the mesh`);
+test('F10 models: every real GLB in the list fits the game skeleton, budget and pipeline', () => {
+  const ref = readGlb('public/models/player.glb');
+  assert.deepEqual([...ref.bones].sort(), [...GAME_BONES].sort(), 'reference player.glb has the 24 game bones');
+  for (const m of CHARACTER_MODELS) {
+    const g = readGlb(`public/models/${m.file}`);
+    assert.equal(g.skins, 1, `${m.file}: one skeleton`);
+    assert.deepEqual([...g.bones].sort(), [...GAME_BONES].sort(), `${m.file}: same 24 bone names as the game`);
+    assert.equal(g.meshes, 1, `${m.file}: one body mesh`);
+    assert.equal(g.materials, 1, `${m.file}: one material`);
+    assert.equal(g.animations, 0, `${m.file}: animations stripped (driven by code)`);
+    assert.ok(g.trunks >= 15000 && g.trunks <= 60000, `${m.file}: ${g.trunks} triangles (budget 15k–60k)`);
+    assert.ok(g.bytes <= 6 * 1024 * 1024, `${m.file}: ${(g.bytes / 1024).toFixed(0)} KB under 6 MB`);
+    assert.ok(g.images.length >= 1 && g.images.every((t) => t === 'image/webp'), `${m.file}: WebP textures`);
   }
 });

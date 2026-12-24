@@ -92,7 +92,7 @@ export function createCreatorView(): CreatorView {
     root.hidden = true;
     const card = el('div', 'creator-card');
     const head = el('div', 'creator-head');
-    head.append(el('h2', 'creator-title', 'Personaggio'), el('p', 'creator-sub', 'Scegli il tuo giocatore: la pelle, i capelli, i vestiti e la racchetta cambiano colore e forma. L\'anteprima ruota.'));
+    head.append(el('h2', 'creator-title', 'Personaggio'), el('p', 'creator-sub', 'Scegli il tuo giocatore tra i modelli reali (Grab3D) e il colore della racchetta. L\'anteprima ruota.'));
     const body = el('div', 'creator-body');
     const stage = el('div', 'creator-stage');
     const canvas = el('canvas', 'creator-canvas') as HTMLCanvasElement;

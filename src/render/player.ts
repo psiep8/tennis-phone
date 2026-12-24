@@ -4,7 +4,6 @@ import type * as THREE from 'three';
 import { PLAYER } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import type { SwingType } from '../net/protocol.ts';
-import type { Character } from '../character/character.ts';
 import { chooseStroke, type StrokeName } from '../sim/stroke.ts';
 import { HOP_TIME, ease, type Mood } from './anim.ts';
 import { poseFor } from './poses.ts';
@@ -13,7 +12,7 @@ import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
 import { createRunDriver, type RunDriver } from './mocapRun.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
-export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string; avatar?: Character };
+export type PlayerViewOptions = { x: number; facing: 1 | -1; url: string; racket: number; racketUrl?: string; backhand?: 1 | 2; mocapUrl?: string; gaitUrl?: string };
 
 /** What the view needs from the sim / presentation each frame. */
 export type PlayerInput = {

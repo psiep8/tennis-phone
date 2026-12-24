@@ -1,23 +1,12 @@
-// F10 — rotating 3D preview of the character creator: the same modular avatar on a standing rest
-// skeleton with the proportions of the game model (no GLB load needed). Runs in its own small canvas.
+// F10 — rotating 3D preview of the creator: the real Grab3D player GLB chosen in the list,
+// with the procedural racket in the chosen colour. Small separate canvas; models are cached.
 import * as THREE from 'three';
-import { RACKET_COLORS, type Character } from '../character/character.ts';
-import { buildAvatar } from './avatar.ts';
+import { gltfLoader } from './gltf.ts';
 import { makeRacket } from './human.ts';
+import { RACKET_COLORS, modelOf, type Character } from '../character/character.ts';
 
-// Rest joints in metres: model faces +Z, its left side is +X, arms in a relaxed A-pose.
-const JOINTS: Record<string, [number, number, number]> = {
-  Hips: [-0.004, 0.92, 0], Spine02: [-0.003, 1.03, 0], Spine01: [-0.002, 1.14, 0], Spine: [-0.002, 1.24, 0],
-  neck: [-0.001, 1.30, 0.002], Head: [0, 1.38, 0.002], head_end: [0.017, 1.62, 0.028],
-  LeftArm: [0.16, 1.26, -0.04], RightArm: [-0.16, 1.26, -0.04],
-  LeftForeArm: [0.30, 1.08, -0.03], RightForeArm: [-0.30, 1.08, -0.03],
-  LeftHand: [0.43, 0.93, 0.02], RightHand: [-0.43, 0.93, 0.02],
-  LeftShoulder: [0.06, 1.28, 0], RightShoulder: [-0.06, 1.28, 0],
-  LeftUpLeg: [0.085, 0.83, 0], RightUpLeg: [-0.085, 0.83, 0],
-  LeftLeg: [0.11, 0.49, 0], RightLeg: [-0.11, 0.49, 0],
-  LeftFoot: [0.15, 0.13, -0.02], RightFoot: [-0.15, 0.13, -0.02],
-  LeftToeBase: [0.19, 0.04, 0.06], RightToeBase: [-0.19, 0.04, 0.06],
-};
+const BASE = import.meta.env.BASE_URL;
+const PREVIEW_HEIGHT = 1.72;
 
 export type AvatarPreview = { set(c: Character): void; start(): void; stop(): void; resize(): void };
 
@@ -31,46 +20,79 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
   sun.position.set(1.6, 2.8, 2.4);
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
-  camera.position.set(0, 1.12, 3.55);
-  camera.lookAt(0, 0.93, 0);
+  camera.position.set(0, 1.05, 3.3);
+  camera.lookAt(0, 0.9, 0);
 
-  const root = new THREE.Group();
-  scene.add(root);
-  const bones: Record<string, THREE.Object3D> = {};
-  for (const [name, p] of Object.entries(JOINTS)) {
-    const b = new THREE.Object3D();
-    b.name = name;
-    b.position.set(p[0], p[1], p[2]);
-    root.add(b);
-    bones[name] = b;
-  }
-  const parts: THREE.Object3D[] = [];
-  const rig = {
-    joint(name: string): THREE.Vector3 {
-      const b = bones[name];
-      return b ? b.position.clone() : new THREE.Vector3();
-    },
-    attach(mesh: THREE.Mesh, bone: string): void {
-      root.updateMatrixWorld(true);
-      bones[bone]!.attach(mesh);
-      parts.push(mesh);
-    },
+  const holder = new THREE.Group();
+  scene.add(holder);
+  const cache = new Map<string, Promise<THREE.Group>>();
+  let shownFile = '';
+  let current: THREE.Group | null = null;
+  let racket: THREE.Group | null = null;
+  let seq = 0;
+
+  /** Load a real model once and fit it (feet at y = 0, height = PREVIEW_HEIGHT). */
+  const loadModel = (file: string): Promise<THREE.Group> => {
+    let p = cache.get(file);
+    if (!p) {
+      p = gltfLoader().loadAsync(`${BASE}models/${file}`).then((gltf) => {
+        const inner = gltf.scene;
+        inner.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(inner);
+        const s = PREVIEW_HEIGHT / (box.max.y - box.min.y);
+        const wrap = new THREE.Group();
+        inner.scale.setScalar(s);
+        inner.position.set(-((box.min.x + box.max.x) / 2) * s, -box.min.y * s, -((box.min.z + box.max.z) / 2) * s);
+        wrap.add(inner);
+        wrap.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) {
+            m.frustumCulled = false;
+            m.castShadow = true;
+          }
+        });
+        return wrap;
+      });
+      cache.set(file, p);
+    }
+    return p;
+  };
+
+  const putRacket = (c: Character): void => {
+    if (racket) {
+      racket.removeFromParent();
+      racket = null;
+    }
+    const hand = holder.getObjectByName('RightHand');
+    if (!hand) return;
+    holder.updateMatrixWorld(true);
+    const p = hand.getWorldPosition(new THREE.Vector3());
+    racket = makeRacket(parseInt(RACKET_COLORS[c.racket]!.slice(1), 16));
+    racket.position.copy(p);
+    racket.rotation.set(0.15, 0, -0.35);
+    holder.add(racket);
   };
 
   const set = (c: Character): void => {
-    for (const p of parts) {
-      p.removeFromParent();
-      if ((p as THREE.Mesh).isMesh) (p as THREE.Mesh).geometry.dispose();
+    const my = ++seq;
+    const file = modelOf(c).file;
+    if (file === shownFile) {
+      putRacket(c);
+      return;
     }
-    parts.length = 0;
-    buildAvatar(rig, c);
-    // Racket in the right hand, shown with the chosen colour (default model is procedural here).
-    const racket = makeRacket(new THREE.Color(RACKET_COLORS[c.racket]!).getHex());
-    racket.position.set(0, -0.05, 0.04);
-    racket.rotation.z = -0.35;
-    root.updateMatrixWorld(true);
-    bones.RightHand!.attach(racket);
-    parts.push(racket);
+    shownFile = file;
+    void loadModel(file).then(
+      (wrap) => {
+        if (my !== seq) return; // a newer choice won the race
+        if (current) holder.remove(current);
+        current = wrap;
+        holder.add(wrap);
+        putRacket(c);
+      },
+      () => {
+        if (my === seq) shownFile = ''; // retry on the next change
+      },
+    );
   };
 
   let raf = 0;
@@ -84,7 +106,7 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
   };
   const frame = (now: number): void => {
     if (!t0) t0 = now;
-    root.rotation.y = 0.45 + Math.sin((now - t0) / 1000) * 0.85; // gentle back-and-forth turn
+    holder.rotation.y = 0.35 + Math.sin((now - t0) / 1000) * 0.8;
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
   };

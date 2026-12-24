@@ -2,7 +2,7 @@
 
 Tutti gli asset elencati qui sono rilasciati con licenza **CC0 1.0** (pubblico dominio) tranne quelli marcati **CC BY**: per quelli la licenza richiede di citare autore e fonte (basta questa pagina). I modelli Mint sono generati con AI e pubblicati come CC0 da Mint. I crediti sono riportati anche per gli asset CC0, per trasparenza.
 
-Tutti i modelli qui sotto sono stati ricompressi nella dieta S4 (24/12): meshopt + quantizzazione (gltfpack), texture WebP 512–1024 px, mesh decimate (i triangoli indicati nelle note sono quelli dei file originali; dopo la dieta i GLB in `public/models` pesano in tutto 8,9 MB). I file non più caricati dal gioco sono stati tolti dalle tabelle; le sezioni storiche più sotto ricordano ancora qualche file poi rimosso (`pieces/`, `net/`, `stands/`, `arena/`).
+Tutti i modelli qui sotto sono stati ricompressi nella dieta S4 (24/12): meshopt + quantizzazione (gltfpack), texture WebP 512–1024 px, mesh decimate (i triangoli indicati nelle note sono quelli dei file originali; dopo la dieta i GLB in `public/models` pesano in tutto circa 10 MB). I file non più caricati dal gioco sono stati tolti dalle tabelle; le sezioni storiche più sotto ricordano ancora qualche file poi rimosso (`pieces/`, `net/`, `stands/`, `arena/`).
 
 ## Personaggi
 
@@ -10,6 +10,9 @@ Tutti i modelli qui sotto sono stati ricompressi nella dieta S4 (24/12): meshopt
 | --- | --- | --- | --- | --- |
 | `public/models/player.glb` | Teenager (rigged) | Grab3D — https://grab3d.com/models/characters/teen-character/ | CC0 1.0 | Giocatore con maglietta, pantaloncini, calze e scarpe da ginnastica; mesh semplificata (300k → 50k triangoli), texture ridotte a 1024 px WebP, clip walk/run rimosse, scheletro (24 ossa, stessi nomi) guidato dal codice |
 | `public/models/opponent.glb` | Female Athlete (rigged) | Grab3D — https://grab3d.com/models/characters/female-athlete/ | CC0 1.0 | Mesh semplificata (490k → 61k triangoli), texture ridotte a 1024 px WebP, clip walk/run rimosse, scheletro guidato dal codice |
+| `public/models/characters/man-in-tshirt.glb` | Man in T-Shirt (rigged) | Grab3D — https://grab3d.com/models/characters/man-in-t-shirt/ | CC0 1.0 | F10, modello «Uomo in maglietta» del creatore: maglietta grigia, jeans blu, sneakers. 300k → 18k triangoli, texture 640 px WebP, meshopt + quantizzazione, animazioni walk/run rimosse, stesse 24 ossa del gioco (0,34 MB) |
+| `public/models/characters/boxer.glb` | Boxer (rigged) | Grab3D — https://grab3d.com/models/characters/boxer/ | CC0 1.0 | F10, modello «Pugile» del creatore: pantaloncini rossi, fasce e scarpe rosse. 300k → 18k triangoli, texture 640 px WebP, meshopt + quantizzazione, animazioni rimosse, stesse 24 ossa (0,35 MB) |
+| `public/models/characters/teen-girl.glb` | Teen Girl (rigged) | Grab3D — https://grab3d.com/models/characters/teen-girl/ | CC0 1.0 | F10, modello «Ragazza in felpa» del creatore: felpa verde salvia, pantaloni cargo grigi, sneakers, zaino. 300k → 18k triangoli, texture 640 px WebP, meshopt + quantizzazione, animazioni rimosse, stesse 24 ossa (0,41 MB) |
 
 ### Valutati e non usati (F10, 24/12)
 

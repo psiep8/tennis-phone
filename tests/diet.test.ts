@@ -13,7 +13,7 @@ function walk(dir: string): string[] {
 
 test('assets diet S4: every GLB in public/models is used, meshopt-compressed and inside the weight budget', () => {
   const glbs = walk('public/models').filter((f) => f.endsWith('.glb'));
-  assert.ok(glbs.length >= 40 && glbs.length <= 60, `GLB files: ${glbs.length} (108 before the diet)`);
+  assert.ok(glbs.length >= 40 && glbs.length <= 65, `GLB files: ${glbs.length} (108 before the diet; F10 adds 3 real player models)`);
   const src =
     walk('src').filter((f) => f.endsWith('.ts') || f.endsWith('.html') || f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')).join('\n') +
     readFileSync('index.html', 'utf8');
