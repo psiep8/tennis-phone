@@ -45,7 +45,7 @@ Altre racchette CC BY 4.0 di qualità disponibili su Sketchfab (richiedono un ac
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
 | --- | --- | --- | --- | --- |
-| `public/models/umpire-chair/chair-mint.glb` | Tennis Umpire Chair | Mint — https://mint.gg/free-3d-models/tennis-umpire-chair | CC0 1.0 | Texture 1024 WebP, scalata a 2,35 m, messa a lato del palo rete. **In gioco** |
+| `public/models/umpire-chair/chair-mint.glb` | Tennis Umpire Chair | Mint — https://mint.gg/free-3d-models/tennis-umpire-chair | CC0 1.0 | Texture 1024 WebP, scalata a 2,35 m, messa a lato del palo rete. **In gioco** come sedia dell'Arena antica (tinta calda), del Club del giardino (verde naturale) e del Palazzetto (tinta grafite); `?sedia=mint` la forza in ogni stadio |
 | `public/models/umpire-chair/chair-3dassets.glb` | Umpire Chair (low poly) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-umpire-chair-0422214d | CC0 1.0 | Nessuna: alternativa leggera |
 
 ## Kit di partenza per stadi e pubblico (non ancora in gioco)
@@ -89,7 +89,7 @@ La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono
 ### Sedia arbitro
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
 | --- | --- | --- | --- | --- |
-| `public/models/umpire-chair/chair-sf.glb` | umpire chair | Batrish — https://sketchfab.com/3d-models/e5b3666377ad45f4b45bf18ec2874e76 | CC BY 4.0 | 536 triangoli, texture WebP; normalizzata a 2,48 m con i piedi a terra. In gioco con `?sedia=sketchfab` |
+| `public/models/umpire-chair/chair-sf.glb` | umpire chair | Batrish — https://sketchfab.com/3d-models/e5b3666377ad45f4b45bf18ec2874e76 | CC BY 4.0 | 536 triangoli, texture WebP; normalizzata a 2,48 m con i piedi a terra. **In gioco** come sedia del Grande catino (blu, con il piccolo tetto parasole); `?sedia=sketchfab` la forza in ogni stadio |
 
 ### Kit stadi, campi e pubblico
 | File nel progetto | Modello | Autore / fonte | Licenza | Note |

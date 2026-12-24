@@ -296,14 +296,22 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
 
 const loader = new GLTFLoader();
 
-/** Umpire chair from Sketchfab (CC BY 4.0, see assets/CREDITS.md). The net is built in code (src/render/net.ts). */
-export async function dressCourt(court: THREE.Group, base: string, chairFile = 'umpire-chair/chair-mint.glb'): Promise<void> {
+/**
+ * Umpire chair from Sketchfab (CC BY 4.0, see assets/CREDITS.md). `chairTint` multiplies the chair texture so
+ * every venue tints its chair (the choice of model and tint is in courtsideKit.ts, chairFor).
+ * The net is built in code (src/render/net.ts).
+ */
+export async function dressCourt(court: THREE.Group, base: string, chairFile = 'umpire-chair/chair-mint.glb', chairTint = 0xffffff): Promise<void> {
   const chairGltf = await loader.loadAsync(`${base}models/${chairFile}`).catch(() => null);
   if (chairGltf) {
     const o = chairGltf.scene;
+    const tint = new THREE.Color(chairTint);
     o.traverse((n) => {
       const m = n as THREE.Mesh;
-      if (m.isMesh) m.castShadow = true;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (chairTint !== 0xffffff && mat && mat.color) mat.color.multiply(tint);
     });
     o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(o);

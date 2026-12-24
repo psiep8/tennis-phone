@@ -22,6 +22,15 @@ export const CLAY: VenueSpec = {
     flags: [0xf1e5d2, 0xc4593e, 0x2e4a3a, 0xe0b23c],
     // Warm sunset crowd: terracotta, cream, olive and ochre shirts in the front rows.
     fans: [0xb5532f, 0xe8d8b8, 0x5f6b3a, 0xd39a3a],
+    // Courtside: warm-tinted green chair, terracotta bags with cream straps, cream judges with terracotta caps,
+    // stone benches instead of the park bench, cream umbrellas.
+    court: {
+      chair: 'mint',
+      chairTint: 0xffd9b8,
+      kit: { bag: 0xb5532f, bagDark: 0x7a3520, accent: 0xf1e5d2, towel: 0xf3e8d6, towelStripe: 0xb5532f, polo: 0xf1e5d2, trousers: 0x5a5140, cap: 0x8f4a34, skin: [0xe9bb92, 0xcf9569, 0x9a6544] },
+      bench: 'stone',
+      umbrella: 0xf0d8b8,
+    },
   },
   // Replay orbit over the low near end, outside the arcade and the trees.
   overview: { r: 58, y: 34, a: [-2.8, -2.3] },

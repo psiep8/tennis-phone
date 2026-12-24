@@ -15,6 +15,26 @@ export type Side = {
   upperRows?: number; // rows of the 2nd and 3rd tier when they differ from the first
 };
 
+export type CourtStyle = {
+  chair: 'mint' | 'sf'; // umpire chair: mint = green steel chair, sf = blue chair with a small sun roof
+  chairTint?: number; // colour multiplied on the chair texture (default white: unchanged)
+  kit: {
+    bag: number; // kit bag body
+    bagDark: number; // bag pocket and ends
+    accent: number; // bag straps and tag
+    towel: number; // towels
+    towelStripe: number; // towel stripe
+    polo: number; // line judges' polo shirt
+    trousers: number; // line judges' trousers
+    cap: number; // line judges' cap
+    skin: number[]; // line judges' skin tones
+  };
+  bench?: 'wood' | 'stone'; // courtside bench: park bench (default) or stone bench (Arena antica)
+  benchTint?: number; // colour multiplied on the wooden bench texture
+  umbrella?: number | null; // colour multiplied on the umbrella canopy; null = no umbrella (indoor)
+  camera2?: boolean; // second TV camera on the +z side
+};
+
 export type Style = {
   concrete: number; // terraces
   rail: number; // steel railings, handrails, seat beams and wall trim
@@ -32,6 +52,7 @@ export type Style = {
   crowdDim?: number; // crowd brightness 0..1: dark stands at night (default 1)
   flashes?: boolean; // camera flashes twinkle in the stands (indoor night)
   fans?: number[]; // 3-4 dress colours of the light 3D fans in the first rows (fans.ts)
+  court: CourtStyle; // courtside kit: chair, judges, bags, towels, benches, umbrellas, cameras (courtsideKit.ts)
 };
 
 export type VenueSpec = {

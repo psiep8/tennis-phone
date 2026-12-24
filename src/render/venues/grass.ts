@@ -23,6 +23,12 @@ export const GRASS: VenueSpec = {
     flags: [],
     // Composed crowd in light clothes: cream, light blue, sage and beige shirts in the front rows.
     fans: [0xe9e2d0, 0x8fb0c9, 0x9fae8c, 0xcbb99a],
+    // Courtside: the club's green chair and wooden bench, dark green bags with white straps,
+    // all-white judges with green caps, white umbrellas.
+    court: {
+      chair: 'mint',
+      kit: { bag: 0x1f5a38, bagDark: 0x17452b, accent: 0xf2f1e8, towel: 0xf8f6ef, towelStripe: 0x2c6a48, polo: 0xf8f6ef, trousers: 0xd8d2bf, cap: 0x2c6a48, skin: [0xf0cba8, 0xe9bb92, 0xcf9569] },
+    },
   },
   // Replay orbit over the low near corner, outside the hedges and the canopies: the club house, both
   // canopies and the open corners with their hedges are all in view.

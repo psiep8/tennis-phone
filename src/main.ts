@@ -21,6 +21,7 @@ import { venueFor } from './render/venues/index.ts';
 import { applyVenue } from './render/venue.ts';
 import { dressBackdrop } from './render/backdrop.ts';
 import { dressCourtside } from './render/courtside.ts';
+import { chairFor } from './render/courtsideKit.ts';
 import { createEffects } from './render/effects.ts';
 import {
   applyCamera,
@@ -87,8 +88,8 @@ const ballModel = {
   mint67: 'ball-mint67.glb', grab3d: 'ball-grab3d.glb', '3dassets': 'ball-3dassets.glb',
   'sf-tentrox': 'ball-sf-tentrox.glb', 'sf-cecile': 'ball-sf-cecile.glb', 'sf-simple': 'ball-sf-simple.glb', 'sf-arman': 'ball-sf-arman.glb',
 }[query.get('palla') ?? ''] ?? 'ball-sf-cecile.glb';
-// Umpire chair: Mint by default, the Sketchfab one with ?sedia=sketchfab.
-const chairFile = query.get('sedia') === 'sketchfab' ? 'umpire-chair/chair-sf.glb' : 'umpire-chair/chair-mint.glb';
+// Umpire chair: each venue has its own (courtsideKit.ts); ?sedia=sketchfab|mint forces a model.
+const chair = chairFor(surface, query.get('sedia'));
 // Each surface has its own venue (stands around the court, floodlights, scoreboard), from Sketchfab CC BY 4.0 models.
 // ?stadio=0 turns stands and spectators off.
 const stadiumOn = query.get('stadio') !== '0';
@@ -107,7 +108,7 @@ const [ballView, playerView, aiView, , venueView, natureView] = await Promise.al
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/player.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('racchetta'), 0x1b6fd1, 'sf-yanez') }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
-  dressCourt(court, base, chairFile),
+  dressCourt(court, base, chair.file, chair.tint),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined }),
   naturePromise,
   backdropPromise,
