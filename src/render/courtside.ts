@@ -5,7 +5,7 @@
 // (courtsideKit.ts: line judges, kit bags, towels). Repeated props are InstancedMesh: one draw call per part.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawAdPanel, panelMaterial } from './ads.ts';
 import { venueFor } from './venues/index.ts';
@@ -83,7 +83,7 @@ function protoParts(root: THREE.Group): { geo: THREE.BufferGeometry; mat: THREE.
   root.traverse((n) => {
     const m = n as THREE.Mesh;
     if (!m.isMesh) return;
-    const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    const geo = bakedGeometry(m.geometry, m.matrixWorld);
     geo.computeBoundingSphere();
     out.push({ geo, mat: m.material as THREE.Material });
   });
@@ -166,7 +166,7 @@ function addBoards(parent: THREE.Group, boards: At[], banners: [string, string][
 }
 
 export async function dressCourtside(court: THREE.Group, base: string, surface: SurfaceName): Promise<void> {
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   const load = (file: string) => loader.loadAsync(`${base}models/courtside/${file}.glb`).catch(() => null);
   const gltfs = await Promise.all(FILES.map((f) => load(f)));
   const byFile: Partial<Record<Prop, G>> = {};

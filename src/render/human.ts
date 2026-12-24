@@ -1,7 +1,7 @@
 // Realistic human character: a rigged GLB (Grab3D, CC0; see assets/CREDITS.md) driven by the pure poses.
 // Canonical frame: +x forward, +y up, +z right. The model itself faces +Z with its left side at +X.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.ts';
 import { ARM, BODY, type ArmPose, type LegPose, type Pose, type Vec3 } from './anim.ts';
 import { loadRacket } from './racket.ts';
 import { createRetargeter } from './retarget.ts';
@@ -64,7 +64,7 @@ function makeRacket(color: number): THREE.Group {
 }
 
 export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promise<Human> {
-  const gltf = await new GLTFLoader().loadAsync(opts.url);
+  const gltf = await gltfLoader().loadAsync(opts.url);
   const model = gltf.scene;
   model.updateMatrixWorld(true);
   // Retargeter first: it needs the model in its rest pose, not yet added to any parent.

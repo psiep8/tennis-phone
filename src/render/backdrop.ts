@@ -3,7 +3,7 @@
 // haze: clay at sunset, grass on a sunny day, indoor at night with the lit city outside the windows, cement at dusk
 // with the city skyline ring beyond the oval bowl. Nothing is placed closer than ~60 m to the court centre.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 
 type G = { scene: THREE.Group } | null;
@@ -165,8 +165,7 @@ function treeBelt(parent: THREE.Group, gltf: G, rnd: () => number, count: number
   });
   const src = meshes[0];
   if (!src) return;
-  const geo = src.geometry.clone();
-  geo.applyMatrix4(src.matrixWorld);
+  const geo = bakedGeometry(src.geometry, src.matrixWorld);
   geo.computeBoundingBox();
   const bb = geo.boundingBox!;
   const size = bb.getSize(new THREE.Vector3());
@@ -216,7 +215,7 @@ function addAt(parent: THREE.Group, o: THREE.Object3D | null, x: number, y: numb
 }
 
 export async function dressBackdrop(scene: THREE.Scene, base: string, surface: SurfaceName): Promise<void> {
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   const load = (file: string) => loader.loadAsync(`${base}models/backdrop/${file}`).catch(() => null);
   const group = new THREE.Group();
   group.name = 'backdrop';

@@ -1,6 +1,6 @@
 // Preview page for the captured movements: /mocap-preview.html?clip=forehand (&t=0 freezes a moment).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.ts';
 import { sampleClip, sampleStroke, withArms, clipSeconds, type ClipSet } from './mocapClips.ts';
 import { createRetargeter } from './retarget.ts';
 import { loadRacket } from './racket.ts';
@@ -19,7 +19,7 @@ const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 50
 
 const load = async (url: string): Promise<ClipSet> => (await fetch(url)).json() as Promise<ClipSet>;
 const sets = [await load('mocap/strokes.json'), await load('mocap/gait.json')];
-const gltf = await new GLTFLoader().loadAsync(`models/${q.get('model') ?? 'player'}.glb`);
+const gltf = await gltfLoader().loadAsync(`models/${q.get('model') ?? 'player'}.glb`);
 const model = gltf.scene;
 model.traverse((o) => (o.frustumCulled = false));
 const rig = createRetargeter(model);

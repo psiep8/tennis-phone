@@ -4,7 +4,7 @@
 // hall with closed roof, cube screen, LED ring and lit tunnel (Palazzetto notturno).
 // The bowl returns the spectator slots for the audience (stadium.ts).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { buildBowl, type Slot } from './bowl.ts';
 import { venueFor } from './venues/index.ts';
@@ -37,7 +37,7 @@ function placeTowers(court: THREE.Group, gltf: { scene: THREE.Group } | null, sp
   o.traverse((n) => {
     const m = n as THREE.Mesh;
     if (!m.isMesh) return;
-    const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    const g = bakedGeometry(m.geometry, m.matrixWorld);
     g.translate(-center.x, -box.min.y, -center.z);
     parts.push({ geo: g, mat: m.material as THREE.Material });
   });
@@ -89,7 +89,7 @@ function placeScoreboard(court: THREE.Group, gltf: { scene: THREE.Group } | null
 export async function dressVenue(court: THREE.Group, base: string, surface: SurfaceName): Promise<VenueView> {
   const spec = venueFor(surface);
   const lm = spec.landmarks;
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
   const [scoreboard, tower] = await Promise.all([
     lm.includes('scoreboard') ? load(SCOREBOARD_FILE) : Promise.resolve(null),

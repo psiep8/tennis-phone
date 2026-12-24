@@ -6,7 +6,8 @@
 // - drawMarkings() from court.ts adds mowing stripes, raked clay streaks, worn baseline patches and the lines.
 // Small 3D clay crumbs (flat-shaded pebbles) add relief to the clay near the camera.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.ts';
 import { COURT } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawMarkings } from './court.ts';
@@ -100,7 +101,7 @@ function addMarkings(court: THREE.Group, added: THREE.Mesh[], surface: 'clay' | 
 }
 
 async function dressClay(court: THREE.Group, base: string): Promise<NatureView> {
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   const clay = await loadGround(loader, base, 'ground-clay.glb');
   if (!clay) return { dispose() {}, setTufts() {} };
   hideDrawnGround(court);
@@ -195,7 +196,7 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
 }
 
 async function dressGrass(court: THREE.Group, base: string): Promise<NatureView> {
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   const [lawn, tuftsGltf] = await Promise.all([
     loadGround(loader, base, 'ground-lawn.glb'),
     loader.loadAsync(`${base}models/nature/grass-tufts.glb`).catch(() => null),
@@ -272,8 +273,9 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         const side = rnd() < 0.5 ? 1 : -1;
         return [side * (HALF_L + 0.12 + rnd() * (WORLD_W / 2 - HALF_L - 0.2)), (rnd() * 2 - 1) * (WORLD_D / 2 - 0.05)];
       };
-      // 1) Court: short fine mown blades all over (2-4 cm, dense), thinner in the worn zones.
-      for (let i = 0; i < 12000; i++) {
+      // 1) Court: short fine mown blades all over (2-4 cm), thinner in the worn zones. Diet S4: fewer tufts
+      // (each one costs 16 triangles), the photo lawn carries the rest of the green.
+      for (let i = 0; i < 3000; i++) {
         const x = (rnd() * 2 - 1) * (HALF_L + 0.5);
         const z = (rnd() * 2 - 1) * (HALF_D + 0.5);
         if (wornAt(x, z) && rnd() < 0.82) continue;
@@ -281,7 +283,7 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.32 + rnd() * 0.16) });
       }
       // 2) Along the lines (sidelines, baselines, service lines): slightly ragged edges where the mower leaves blades.
-      for (let i = 0; i < 1600; i++) {
+      for (let i = 0; i < 600; i++) {
         const pick = rnd();
         let x: number;
         let z: number;
@@ -301,13 +303,13 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
         lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.32 + rnd() * 0.16) });
       }
       // 3) Surround: fuller, slightly taller tufts.
-      for (let i = 0; i < 4200; i++) {
+      for (let i = 0; i < 1500; i++) {
         const [x, z] = ring();
         const w = 0.16 + rnd() * 0.18;
         lists[pickKind()]!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.42 + rnd() * 0.24) });
       }
       // 4) Surround: tall long blades (rougher grass outside the court).
-      for (let i = 0; i < 800; i++) {
+      for (let i = 0; i < 500; i++) {
         const [x, z] = ring();
         const w = 0.24 + rnd() * 0.22;
         lists.d!.push({ x, z, yaw: rnd() * Math.PI * 2, w, h: w * (0.6 + rnd() * 0.3) });

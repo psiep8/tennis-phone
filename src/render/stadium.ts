@@ -3,11 +3,13 @@
 // people by restore50 (CC BY 4.0, Bonku "Body Scans" collection) with their real clothes and skin colours:
 // old man with a cane, seated gentleman, man in a denim jacket, man in a checkered suit, man on the phone,
 // two men together, and so on. Also the umpire figure.
+// Diet S4: the two animated scans stay cloned skinned figures; the 13 photo-scanned kinds are one InstancedMesh
+// per kind (13 draw calls instead of 47 mesh clones) and their GLB files are decimated.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { QualityTier } from './quality.ts';
-import { ATLAS, createCrowd } from './crowd.ts';
+import { bakedGeometry, gltfLoader } from './gltf.ts';
+import { ATLAS, createCrowd, cheerDelay, cheerJump, type Spectators } from './crowd.ts';
 import { createFans, pickFanSlots } from './fans.ts';
 import type { Slot } from './stands.ts';
 
@@ -51,7 +53,7 @@ const STATIC: Record<StaticKind, { file: string; h: number; drop: number }> = {
   hands: { file: 'models/people/hands.glb', h: 1.82, drop: 0 }, // two men standing together
 };
 
-/** Spectator mix per venue (52 people): mostly adults, old people, seated gentlemen, mothers with a child and couples. */
+/** Spectator mix per venue (72 people): mostly adults, old people, seated gentlemen, mothers with a child and couples. */
 const PLAN: Kind[] = [
   ...Array<Kind>(4).fill('sophia'),
   ...Array<Kind>(3).fill('nathan'),
@@ -137,6 +139,18 @@ function tintClone(person: THREE.Object3D, rnd: () => number, dim = 1): void {
   });
 }
 
+/** One instanced photo-scanned kind: the shared mesh plus where each of its people sits, faces and starts. */
+type Kind3D = {
+  mesh: THREE.InstancedMesh;
+  start: number; // index of its first person in the audience order
+  n: number;
+  x: Float32Array;
+  y: Float32Array;
+  z: Float32Array;
+  yaw: Float32Array;
+  lift: Float32Array; // cheer lift written into the instance matrices
+};
+
 export async function dressAudience(
   court: THREE.Group,
   base: string,
@@ -145,7 +159,7 @@ export async function dressAudience(
   look: { dim?: number; flashes?: boolean; colors?: number[]; bench?: boolean } = {},
 ): Promise<StadiumView> {
   const dim = look.dim ?? 1;
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   const load = (file: string) => loader.loadAsync(`${base}${file}`).catch(() => null);
   const staticIds = Object.keys(STATIC) as StaticKind[];
   const texLoader = new THREE.TextureLoader();
@@ -164,7 +178,9 @@ export async function dressAudience(
   const real = new THREE.Group(); // all real spectators: hidden on the low tier in favour of the cards
   real.name = 'audience-real';
   court.add(real);
-  const people: THREE.Object3D[] = [];
+  const clones: { obj: THREE.Object3D; index: number; baseY: number }[] = []; // animated scans, one clone each
+  const kinds: Kind3D[] = []; // static scans, one InstancedMesh per kind
+  let nextIndex = 0; // audience order: sophia, nathan, then the static kinds in STATIC order
   const rnd = seeded(4411 + slots.length * 17);
   const v3 = new THREE.Vector3();
 
@@ -209,12 +225,12 @@ export async function dressAudience(
       const person = cloneSkinned(raw);
       person.scale.setScalar(kSp);
       person.position.set(slot.x, slot.y - feetDrop, slot.z);
-      person.userData.baseY = slot.y - feetDrop; // used by the cheer jump
+      const baseY = slot.y - feetDrop; // used by the cheer jump
       person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
       tintClone(person, rnd, dim);
       setShadows(person, false, false);
       real.add(person);
-      people.push(person);
+      clones.push({ obj: person, index: nextIndex++, baseY });
       if (clip) {
         if (animated) {
           const mixer = new THREE.AnimationMixer(person);
@@ -236,36 +252,92 @@ export async function dressAudience(
   skinned(sophiaGltf, 1.66, byKind.sophia, true);
   skinned(nathanGltf, 1.78, byKind.nathan, false);
 
-  // ---- Static photo scans (normalised to 1.9 m tall, facing +z): plain clones, one draw call per mesh ----
-  const staticClone = (gltf: { scene: THREE.Group } | null, height: number, drop: number, list: Slot[]): void => {
+  // ---- Static photo scans: one InstancedMesh per kind, geometry baked with its scale and centred on the feet ----
+  const staticKind = (gltf: { scene: THREE.Group } | null, height: number, drop: number, id: StaticKind, list: Slot[]): void => {
     if (!gltf || list.length === 0) return;
     const raw = gltf.scene;
     raw.updateMatrixWorld(true);
+    let found: THREE.Mesh | null = null;
+    raw.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (!found && m.isMesh) found = m;
+    });
+    if (!found) return;
+    const src: THREE.Mesh = found;
+    // Inner node transforms of the scan baked into float positions (the raw root is at identity).
+    const geo = bakedGeometry(src.geometry, src.matrixWorld);
+    geo.computeBoundingBox();
     // Scale to the target height and keep the feet on the slot (seated scans sink by `drop` so they sit on the row).
-    const box = new THREE.Box3().setFromObject(raw);
+    const box = geo.boundingBox!;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const k = height / Math.max(0.01, size.y);
-    const wrap = new THREE.Group();
-    wrap.add(raw);
-    raw.position.set(-center.x, -box.min.y, -center.z);
-    wrap.scale.setScalar(k);
-    wrap.updateMatrixWorld(true);
-    for (const slot of list) {
-      const person = wrap.clone(true);
-      person.position.set(slot.x, slot.y - drop, slot.z);
-      person.userData.baseY = slot.y - drop; // used by the cheer jump
-      person.rotation.y = slot.face + (rnd() - 0.5) * 0.4;
-      tintClone(person, rnd, dim);
-      setShadows(person, false, false);
-      real.add(person);
-      people.push(person);
+    geo.translate(-center.x, -box.min.y, -center.z);
+    geo.scale(k, k, k);
+    const im = new THREE.InstancedMesh(geo, src.material as THREE.Material, list.length);
+    im.name = `audience-scan-${id}`;
+    im.castShadow = false;
+    im.receiveShadow = false;
+    const X = new Float32Array(list.length), Y = new Float32Array(list.length), Z = new Float32Array(list.length);
+    const W = new Float32Array(list.length), L = new Float32Array(list.length);
+    const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
+    const M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
+    const start = nextIndex;
+    for (let i = 0; i < list.length; i++) {
+      const slot = list[i]!;
+      X[i] = slot.x;
+      Y[i] = slot.y - drop;
+      Z[i] = slot.z;
+      W[i] = slot.face + (rnd() - 0.5) * 0.4;
+      Q.setFromAxisAngle(UP, W[i]!);
+      M.compose(P.set(X[i]!, Y[i]!, Z[i]!), Q, S);
+      im.setMatrixAt(i, M);
+      // Same slight brightness/tint variation the cloned scans had, now as per-instance colour.
+      const t = 0.92 + rnd() * 0.14;
+      im.setColorAt(i, C.setRGB(t * (0.98 + rnd() * 0.04) * dim, t * (0.95 + rnd() * 0.07) * dim, t * (0.92 + rnd() * 0.1) * dim));
+      nextIndex++;
     }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere(); // over all the instances, before the tier trims `count`
+    real.add(im);
+    kinds.push({ mesh: im, start, n: list.length, x: X, y: Y, z: Z, yaw: W, lift: L });
   };
   staticIds.forEach((id, i) => {
     const s = STATIC[id];
-    staticClone(staticGltfs[i] ?? null, s.h, s.drop, byKind[id]);
+    staticKind(staticGltfs[i] ?? null, s.h, s.drop, id, byKind[id]);
   });
+
+  // ---- The real spectators seen by the quality tiers and the cheer ----
+  const spectators: Spectators = {
+    count: nextIndex,
+    setVisible(max) {
+      for (const c of clones) c.obj.visible = c.index < max;
+      for (const k of kinds) {
+        const shown = Math.max(0, Math.min(k.n, max - k.start));
+        k.mesh.count = shown;
+        k.mesh.visible = shown > 0;
+      }
+    },
+    setCheer(t, amp) {
+      for (const c of clones) c.obj.position.y = c.baseY + (t < 0 ? 0 : cheerJump(t - cheerDelay(c.index, 13)) * amp);
+      const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
+      const M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+      for (const k of kinds) {
+        let dirty = false;
+        for (let i = 0; i < k.n; i++) {
+          const lift = t < 0 ? 0 : cheerJump(t - cheerDelay(k.start + i, 13)) * amp;
+          if (lift === k.lift[i]) continue;
+          k.lift[i] = lift;
+          Q.setFromAxisAngle(UP, k.yaw[i]!);
+          M.compose(P.set(k.x[i]!, k.y[i]! + lift, k.z[i]!), Q, S);
+          k.mesh.setMatrixAt(i, M);
+          dirty = true;
+        }
+        if (dirty) k.mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+  };
 
   // ---- Umpire figure standing beside the umpire chair (chair centre is at z = 7.9). ----
   if (umpireGltf) {
@@ -289,7 +361,7 @@ export async function dressAudience(
   if (fans) real.add(fans.group);
 
   // ---- Low tier card crowd + cheer reaction (the umpire stays a real figure in every tier) ----
-  const crowd = createCrowd(real, people, slots, rnd, tier, atlas, look);
+  const crowd = createCrowd(real, spectators, slots, rnd, tier, atlas, look);
   court.add(crowd.mesh);
   if (crowd.flashes) court.add(crowd.flashes);
 

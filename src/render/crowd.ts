@@ -16,11 +16,25 @@ export const ATLAS = { file: 'models/crowd/atlas.webp', cols: 4, rows: 3, cells:
 /** Card size in metres: the seated scans are 1.36 m tall with feet 0.44 m below the seat step (hidden by the riser). */
 export const CARD = { w: 0.8, h: 1.36, drop: 0.44 };
 
+/** True 3D spectators (cloned animated scans and instanced photo scans) driven by the quality tier and the cheer. */
+export type Spectators = {
+  count: number;
+  /** Show only the first `max` people; the others are hidden. */
+  setVisible(max: number): void;
+  /** t < 0: everyone back on their seat; else lift each person by the cheer jump at time t (seconds). */
+  setCheer(t: number, amp: number): void;
+};
+
 /** Height of a jump `t` seconds after the person started cheering (0 before and after). */
 export function cheerJump(t: number): number {
   if (t <= 0 || t >= CHEER_DUR) return 0;
   const u = t / CHEER_DUR;
   return Math.abs(Math.sin(u * Math.PI * 2.2)) * (1 - u) * CHEER_AMP;
+}
+
+/** Start delay of spectator `i` inside a cheer (s), spread over CHEER_DELAY. */
+export function cheerDelay(i: number, mod: number): number {
+  return (((i * 37) % mod) / mod) * CHEER_DELAY;
 }
 
 function cardTexture(): THREE.CanvasTexture {
@@ -91,7 +105,7 @@ function flashTexture(): THREE.CanvasTexture {
 
 export function createCrowd(
   real: THREE.Group,
-  people: THREE.Object3D[],
+  people: Spectators,
   slots: Slot[],
   rnd: () => number,
   tier: QualityTier,
@@ -171,11 +185,10 @@ export function createCrowd(
   cards.receiveShadow = false;
   cards.name = 'audience-cards';
 
-  const delayOf = (i: number, mod: number): number => (((i * 37) % mod) / mod) * CHEER_DELAY;
   const writeCards = (cheerT: number, amp: number): void => {
     for (let i = 0; i < n; i++) {
       const b = base[i]!;
-      const jump = cheerT < 0 ? 0 : cheerJump(cheerT - delayOf(i, 17)) * amp;
+      const jump = cheerT < 0 ? 0 : cheerJump(cheerT - cheerDelay(i, 17)) * amp;
       P.set(b.x, b.y + jump, b.z);
       Q.setFromAxisAngle(Y, b.face);
       S.set(b.k, b.k, b.k);
@@ -268,8 +281,7 @@ export function createCrowd(
     cards.count = Math.min(n, QUALITY[t].crowdCount);
     cards.visible = cards.count > 0;
     real.visible = QUALITY[t].realCrowd > 0;
-    const max = QUALITY[t].realCrowd;
-    for (let i = 0; i < people.length; i++) people[i]!.visible = i < max;
+    people.setVisible(QUALITY[t].realCrowd);
   };
   applyTier(tier);
 
@@ -288,18 +300,10 @@ export function createCrowd(
       stepFlashes(dt);
       if (cheerT < 0) return;
       cheerT += dt;
-      if (real.visible) {
-        for (let i = 0; i < people.length; i++) {
-          const p = people[i]!;
-          if (p.visible) p.position.y = (p.userData.baseY as number) + cheerJump(cheerT - delayOf(i, 13)) * amp;
-        }
-      }
+      if (real.visible) people.setCheer(cheerT, amp);
       if (cards.visible) writeCards(cheerT, amp);
       if (cheerT >= CHEER_DELAY + CHEER_DUR) {
-        for (let i = 0; i < people.length; i++) {
-          const p = people[i]!;
-          p.position.y = p.userData.baseY as number;
-        }
+        people.setCheer(-1, 0);
         if (cards.visible) writeCards(-1, 0);
         cheerT = -1;
       }

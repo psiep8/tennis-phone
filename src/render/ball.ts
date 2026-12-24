@@ -1,7 +1,7 @@
 // Ball mesh: imported high-detail tennis ball (CC0, see assets/CREDITS.md) plus a blob shadow that is always visible.
 // Falls back to the procedural felt ball if the model file cannot be loaded.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.ts';
 import { BALL_RADIUS } from '../sim/ball.ts';
 import { RENDER } from '../config.ts';
 
@@ -42,7 +42,7 @@ function proceduralBall(): THREE.Mesh {
 
 /** Loads the GLB ball, centres it on its own box and scales it to the visual radius. */
 async function modelBall(url: string): Promise<THREE.Group> {
-  const gltf = await new GLTFLoader().loadAsync(url);
+  const gltf = await gltfLoader().loadAsync(url);
   const o = gltf.scene;
   o.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(o);

@@ -89,13 +89,13 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, c
 
 /** Torso, shoulders and hips; origin at the hips, dress colour from the instance colour. */
 function torsoGeo(): THREE.BufferGeometry {
-  const body = new THREE.CylinderGeometry(0.195, 0.15, 0.5, 7);
+  const body = new THREE.CylinderGeometry(0.195, 0.15, 0.5, 6, 1, true); // open tube: caps sit inside shoulders and hips
   body.scale(1, 1, 0.62);
   body.translate(0, 0.27, 0);
-  const shoulders = new THREE.SphereGeometry(0.2, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  const shoulders = new THREE.SphereGeometry(0.2, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.5);
   shoulders.scale(1, 0.55, 0.62);
   shoulders.translate(0, 0.5, 0);
-  const hips = new THREE.SphereGeometry(0.17, 7, 4);
+  const hips = new THREE.SphereGeometry(0.17, 6, 2);
   hips.scale(1, 0.55, 0.8);
   hips.translate(0, 0.02, 0);
   return merge([colored(body, 0xffffff), colored(shoulders, 0xffffff), colored(hips, 0xffffff)]);
@@ -103,14 +103,14 @@ function torsoGeo(): THREE.BufferGeometry {
 
 /** Neck, head and hair; origin at the neck base so the head turns around it. Skin from the instance colour. */
 function headGeo(): THREE.BufferGeometry {
-  const neck = new THREE.CylinderGeometry(0.055, 0.062, 0.1, 6);
+  const neck = new THREE.CylinderGeometry(0.055, 0.062, 0.1, 6, 1, true);
   neck.translate(0, 0.04, 0);
-  const skull = new THREE.SphereGeometry(0.105, 8, 6);
+  const skull = new THREE.SphereGeometry(0.105, 6, 3);
   skull.scale(0.92, 1.08, 1);
   skull.translate(0, 0.165, 0.005);
-  const hair = new THREE.SphereGeometry(0.111, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  const hair = new THREE.SphereGeometry(0.112, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.45); // cap above the face
   hair.scale(0.95, 1.02, 1.02);
-  hair.translate(0, 0.17, -0.008);
+  hair.translate(0, 0.172, -0.012);
   return merge([colored(neck, 0xffffff), colored(skull, 0xffffff), colored(hair, 0x2a211b)]);
 }
 
@@ -118,15 +118,12 @@ function headGeo(): THREE.BufferGeometry {
 function armsGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
-    const arm = new THREE.CylinderGeometry(0.058, 0.045, 0.5, 6);
+    const arm = new THREE.CylinderGeometry(0.058, 0.045, 0.5, 4, 1, true);
     arm.translate(0, -0.25, 0);
     arm.rotateZ(-s * 0.2); // hands come inward toward the lap
     arm.translate(s * 0.2, 0, 0);
     parts.push(colored(arm, 0xffffff));
-    const hand = new THREE.SphereGeometry(0.05, 6, 4);
-    hand.scale(0.8, 1.2, 0.95);
-    hand.translate(s * 0.098, -0.525, 0.005);
-    parts.push(colored(hand, 0xffffff));
+    // Diet S4: no separate hand meshes (16 triangles per fan less); the sleeve end is the hand.
   }
   return merge(parts);
 }
@@ -146,7 +143,7 @@ function legsSeatGeo(): THREE.BufferGeometry {
 function legsStandGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
-    const leg = new THREE.CylinderGeometry(0.088, 0.062, 0.81, 6);
+    const leg = new THREE.CylinderGeometry(0.088, 0.062, 0.81, 5, 1, true);
     leg.scale(1, 1, 1.1);
     leg.translate(s * 0.09, -0.405, 0.02);
     parts.push(colored(leg, 0xffffff));

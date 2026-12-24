@@ -158,11 +158,12 @@ test('replay venue camera: default orbit for small bowls, wider orbit from the v
   assert.ok(cam.position.y > 25, 'overview above the roof');
 });
 
-test('molded seat: real seat size, raised on the step, smooth indexed shell with thickness', () => {
+test('molded seat: real seat size, raised on the step, light indexed shell', () => {
   const g = seatGeometry();
   assert.ok(g.index && g.index.count > 0, 'indexed geometry');
   const tris = g.index.count / 3;
-  assert.ok(tris >= 100 && tris <= 200, `triangles per seat (${tris}) stay in budget`);
+  // Diet S4: 7,524 seats in the big bowl: 8 triangles each (3 profile rows x 3 columns) keep the bowl at 60k.
+  assert.ok(tris >= 6 && tris <= 8, `triangles per seat (${tris}) stay in budget`);
   g.computeBoundingBox();
   const b = g.boundingBox!;
   assert.ok(b.max.x - b.min.x > 0.4 && b.max.x - b.min.x < 0.5, 'seat width ~0.46 m');

@@ -1,7 +1,7 @@
 // Imported racket models (see assets/CREDITS.md). Every file is normalised offline:
 // butt at y = 0, length 0.685 m, width along X, string bed facing +/-Z.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.ts';
 
 export type RacketModel = { id: string; name: string; file: string };
 export const RACKETS: RacketModel[] = [
@@ -25,7 +25,7 @@ const GRIP = 0.08; // the palm grips 8 cm above the butt, so the head centre lan
 
 /** Loads a normalised racket and moves it into the pose convention: origin in the palm, +Y along the shaft. */
 export async function loadRacket(url: string): Promise<THREE.Group> {
-  const gltf = await new GLTFLoader().loadAsync(url);
+  const gltf = await gltfLoader().loadAsync(url);
   const inner = gltf.scene;
   inner.traverse((o) => {
     const m = o as THREE.Mesh;

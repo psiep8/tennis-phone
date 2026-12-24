@@ -1,7 +1,7 @@
 // Court floor drawn into one texture, at exact ITF sizes, in four surfaces: outdoor cement (hard),
 // clay, grass and indoor cement. Also holds the procedural net and the imported net/chair (see assets/CREDITS.md).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.ts';
 import { COURT } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { createNet, type NetView } from './net.ts';
@@ -294,7 +294,7 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
   return { group, net };
 }
 
-const loader = new GLTFLoader();
+const loader = gltfLoader();
 
 /**
  * Umpire chair from Sketchfab (CC BY 4.0, see assets/CREDITS.md). `chairTint` multiplies the chair texture so

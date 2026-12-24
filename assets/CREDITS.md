@@ -2,6 +2,8 @@
 
 Tutti gli asset elencati qui sono rilasciati con licenza **CC0 1.0** (pubblico dominio) tranne quelli marcati **CC BY**: per quelli la licenza richiede di citare autore e fonte (basta questa pagina). I modelli Mint sono generati con AI e pubblicati come CC0 da Mint. I crediti sono riportati anche per gli asset CC0, per trasparenza.
 
+Tutti i modelli qui sotto sono stati ricompressi nella dieta S4 (24/12): meshopt + quantizzazione (gltfpack), texture WebP 512–1024 px, mesh decimate (i triangoli indicati nelle note sono quelli dei file originali; dopo la dieta i GLB in `public/models` pesano in tutto 8,9 MB). I file non più caricati dal gioco sono stati tolti dalle tabelle; le sezioni storiche più sotto ricordano ancora qualche file poi rimosso (`pieces/`, `net/`, `stands/`, `arena/`).
+
 ## Personaggi
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
@@ -29,39 +31,21 @@ Tutte le racchette giocabili sono state normalizzate fuori dal gioco (impugnatur
 | `public/models/rackets/racket-vinish.glb` | Tennis Racket (nera/lime) | vinish.dev — https://vinish.dev/free-3d-models/tennis-and-racket-sports | **CC BY 4.0** — "Tennis Racket" by vinish.dev | 2.594 triangoli. `?racchetta=vinish` |
 | `public/models/rackets/racket-3dassets.glb` | Tennis Racket (low poly) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-tennis-racket-ba639ca5 | CC0 1.0 | 520 triangoli. Ruotata di 180° e riposizionata (era con la testa in basso e spostata). `?racchetta=3dassets` |
 | `public/models/rackets/racket-polypizza.glb` | Tennis racket (arancione) | Poly by Google, via Poly Pizza — https://poly.pizza/m/72XCHXgHlg7 | **CC BY 3.0** — "Tennis racket" by Poly by Google | 3.136 triangoli. `?racchetta=polypizza` |
-| `public/models/rackets/racket-vinish-set.glb` | Tennis Racket and Balls | vinish.dev — https://vinish.dev/free-3d-models/sports (file: https://models.vinish.dev/sports/tennis-set.glb) | **CC BY 4.0** — "Tennis Racket and Balls" by vinish.dev | 14.267 triangoli, racchetta + 2 palline: extra, non usata in partita |
-| `public/models/rackets/racket-in-cover-3dassets.glb` | Tennis racket in cover (custodia) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-tennis-racket-in-cover-1cc8a05c | CC0 1.0 | 644 triangoli: extra, non usata in partita |
 
 Altre racchette CC BY 4.0 di qualità disponibili su Sketchfab (richiedono un account Sketchfab per il download, non incluse): "Tennis Racket" di olifta.animator (74,9k triangoli), "Tennis Racket" di rhcreations (4,6k), "Tennis racket" di noxygrimm (18,5k), "Tennis Racket & Ball" di gozdemrl (8,7k). Vedi `docs/STADI-E-REPLAY.md`.
-
-## Rete
-
-| File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
-| --- | --- | --- | --- | --- |
-| `public/models/net/net-3dassets.glb` | Tennis Net and Posts (12,8 m) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-tennis-net-and-posts-9d48dd1c | CC0 1.0 | Scalata a 12,8 m e ruotata lungo l'asse z; **in gioco** al posto della rete procedurale |
-| `public/models/net/net-mint.glb` | Tennis Net (sezione 1,9 m) | Mint — https://mint.gg/free-3d-models/tennis-net | CC0 1.0 | Texture 1024 WebP; solo archivio (sezione, non copre tutto il campo) |
 
 ## Sedia arbitro
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Modifiche fatte |
 | --- | --- | --- | --- | --- |
 | `public/models/umpire-chair/chair-mint.glb` | Tennis Umpire Chair | Mint — https://mint.gg/free-3d-models/tennis-umpire-chair | CC0 1.0 | Texture 1024 WebP, scalata a 2,35 m, messa a lato del palo rete. **In gioco** come sedia dell'Arena antica (tinta calda), del Club del giardino (verde naturale) e del Palazzetto (tinta grafite); `?sedia=mint` la forza in ogni stadio |
-| `public/models/umpire-chair/chair-3dassets.glb` | Umpire Chair (low poly) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-umpire-chair-0422214d | CC0 1.0 | Nessuna: alternativa leggera |
 
 ## Kit di partenza per stadi e pubblico (non ancora in gioco)
 
 | File nel progetto | Modello | Autore / fonte | Licenza | Note |
 | --- | --- | --- | --- | --- |
-| `public/models/stadium/stadium-mint.glb` | Tennis Stadium Court | Mint — https://mint.gg/free-3d-models/tennis-stadium-court | CC0 1.0 | 18.892 triangoli, arena quadrata con tribune |
-| `public/models/stadium/bleacher-3dassets.glb` | Spectator Bleacher | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-spectator-bleacher-42aff381 | CC0 1.0 | 288 triangoli |
-| `public/models/stadium/club-3dassets.glb` | Club Courts and Terrace (scena completa) | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-club-courts-and-t-578520e8-starter-scene | CC0 1.0 | 145 mesh: campo, rete, pali, panchine, tabellone, club house |
-| `public/models/stadium/bench-3dassets.glb` | Courtside Bench | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-courtside-bench-a9260a2e | CC0 1.0 | 144 triangoli |
 | `public/models/stadium/scoreboard-3dassets.glb` | Court Scoreboard | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-court-scoreboard-b636b534 | CC0 1.0 | 156 triangoli. **In gioco**: tabellone segnapunti alto 3 m, su un palo dietro la tribuna di fondo (outdoor) o sulla parete di fondo della sala (indoor), rivolto verso il campo |
-| `public/models/stadium/floodlight-3dassets.glb` | Floodlight Mast | 3dassets.dev — https://3dassets.dev/assets/tennis-club-and-courts-floodlight-mast-a6940231 | CC0 1.0 | 188 triangoli |
-| `public/models/stadium/stand-vinish-standing-terrace.glb` | Standing Terrace | vinish.dev — https://vinish.dev/free-3d-models/stadiums-and-arenas | **CC BY 4.0** — "Standing Terrace" by vinish.dev | 10.295 triangoli, 30 × 5,2 × 8,5 m |
-| `public/models/stadium/stand-vinish-covered-grandstand.glb` | Covered Grandstand | vinish.dev — https://vinish.dev/free-3d-models/stadiums-and-arenas | **CC BY 4.0** — "Covered Grandstand" by vinish.dev | 3.453 triangoli, 62 × 22,9 × 19 m |
 | `public/models/stadium/stand-vinish-stadium-floodlight-tower.glb` | Stadium Floodlight Tower | vinish.dev — https://vinish.dev/free-3d-models/stadiums-and-arenas | **CC BY 4.0** — "Stadium Floodlight Tower" by vinish.dev | 7.329 triangoli, 45,8 m. **In gioco**: 4 torri faro alte 27 m agli angoli dello stadio, lampade rivolte al campo, disegnate a istanza (solo outdoor; in indoor la sala ha le strisce di luce sul soffitto) |
-| `public/models/stadium/stand-vinish-football-stadium.glb` | Football Stadium | vinish.dev — https://vinish.dev/free-3d-models/stadiums-and-arenas | **CC BY 4.0** — "Football Stadium" by vinish.dev | 53.960 triangoli, 182 × 29,5 × 144 m |
 
 ## Sketchfab (scaricati con il token dell'utente, tutti CC BY 4.0)
 
@@ -94,19 +78,11 @@ La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono
 ### Kit stadi, campi e pubblico
 | File nel progetto | Modello | Autore / fonte | Licenza | Note |
 | --- | --- | --- | --- | --- |
-| `public/models/stadium/stadium-sf-lowpoly.glb` | Lowpoly Tennis Stadium | AWBMECREATIONS — https://sketchfab.com/3d-models/99671e1efa124ad188e7d51440c45500 | CC BY 4.0 | 10.482 triangoli, stadio completo 248 × 204 × 71 unità |
-| `public/models/stadium/seats-sf-arena.glb` | Low poly stadium/sports arena seats | anDDDres — https://sketchfab.com/3d-models/6bbe4c85d2a4489dbe5918831be5d886 | CC BY 4.0 | 3.876 triangoli, modulo di fila di seggiolini (7 posti, guscio colorato). **In gioco** a istanza (InstancedMesh): 3 file per lato su entrambi i lati nel cemento outdoor (6 moduli per fila) e 3 file davanti alla tribuna di legno sull'erba (5 moduli), scala reale (fila 3,2 m), gusci in 4 colori: cemento rosso originale 50% + blu, arancione, verde acqua; erba verde, crema, arancione, verde acqua (niente rosso, così le due venue restano diverse) |
 | ~~`spectator-sf-girl.glb`~~ | Spectator Girl Free | Ilya.Anchouz.Danilov — https://sketchfab.com/3d-models/6882f8b3a9f74180bbb3575c0949898e | CC BY 4.0 | **Rimossa** (22/12): sostituita da persone realistiche, vedi sotto |
 | `public/models/people/sophia.glb` | Sophia Animated 003 - Animated 3D Woman | Renderpeople — https://sketchfab.com/3d-models/dc448c3be0e74f96a55fb475a13433cf | CC BY 4.0 | 16.475 → 14.485 triangoli, texture 1024 WebP, 1 animazione (idle). **In gioco**: 12 spettatrici realistiche animate sulle tribune, alte 1,66 m |
 | `public/models/people/nathan.glb` | Nathan Animated 003 - Walking 3D Man | Renderpeople — https://sketchfab.com/3d-models/143a2b1ea5eb4385ae90a73657aca3bc | CC BY 4.0 | 21.506 → 19.458 triangoli, texture 1024 WebP. **In gioco**: 8 spettatori realistici, ognuno congelato in un punto diverso del ciclo di cammino (pose diverse), alti 1,78 m |
 | ~~`public/models/people/crowd.glb`~~ | Low Detail Animated Crowd | Shahriar Shahrabi — https://sketchfab.com/3d-models/4fe76fdec12d456f9b0db06b45cc53d6 | CC BY 4.0 | **Rimossa** (22/12, terzo blocco): il pubblico è fatto solo di persone realistiche, vedi sotto |
 | `public/models/crowd/atlas.webp` | Atlante foto del pubblico (fatto da noi, 23/12) | ricavato dalle scansioni restore50 già elencate (`people/seated.glb`, `windowpane.glb`, `phone.glb`, `leather.glb`) — https://sketchfab.com/restore50 | CC BY 4.0 | 1024×960, 12 celle 256×320 (4 persone sedute × 3 angoli: −23°, 0°, +23°), sfondo trasparente; disegnato con three.js e impaginato con sharp. **In gioco**: cartoncini del pubblico (`src/render/crowd.ts`), una chiamata di disegno per tutto il pubblico |
-| `public/models/stadium/court-sf-yanez.glb` | Tennis Court (Animation) | Yanez Designs — https://sketchfab.com/3d-models/fab5950b1b6f441da6a73c314f0cd04e | CC BY 4.0 | 39.116 triangoli, 1 animazione, 1,4 MB |
-| `public/models/stadium/court-sf-rs.glb` | Tennis Court 🎾 | RS — https://sketchfab.com/3d-models/02fae7583fb447a484ee5b7c76bef0e6 | CC BY 4.0 | 22.922 triangoli, 1,9 MB |
-| `public/models/stadium/court-sf-clay.glb` | Red clay tennis court | giovax1 — https://sketchfab.com/3d-models/c629d27c111d477f95a56cc41b93c477 | CC BY 4.0 | 77.676 triangoli, 4,7 MB, campo in terra rossa |
-| `public/models/stadium/court-sf-konstantin.glb` | Tennis court | Konstantin — https://sketchfab.com/3d-models/5b03a0fe8c324f35816523b8ac35eae4 | CC BY 4.0 | 2.550 triangoli |
-| `public/models/stadium/court-sf-spark.glb` | Tennis Court | Spark Games — https://sketchfab.com/3d-models/58a30dc8f68843fb9b42e644e040919d | CC BY 4.0 | 1.098 triangoli |
-| `public/models/stadium/court-sf-rohit.glb` | Tennis Court | rohitmalakar — https://sketchfab.com/3d-models/b64072d941ac46afb26cab8274daf5ca | CC BY 4.0 | 7.442 triangoli |
 | ~~`public/models/stadium/canopy-sf.glb`~~ | TC-GA1S Gull-Wing Arched Tennis Court Canopy | Jutent Tensile Structure — https://sketchfab.com/3d-models/b866d88af91a4b5eb0b01f4db6abfde9 | CC BY 4.0 | 42.139 triangoli. **Rimosso** (22/12, terzo blocco): dietro gli spalti non ci sono più altri campi né spazi inutili |
 | `public/models/stadium/umpire-figure-sf.glb` | Umpire | kurtkz — https://sketchfab.com/3d-models/6d4a3a0e3f78452dab0cffbff3bc69d9 | CC BY 4.0 | 2.498 triangoli. **In gioco** in piedi accanto alla sedia arbitro. Modifica: braccia abbassate lungo i fianchi (il modello era in posa a T; vertici delle braccia ruotati attorno alle spalle, normali aggiornate) |
 
@@ -115,7 +91,6 @@ La licenza "CC Attribution" di Sketchfab corrisponde a **CC BY 4.0**: si possono
 | --- | --- | --- | --- | --- |
 | `public/models/people/sophia.glb` | Sophia Animated 003 - Animated 3D Woman | Renderpeople — https://sketchfab.com/3d-models/dc448c3be0e74f96a55fb475a13433cf | CC BY 4.0 | Scansione reale animata: 14.485 triangoli, texture 1024 WebP. Vedi sopra, sezione persone |
 | `public/models/people/nathan.glb` | Nathan Animated 003 - Walking 3D Man | Renderpeople — https://sketchfab.com/3d-models/143a2b1ea5eb4385ae90a73657aca3bc | CC BY 4.0 | 19.458 triangoli, texture 1024 WebP. Vedi sopra |
-| `public/models/people/crowd.glb` | Low Detail Animated Crowd | Shahriar Shahrabi — https://sketchfab.com/3d-models/4fe76fdec12d456f9b0db06b45cc53d6 | CC BY 4.0 | 10.064 triangoli, 18 persone. Vedi sopra |
 | ~~`public/models/nature/grass-pack.glb`~~ | Grass pack (lowpoly, game-ready) | LOLIPOP (@lolipop_1707) — https://sketchfab.com/3d-models/422f42f618d342c6958b02613dc57403 | CC BY 4.0 | **Rimosso** (22/12, quinto blocco): l'erba piatta con ciuffi solo ai lati non bastava; sostituito dal terreno fotografico Poly Haven, vedi sotto |
 | ~~`public/models/nature/grass-tuft.glb`~~ | Tuft of grass from Poly by Google | IronEqual (Poly by Google) — https://sketchfab.com/3d-models/5c0ea9bd09d244fbb1b58fc6d47e81a7 | CC BY 4.0 | **Rimosso** (22/12, quinto blocco): sostituito dai ciuffi fotografici `grass-tufts.glb`, vedi sotto |
 | ~~`public/models/nature/clay-soil.glb`~~ | Moist clayey soil full of straw | Tijerín Art Studio — https://sketchfab.com/3d-models/9dd25876ea8e4f7b9ca5863ebd75092a | CC BY 4.0 | **Rimosso** (22/12, quinto blocco): i dischi di terra sembravano buchi nel campo; sostituito dal terreno fotografico Poly Haven, vedi sotto |
@@ -131,28 +106,8 @@ Tutti **CC0 1.0** (pubblico dominio), da https://polyhaven.com — gli unici ass
 | `public/models/nature/grass-tufts.glb` | Grass Medium 01 (solo le texture) | Rob Tuytel (fotografia), Rico Cilliers (modello) — https://polyhaven.com/a/grass_medium_01 | CC0 1.0 | Atlante 1024 RGBA 2 × 2 ritagliato dall'atlante del ciuffo (4 ciuffi: 3 corti + 1 di fili lunghi), RGB riempito sotto il trasparente e schiarito per non annerire con i mipmap. **In gioco (solo erba)**: 4 mesh a croce (4 piani × 2 facce, 16 triangoli, normali verso l'alto), circa 15.000 istanze via `InstancedMesh`: ~8.300 ciuffi corti sul campo (diradati nelle zone consumate) + 1.600 lungo le righe, 4.200 sul bordo, 800 fili lunghi sul prato esterno |
 
 ### Tennis Arena (22/12, secondo blocco)
-| File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
-| --- | --- | --- | --- | --- |
-| `public/models/arena/arena-net.glb` | Tennis Arena (solo le 4 mesh della rete del campo, materiale `M_TC_Material_004`) | xabokhlo — https://sketchfab.com/3d-models/04841dd82e1048e993dd1cf4c6b22dab | CC BY 4.0 | 76.800 triangoli, maglia nera a diamante; UV rimosse; in gioco fino al 22/12 come maglia della rete (allargata a 12,8 m e curvata a catenaria). Dal 23/12 **solo archivio**: la rete è costruita in codice (`src/render/net.ts`) perché questo modello lasciava un buco di 6–12 cm sotto il nastro al centro ed era pesante 8,3 MB |
-| `public/models/arena/arena-stands.glb` | Tennis Arena (gradinate dell'arena, `Ice Hockey Arena.001_M_TC_Stands_0`) | xabokhlo — https://sketchfab.com/3d-models/04841dd82e1048e993dd1cf4c6b22dab | CC BY 4.0 | 41.198 → 37.798 triangoli, texture 1024. **In gioco** (solo cemento outdoor): anello di spalti attorno al solo campo, apertura interna 53 × 24 m (scala 0,679 × 0,625 × 0,625, centro x = −3,8; ingombro reale x −39,4…31,8, z ±19,9, altezza 5,0 m). Persone sui gradoni interni su tre lati. Aggiunto un prato più largo sotto l'anello |
 
 ### Tribune e spalti (22/12, terzo blocco)
-| File nel progetto | Modello | Autore / fonte | Licenza | Modifiche |
-| --- | --- | --- | --- | --- |
-| `public/models/stands/stands-racetrack.glb` | Race Track/ Stadium Viewing Stand and Seating | William Prosser (william.p7) — https://sketchfab.com/3d-models/f47b51bcda6e449495795c66eb7089a9 | CC BY 4.0 | 14.016 triangoli, tribuna coperta con seggiolini blu. Normalizzata a 8 m nel file; **in gioco**: terra (lato −z, 5 m) |
-| `public/models/stands/stands-studio.glb` | Studiobühne Tribüne | Rob_Rott — https://sketchfab.com/3d-models/09ac062aa8fd40998dbf4290877e7890 | CC BY 4.0 | ~40.000 triangoli, gradoni scuri con sedute blu. **In gioco**: indoor, fondo del campo (4,8 m) |
-| `public/models/stands/stands-oak.glb` | Tribune (tribuna in legno) | StefanD — https://sketchfab.com/3d-models/4968b9225f714064a30586e8c1b75f7d | CC BY 4.0 | 28.272 triangoli. **In gioco**: indoor (dietro la telecamera, 4,8 m) ed erba (lato +z, dietro le file di seggiolini, 5 m) |
-| `public/models/stands/stands-red.glb` | Tribune (gradoni grigi con seggiolini rossi) | Frid.blend (Fridqeir) — https://sketchfab.com/3d-models/be2c5d313dc742c6af15dc8beb2682e1 | CC BY 4.0 | 325.876 → 49.869 triangoli, texture 1024 WebP. **In gioco**: terra, fondo del campo (3,2 m) |
-| `public/models/stands/stands-white.glb` | tribune (gradinata bianca) | wayress — https://sketchfab.com/3d-models/ee49c6eb752641ceb727a5c9599e395d | CC BY 4.0 | 13.780 triangoli. **In gioco**: terra (lato +z, 5 m) ed erba (fondo del campo, 5 m) |
-| `public/models/stands/stands-chairs.glb` | Studiobühne Tribüne Bestuhlung | Rob_Rott — https://sketchfab.com/3d-models/72de57d8cf3749a7801fddc6c0381052 | CC BY 4.0 | 112.684 → 39.438 triangoli. **In gioco**: indoor (lato +z, 4,4 m) |
-| `public/models/stands/stands-lifty.glb` | Tribune | liftybones — https://sketchfab.com/3d-models/7eea9c16440d43588ee3dab63096491e | CC BY 4.0 | 18.038 → 1.545 triangoli, tribunale coperto con tettoia bianca (il file ha materiali grigi senza texture). **In gioco**: indoor, lato −z (4,8 m) |
-| `public/models/stands/stands-rows2.glb` | 2rows Tribune | iyaroslavm — https://sketchfab.com/3d-models/323842978d164cc991e9890674ac4d44 | CC BY 4.0 | 193.500 → 4.916 triangoli, 2 file di seggiolini (PlasticRAL3018) su telaio (MetalPaint RAL 5010). **In gioco**: erba, lato −z, 3 moduli piccoli (1,5 m) con seggiolini verdi e telaio bianco |
-| `public/models/stands/stands-rows2roof.glb` | 2rows Roof Tribune | iyaroslavm — https://sketchfab.com/3d-models/5bb9ff97fb9f4e93aaa1f41ba7a47be0 | CC BY 4.0 | 193.268 → 5.285 triangoli. **In gioco**: indoor, lato −z accanto alla Tribune (4,4 m), seggiolini blu e telaio antracite |
-| `public/models/stands/stands-rows3.glb` | 3rows_tribune | iyaroslavm — https://sketchfab.com/3d-models/616752a89ecb4651b9b5186f0e936c22 | CC BY 4.0 | 612.204 → 5.362 triangoli. **In gioco**: terra, lato +z dietro la gradinata bianca, 2 moduli (2,4 m), seggiolini crema e telaio bronzo scuro |
-| `public/models/stands/stands-rows3roof.glb` | 3rows_tribune_roof | iyaroslavm — https://sketchfab.com/3d-models/758e8a6675f54cafa04a5e8d0571b27b | CC BY 4.0 | 619.800 → 6.756 triangoli. **In gioco**: erba, dietro la telecamera (4,8 m), seggiolini blu e telaio bianco |
-| `public/models/stands/stands-rows4.glb` | Трибуна 4 ряда | iyaroslavm — https://sketchfab.com/3d-models/251325dc75544d91ad55286a75392aef | CC BY 4.0 | 823.816 → 5.434 triangoli. **In gioco**: terra, dietro la telecamera, 2 moduli (2,4 m), seggiolini arancioni e telaio bronzo scuro |
-| `public/models/stands/stands-rows4roof.glb` | 4rows Roof Tribune1 | iyaroslavm — https://sketchfab.com/3d-models/853e0f7811944cdcaf8220fd454b8af9 | CC BY 4.0 | 840.920 → 5.968 triangoli. **In gioco**: erba, lato −z dietro i moduli verdi (4,8 m), seggiolini crema e telaio bianco |
-| `public/models/stands/stands-rows5roof.glb` | 5rows_tribune_roof | iyaroslavm — https://sketchfab.com/3d-models/7bdb8300b07f4fe7a1ba5fb6a0b21021 | CC BY 4.0 | 1.064.456 → 6.090 triangoli. **In gioco**: terra, lato −z dietro la tribuna coperta (4,8 m), seggiolini verde acqua e telaio bronzo scuro |
 
 Tutti i modelli sono usati in modo diverso in ogni venue: vedi `docs/ASSETS.md`. Il fronte di ogni tribuna (il lato basso con i sedili) viene trovato da una mappa di altezza del modello (`detectFacing` in `src/render/stands.ts`): la rotazione è `yaw − atan2(fx, fz)` e lunghezza/profondità sono misurate perpendicolarmente e lungo il fronte, così ogni tribuna guarda il campo. I modelli iyaroslavm, lifty e Fridqeir vengono ricolorati in codice clonando i materiali: seggiolini (`PlasticRAL3018`) e telaio (`MetalPaint…`, senza la texture RAL originale) ricevono il colore della venue.
 
