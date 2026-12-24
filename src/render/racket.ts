@@ -4,6 +4,15 @@ import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 
 export type RacketModel = { id: string; name: string; file: string };
+// Default real racket of the player (and of the creator preview).
+export const PLAYER_RACKET_ID = 'sf-yanez';
+// Materials that make up the painted frame of each real racket GLB: the creator's colour tints these.
+export const RACKET_TINT: Record<string, readonly string[]> = {
+  'racket-sf-yanez.glb': ['02_-_Default'],
+  'racket-vinish.glb': ['Frame_Lime'],
+  'racket-sf-turtlemode.glb': ['MainPlasticMat'],
+  'racket-sf-olifta.glb': ['material'],
+};
 export const RACKETS: RacketModel[] = [
   { id: 'grab3d', name: 'Grab3D – Tennis Racket', file: 'racket-grab3d.glb' },
   { id: 'mint', name: 'Mint – Tennis Racket', file: 'racket-mint.glb' },
@@ -23,16 +32,38 @@ export const RACKETS: RacketModel[] = [
 
 const GRIP = 0.08; // the palm grips 8 cm above the butt, so the head centre lands near the pose's sweet spot (0.42 m)
 
-/** Loads a normalised racket and moves it into the pose convention: origin in the palm, +Y along the shaft. */
-export async function loadRacket(url: string): Promise<THREE.Group> {
+/** File name part of a racket URL (".../racket-sf-yanez.glb" -> "racket-sf-yanez.glb"). */
+export function racketFileName(url: string): string {
+  return url.slice(url.lastIndexOf('/') + 1);
+}
+
+/** Real racket GLB file name of the player (used by the creator preview too). */
+export function playerRacketFile(): string {
+  return RACKETS.find((r) => r.id === PLAYER_RACKET_ID)?.file ?? '';
+}
+
+/**
+ * Loads a normalised racket and moves it into the pose convention: origin in the palm, +Y along the shaft.
+ * With a colour, the painted frame materials (RACKET_TINT) are cloned and tinted to that colour.
+ */
+export async function loadRacket(url: string, color?: number): Promise<THREE.Group> {
   const gltf = await gltfLoader().loadAsync(url);
   const inner = gltf.scene;
+  const tint = color === undefined ? [] : (RACKET_TINT[racketFileName(url)] ?? []);
   inner.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh) {
-      m.castShadow = true;
-      m.frustumCulled = false;
-    }
+    if (!m.isMesh) return;
+    m.castShadow = true;
+    m.frustumCulled = false;
+    if (tint.length === 0 || color === undefined) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const out = mats.map((mat) => {
+      if (!tint.includes(mat.name)) return mat;
+      const c = (mat as THREE.MeshStandardMaterial).clone();
+      c.color.setHex(color);
+      return c;
+    });
+    m.material = Array.isArray(m.material) ? out : out[0]!;
   });
   inner.position.y = -GRIP;
   const group = new THREE.Group();

@@ -14,7 +14,7 @@ import { createQualityControl } from './render/quality.ts';
 import { createCourt, dressCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
 import { createPlayerView } from './render/player.ts';
-import { RACKETS } from './render/racket.ts';
+import { PLAYER_RACKET_ID, RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
 import { dressNature } from './render/nature.ts';
 import { dressVenue } from './render/stands.ts';
@@ -94,7 +94,8 @@ aimMark.visible = false;
 stage.scene.add(aimMark);
 const audio = createGameAudio(base, surface);
 // Imported rackets and ball (see assets/CREDITS.md); pick others with ?racchetta=<id>&avversaria=<id>&palla=<id>&sedia=sketchfab.
-// Defaults chosen from the preview: player sf-yanez, opponent sf-rhcreations, ball sf-cecile.
+// Defaults chosen from the preview: player sf-yanez (real GLB, its frame takes the colour chosen in the creator),
+// opponent sf-rhcreations, ball sf-cecile.
 const racketFor = (id: string | null, color: number, fallback: string): { racket: number; racketUrl?: string } => {
   const model = RACKETS.find((r) => r.id === id) ?? RACKETS.find((r) => r.id === fallback) ?? RACKETS[0];
   return model.file ? { racket: color, racketUrl: `${base}models/rackets/${model.file}` } : { racket: color };
@@ -128,7 +129,7 @@ const profile = loadCharacter();
 const playerModel = modelOf(profile);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`),
-  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerModel.file}`, backhand: backhandHands, mocapUrl, gaitUrl, racket: parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), racketUrl: undefined }),
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerModel.file}`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined }),

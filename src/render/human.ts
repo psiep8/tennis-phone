@@ -126,7 +126,7 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
 
   let racket: THREE.Group;
   try {
-    racket = opts.racketUrl ? await loadRacket(opts.racketUrl) : makeRacket(opts.racket);
+    racket = opts.racketUrl ? await loadRacket(opts.racketUrl, opts.racket) : makeRacket(opts.racket);
   } catch {
     racket = makeRacket(opts.racket); // procedural fallback if the model file is missing
   }

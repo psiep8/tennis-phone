@@ -8,7 +8,7 @@ Le dimensioni sono quelle reali dopo la normalizzazione. I file grossi sono stat
 | Cosa | File | Come si cambia |
 | --- | --- | --- |
 | Pallina | `balls/ball-sf-cecile.glb` (Sketchfab, 11.430 triangoli, feltro giallo-verde) | `?palla=grab3d`, `mint67`, `3dassets`, `sf-arman` (25k), `sf-tentrox`, `sf-simple` |
-| Racchetta giocatore | `rackets/racket-sf-yanez.glb` (Sketchfab, 16.294 triangoli, blu/bianca/nera) | `?racchetta=<id>` |
+| Racchetta giocatore | `rackets/racket-sf-yanez.glb` (Sketchfab, 16.294 triangoli, blu/bianca/nera; il telaio prende il colore scelto nel creatore) | `?racchetta=<id>` |
 | Racchetta avversaria | `rackets/racket-sf-rhcreations.glb` (Sketchfab, 2.881 triangoli, bianca) | `?avversaria=<id>` |
 | Rete | **In codice** `src/render/net.ts` (23/12): griglia di corde spesse 1,5 cm, nastro bianco da 5,5 cm, pali e tirante; si flette quando arriva la pallina | vedi sotto, "Rete in codice"; `net/net-3dassets.glb`, `net/net-mint.glb` e `arena/arena-net.glb` non vengono più caricati |
 | Sedia arbitro | `umpire-chair/chair-mint.glb` (20k triangoli); `chair-sf.glb` (536) nel Grande catino | una sedia per stadio (tappa S3, sotto); `?sedia=sketchfab` o `?sedia=mint` forza il modello |
@@ -23,6 +23,7 @@ Esempio: `http://127.0.0.1:5173/?racchetta=sf-olifta&avversaria=sf-zoinks&palla=
 
 ID delle racchette giocabili (13): `grab3d`, `mint`, `mint-cartoon`, `vinish`, `3dassets`, `polypizza`, `sf-olifta` (Sketchfab, 38,5k triangoli), `sf-yanez`, `sf-zoinks`, `sf-rhcreations`, `sf-jakob`, `sf-turtlemode`, `sf-bull`, più `procedurale` (quella fatta in codice).
 Se un file non si carica, il gioco usa automaticamente la racchetta o la pallina procedurale.
+Il colore scelto nel creatore Personaggio tinge il telaio delle racchette elencate in `RACKET_TINT` (`src/render/racket.ts`): `sf-yanez`, `vinish`, `sf-turtlemode`, `sf-olifta`; le altre tengono i colori del modello. Anche l'anteprima del creatore usa la racchetta GLB reale.
 
 ## File importati e non ancora usati in partita
 

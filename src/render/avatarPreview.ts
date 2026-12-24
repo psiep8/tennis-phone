@@ -1,8 +1,9 @@
 // F10 — rotating 3D preview of the creator: the real Grab3D player GLB chosen in the list,
-// with the procedural racket in the chosen colour. Small separate canvas; models are cached.
+// with the real racket GLB (same file as in the match) tinted in the chosen colour.
+// Small separate canvas; player models are cached.
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
-import { makeRacket } from './human.ts';
+import { loadRacket, playerRacketFile } from './racket.ts';
 import { RACKET_COLORS, modelOf, type Character } from '../character/character.ts';
 
 const BASE = import.meta.env.BASE_URL;
@@ -30,6 +31,7 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
   let current: THREE.Group | null = null;
   let racket: THREE.Group | null = null;
   let seq = 0;
+  let racketSeq = 0;
 
   /** Load a real model once and fit it (feet at y = 0, height = PREVIEW_HEIGHT). */
   const loadModel = (file: string): Promise<THREE.Group> => {
@@ -59,18 +61,23 @@ export function createAvatarPreview(canvas: HTMLCanvasElement): AvatarPreview {
   };
 
   const putRacket = (c: Character): void => {
-    if (racket) {
-      racket.removeFromParent();
-      racket = null;
-    }
+    const my = ++racketSeq;
     const hand = holder.getObjectByName('RightHand');
     if (!hand) return;
     holder.updateMatrixWorld(true);
-    const p = hand.getWorldPosition(new THREE.Vector3());
-    racket = makeRacket(parseInt(RACKET_COLORS[c.racket]!.slice(1), 16));
-    racket.position.copy(p);
-    racket.rotation.set(0.15, 0, -0.35);
-    holder.add(racket);
+    const p = holder.worldToLocal(hand.getWorldPosition(new THREE.Vector3()));
+    const color = parseInt(RACKET_COLORS[c.racket]!.slice(1), 16);
+    void loadRacket(`${BASE}models/rackets/${playerRacketFile()}`, color).then(
+      (g) => {
+        if (my !== racketSeq) return; // a newer colour won the race
+        if (racket) racket.removeFromParent();
+        racket = g;
+        racket.position.copy(p);
+        racket.rotation.set(0.15, 0, -0.35);
+        holder.add(racket);
+      },
+      () => {},
+    );
   };
 
   const set = (c: Character): void => {
