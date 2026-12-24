@@ -217,8 +217,10 @@ export const RENDER = {
 // Crowd: `crowdCount` coloured card spectators fill the stands on every tier (one instanced draw call);
 // `realCrowd` scanned 3D people sit in the front rows on medium and high; the first 3 rows of the
 // lower tier also get light 3D fans (src/render/fans.ts) on medium and high, hidden on the low tier.
+// `aaa` is the AAA finish (src/render/post.ts): contact ambient occlusion, temporal antialiasing and a light
+// camera motion blur. Only on the high tier; medium and low stay on the plain renderer (fast on old devices).
 export const QUALITY = {
-  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 3400, realCrowd: 0, tufts: false, clayMarks: false, bloom: false },
-  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 6000, realCrowd: 40, tufts: true, clayMarks: false, bloom: false },
-  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 7600, realCrowd: 72, tufts: true, clayMarks: true, bloom: true },
+  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 3400, realCrowd: 0, tufts: false, clayMarks: false, bloom: false, aaa: false },
+  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 6000, realCrowd: 40, tufts: true, clayMarks: false, bloom: false, aaa: false },
+  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 7600, realCrowd: 72, tufts: true, clayMarks: true, bloom: true, aaa: true },
 } as const;

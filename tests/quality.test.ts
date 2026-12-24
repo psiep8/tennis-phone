@@ -14,6 +14,9 @@ test('quality: three tiers from low to high, parsed from the query string', () =
   assert.equal(QUALITY.media.bloom, false);
   assert.equal(QUALITY.alta.clayMarks, true);
   assert.equal(QUALITY.bassa.tufts, false);
+  assert.equal(QUALITY.alta.aaa, true);
+  assert.equal(QUALITY.media.aaa, false);
+  assert.equal(QUALITY.bassa.aaa, false);
 });
 
 test('quality: the automatic pick follows the measured frame rate', () => {

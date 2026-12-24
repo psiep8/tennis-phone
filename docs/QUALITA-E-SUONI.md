@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | `bassa` | 720p (altezza max 720 righe) | nessuna ombra vera: macchie morbide sotto giocatori e palla | 3.400 cartoncini colorati (un solo oggetto istanziato); nessuna persona 3D | niente ciuffi d'erba, niente segni sulla terra, niente bagliore |
 | `media` | 1080p (altezza max 1080) | mappa ombre 1024 | 6.000 cartoncini; 40 spettatori veri (animati o foto); prime 3 file con persone 3D leggere (circa 220–370 per stadio) | ciuffi d'erba, niente segni sulla terra, niente bagliore |
-| `alta` | 1440p (altezza max 1440) | mappa ombre 2048 | 7.600 cartoncini; tutti i 72 spettatori veri; stesse persone 3D leggere nelle prime 3 file | ciuffi d'erba, segni sulla terra, bagliore leggero (bloom) |
+| `alta` | 1440p (altezza max 1440) | mappa ombre 2048 | 7.600 cartoncini; tutti i 72 spettatori veri; stesse persone 3D leggere nelle prime 3 file | ciuffi d'erba, segni sulla terra, bagliore leggero (bloom), rifinitura AAA: occlusione ambientale di contatto, antialiasing temporale, motion blur leggero della telecamera |
 
 - La risoluzione tiene conto anche dello schermo: non supera mai 1,5 volte la dimensione normale del dispositivo e l'altezza del livello (`src/config.ts`, `QUALITY`; funzione `pixelRatioFor` in `src/render/quality.ts`).
 - **Scelta automatica**: all'avvio, dopo 20 fotogrammi di rodaggio, il gioco misura 120 fotogrammi (circa 2 secondi a 60 fps). Se il frame rate è 55 fps o più sceglie `alta`, da 36 a 54 `media`, sotto 36 `bassa`. Alla fine della misura il pulsante in basso dice «Qualità: auto (livello)».
@@ -41,6 +41,7 @@ Tutti i suoni sono nostri, sintetizzati con `tools/make-audio.mjs` (nessun file 
 - Collega il PC alla TV con **HDMI** e metti la TV in modalità **Gioco** (Game Mode): riduce il ritardo fra il tuo colpo e quello che vedi.
 - Se il desktop è a 4K, il gioco resta al massimo a 1440p in `alta`, 1080p in `media`, 720p in `bassa`: è normale, serve a tenere i fotogrammi fluidi.
 - Se i bordi (punteggio o pulsante qualità) risultano tagliati, imposta la TV su «adatta allo schermo» / «solo scansione».
+- **Rifinitura AAA (solo `alta`)**: occlusione ambientale di contatto (piccoli aloni scuri sotto panche, borse, piedi e gradini), antialiasing temporale (bordi più puliti) e motion blur leggero quando la telecamera si muove (viste Vicina/POV, replay). Su `media` e `bassa` restano spenti per tenere fluidi i PC vecchi.
 - Prova da fare tu (non verificabile da qui):
   1. Avvio senza `?qualita=`: dopo circa 3 secondi il pulsante deve dire «Qualità: auto (alta|media|bassa)». Poi premi Q e osserva ombre, pubblico, bagliore.
   2. Con `?qualita=bassa` controlla che il gioco resti fluido sul PC più lento e sul televisore.

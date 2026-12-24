@@ -128,6 +128,7 @@ const stadiumView: StadiumView | null = stadiumOn
 const quality = createQualityControl(forcedQuality, (tier) => {
   stage.setQuality(tier);
   post.setBloom(QUALITY[tier].bloom);
+  post.setAaa(QUALITY[tier].aaa);
   stadiumView?.setQuality(tier);
   natureView.setTufts(QUALITY[tier].tufts);
   fx.setMarks(QUALITY[tier].clayMarks);
