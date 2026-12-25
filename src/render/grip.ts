@@ -13,17 +13,24 @@ export type V3 = { x: number; y: number; z: number };
 export type FingerName = 'index' | 'middle' | 'ring' | 'pinky' | 'thumb';
 export type GripName = 'continental' | 'eastern' | 'semiWestern' | 'easternBackhand' | 'twoHandBack';
 
-export const HANDLE_R = 0.0175; // raggio del manico (circonferenza 11 cm)
-export const GRIP_LENGTH = 0.08; // tappo -> punto di presa
-export const RACKET_REACH = 0.42; // punto di presa -> centro del piatto corde
+export const HANDLE_R = 0.0175; // raggio nominale del manico (circonferenza ~11 cm)
+export const HANDLE_APOTHEM = 0.0162; // manico a 8 facce (A2): distanza centro-faccia, ~10,7 cm di giro
+export const HANDLE_FACES = 8;
+export const HANDLE_T0 = -0.044; // fondo del tappo lungo l'asse dal punto di presa (m)
+export const HANDLE_T1 = 0.14; // cima dell'impugnatura (dove comincia la gola)
+export const GRIP_LENGTH = 0.04; // tappo -> punto di presa: il tappo sporge appena sotto il mignolo, contro il tallone
+export const RACKET_REACH = 0.455; // punto di presa -> centro del piatto corde (il centro corde e' a 0.495 dal tappo)
 export const HAND_LENGTH = 0.19; // polso -> punta del medio della mano normalizzata
 export const HAND_SCALE = 0.74; // lunghezza della mano / lunghezza dell'avambraccio (proporzione reale)
 export const LEFT_HANDLE_OFFSET = 0.045; // due mani: palmo sinistro 4.5 cm sopra il destro, sul manico
+export const HAND_TUCK = 0.03; // A2: il polso del template mano è infilato 3 cm dentro l'avambraccio (copre il taglio del polso)
 
 // Manico nel riferimento della mano destra: c = punto di presa, h = asse verso la testa della racchetta.
+// A2: il manico attraversa il palmo lungo la linea delle nocche (come un martello): tappo dal lato mignolo,
+// fusto che esce fra pollice e indice. Prima correva quasi lungo le dita e le dita non potevano avvolgerlo.
 export const HANDLE: Record<HandSide, { c: V3; h: V3 }> = {
-  R: { c: { x: -0.010, y: 0.055, z: 0.032 }, h: { x: 0.206284, y: 0.928279, z: 0.309426 } },
-  L: { c: { x: 0.010, y: 0.055, z: 0.032 }, h: { x: -0.206284, y: 0.928279, z: 0.309426 } },
+  R: { c: { x: -0.002, y: 0.076, z: 0.036 }, h: { x: 0.940376, y: 0.300120, z: 0.160064 } },
+  L: { c: { x: 0.002, y: 0.076, z: 0.036 }, h: { x: -0.940376, y: 0.300120, z: 0.160064 } },
 };
 
 // Bevel (numerazione di TennisBevels.jpg, vista dal tappo, destrorso): il bevel è la faccia del manico su cui
@@ -92,16 +99,17 @@ export function restJoint(side: HandSide, finger: FingerName, k: number): V3 {
   return side === 'R' ? j : { x: -j.x, y: j.y, z: j.z };
 }
 
-// Posa chiusa attorno al manico, risolta da tools/hands/build_hands.py (angoli in radianti, rispetto al riposo).
-// Dita: [abduzione Z, flessione MCP, PIP, DIP]; pollice: [CMC rx, ry, rz, MCP rx, ry, IP rx].
+// Posa chiusa attorno al manico a 8 facce, risolta da tools/hands/build_hands.py sulla pelle vera delle dita (A2:
+// nessun vertice dentro il manico, punte appoggiate). Angoli in radianti, rispetto al riposo.
+// Dita: [abduzione Z, flessione MCP, PIP, DIP]; pollice: [CMC rx, ry, rz, MCP rx, ry, IP rx]. La sinistra è lo specchio.
 export const GRIP_POSE: Record<HandSide, Record<FingerName, number[]>> = {
   R: {
-    index: [-0.063, 1.75, 1.432, -0.05], middle: [0.145, 0.425, 0.322, 1.223], ring: [0.016, 0.82, 2.1, 0.1],
-    pinky: [-0.053, 1.75, 1.471, -0.014], thumb: [0.548, -0.497, -1.382, 1.2, -0.901, 1.2],
+    index: [0.0112, -0.0397, 1.5424, 0.629], middle: [-0.0023, 0.9251, 0.9, 0.883], ring: [-0.0008, 0.9059, 0.9829, 0.8238],
+    pinky: [0.0119, 1.3366, 0.6683, 1.2406], thumb: [-0.6108, -0.0395, -1.6003, 1.2007, -0.8951, 1.2004],
   },
   L: {
-    index: [0.063, 1.75, 1.432, -0.05], middle: [-0.145, 0.425, 0.322, 1.223], ring: [-0.016, 0.82, 2.1, 0.1],
-    pinky: [0.053, 1.75, 1.471, -0.014], thumb: [-1.069, 0.605, -1.304, 1.2, 0.901, 1.2],
+    index: [-0.0112, -0.0397, 1.5424, 0.629], middle: [0.0023, 0.9251, 0.9, 0.883], ring: [0.0008, 0.9059, 0.9829, 0.8238],
+    pinky: [-0.0119, 1.3366, 0.6683, 1.2406], thumb: [-0.6108, 0.0395, 1.6003, 1.2007, 0.8951, 1.2004],
   },
 };
 
@@ -172,6 +180,29 @@ export function handleDistance(side: HandSide, p: V3): { d: number; t: number } 
   const v = sub(p, c);
   const t = dot(v, h);
   return { d: len(sub(v, mul(h, t))), t };
+}
+
+/**
+ * Distanza con segno dalla superficie del manico a 8 facce (A2): positiva fuori, negativa dentro.
+ * Le facce sono a 22,5° + 45°·k dalla X del socket, così il bevel (45° per passo) non cambia la forma;
+ * il manico è finito: tappo a HANDLE_T0 e cima a HANDLE_T1.
+ */
+export function handleClearance(side: HandSide, p: V3): number {
+  const { c, h } = HANDLE[side];
+  const b = socketBasis(side);
+  const v = sub(p, c);
+  const t = dot(v, h);
+  const q = sub(v, mul(h, t));
+  let lateral = -Infinity;
+  for (let k = 0; k < HANDLE_FACES; k++) {
+    const a = (Math.PI * (2 * k + 1)) / HANDLE_FACES; // 22,5° + 45°·k
+    const n = add(mul(b.x, Math.cos(a)), mul(b.z, Math.sin(a)));
+    lateral = Math.max(lateral, dot(q, n));
+  }
+  const cl = lateral - HANDLE_APOTHEM;
+  const over = Math.max(HANDLE_T0 - t, t - HANDLE_T1, 0); // oltre i due estremi del manico
+  if (over <= 0) return cl;
+  return cl > 0 ? Math.hypot(cl, over) : over;
 }
 
 /** Base ortonormale del socket nel riferimento della mano: Y = asse del manico, X = verso la nocca dell'indice. */

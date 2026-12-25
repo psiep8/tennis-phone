@@ -25,13 +25,17 @@ import numpy as np
 from PIL import Image
 
 SCALE = np.array([1.25, 0.80, 1.0])  # the source hands are ~25% too long and ~20% too narrow
-H_R = np.array([0.20, 0.90, 0.30])
+# A2: the handle lies across the palm along the knuckle line (like a hammer grip): butt on the pinky side, shaft out
+# between thumb and index. Before it ran almost along the fingers, so the fingers could not wrap around it.
+H_R = np.array([0.94, 0.30, 0.16])
 H_R = H_R / np.linalg.norm(H_R)  # handle axis in the right-hand frame (towards the head)
-C_R = np.array([-0.010, 0.055, 0.032])  # grip point (8 cm above the butt) in the right-hand frame
-R_HANDLE = 0.0175  # handle radius: ~11 cm circumference
+C_R = np.array([-0.002, 0.076, 0.036])  # grip point (middle of the palm) in the right-hand frame
+R_HANDLE = 0.0175  # nominal handle radius: ~11 cm circumference
 FINGERS = ['index', 'middle', 'ring', 'pinky']
-PADS = (0.0088, 0.0080, 0.0066)  # finger pad radius per phalanx (m)
-THUMB_PADS = (0.0115, 0.0095, 0.0078)
+# A2: the real grip is an octagonal prism, not a cylinder. Apothem 1.62 cm = ~10.7 cm around, between the
+# 25 mm and 35 mm widths of the default racket grip; 8 faces, 45 degrees apart, so a bevel turn does not change it.
+HANDLE_APOTHEM = 0.0162
+HANDLE_T = (-0.044, 0.140)  # butt and top of the grip along the handle axis, from the grip point (m, butt 4 cm below)
 SKIN_V = (0.0, 456 / 1024)  # used rows of the skin atlas (v, glTF: 0 = top)
 NAIL_V = (993 / 1024, 1.0)
 # Compact atlas layout: the source atlas has the right hand in columns 0..384, the left hand in 640..1024
@@ -184,17 +188,96 @@ def pattern(cost, x0, steps, iters=90):
     return x, best
 
 
-def finger_cost(p, chain, c, h, idx_gap=0.0):
-    pts, _ = finger_fk(chain, p)
+# A2: the finger pose is solved on the REAL skin vertices (not on pads around the bones), so the fingers close on
+# the 8 faces of the handle without the mesh sinking into it. handle normal faces in the plane across the axis.
+def oct_normals(h):
+    e1 = np.cross(h, [0.0, 0.0, 1.0])
+    e1 = e1 / np.linalg.norm(e1)
+    e2 = np.cross(h, e1)
+    return np.array([np.cos(np.pi / 8 + k * np.pi / 4) * e1 + np.sin(np.pi / 8 + k * np.pi / 4) * e2 for k in range(8)])
+
+
+def clearance(pts, c, h, nrm):
+    """Signed distance of points to the 8 handle faces: > 0 outside, < 0 inside the handle (end caps ignored)."""
+    return np.max((pts - c) @ nrm.T, axis=1) - HANDLE_APOTHEM
+
+
+def flesh(data, side, can):
+    """Skin vertices that follow each finger (rest positions in the canonical hand frame + weights per bone)."""
+    jn, rp = data['jointnames'], data['restpos']
+    wsrc = next(i for i, n in enumerate(jn) if n.startswith('wrist_' + side))
+    P0 = (data[f'{side}_skin_POSITION'] - rp[wsrc]) * SCALE
+    ji = data[f'{side}_skin_JOINTS_0'].astype(int)
+    w = data[f'{side}_skin_WEIGHTS_0'].astype(np.float64)
+    out = {}
+    for f in FINGERS + ['thumb']:
+        nb = 3 if f == 'thumb' else 4
+        W = np.zeros((len(P0), nb))
+        for k in range(nb):
+            sid = next(i for i, n in enumerate(jn) if n.startswith(f'{f}0{k + (1 if f == "thumb" else 0)}_{side}'))
+            W[:, k] = np.where(ji == sid, w, 0.0).sum(axis=1)
+        sel = W.sum(axis=1) >= 0.2  # the rest of the weight stays on the hand bone (static)
+        out[f] = (P0[sel].copy(), W[sel].copy())
+    return out
+
+
+def deformed(P, W, rest, posed, rots):
+    V = (1.0 - W.sum(axis=1))[:, None] * P
+    for b in range(len(rest)):
+        V += W[:, b][:, None] * ((P - rest[b]) @ rots[b].T + posed[b])
+    return V
+
+
+def finger_verts(chain, p, fl):
+    pts, rs = finger_fk(chain, p)
+    return deformed(fl[0], fl[1], chain, pts, [rs[0], rs[1], rs[2], rs[2]])
+
+
+def thumb_verts(chain, p, fl):
+    pts, rs = thumb_fk(chain, p)
+    return deformed(fl[0], fl[1], chain, pts, rs)
+
+
+def capsule_radii(fl, chain, tip):
+    """Flesh radius of each phalanx: 65th percentile distance of the vertices it moves to its bone segment."""
+    P, W = fl
+    nb = len(chain)
+    out = []
+    for b in range(nb):
+        sel = W[:, b] >= 0.5
+        e = chain[b + 1] if b + 1 < nb else chain[b] + np.array([0.0, tip, 0.0])
+        d = e - chain[b]
+        L = np.linalg.norm(d)
+        d = d / L
+        rel = P[sel] - chain[b]
+        t = np.clip(rel @ d, 0.0, L)
+        rad = np.linalg.norm(rel - t[:, None] * d, axis=1)
+        out.append(float(np.percentile(rad, 65)))
+    return out
+
+
+def skin_cost(V, c, h, nrm):
+    cl = clearance(V, c, h, nrm)
+    pen = np.sum(np.minimum(cl + 0.0003, 0.0) ** 2)  # flesh inside the handle (3 tenths of mm allowed)
+    gap = max(cl.min() - 0.0008, 0.0) ** 2  # the closest point must touch the grip
+    return 2500 * pen + 3000 * gap
+
+
+def phalanx_cost(pts, ends, radii, c, h, nrm, bones):
     cost = 0.0
-    for k in range(3):
-        for u in (0.3, 0.6, 0.85, 1.0):
-            pt = pts[k] + (pts[k + 1] - pts[k]) * u
-            cl = dist_axis(pt, c, h)[0] - (R_HANDLE + PADS[k])
-            g = idx_gap if k == 2 else 0.0
-            cost += 1200 * min(cl, 0) ** 2 + 2.5 * (cl - g) ** 2
-    for q in pts:
-        cost += 1500 * min(dist_axis(q, c, h)[0] - (R_HANDLE - 0.004), 0) ** 2
+    for b in bones:
+        for u in (0.25, 0.5, 0.75, 1.0):
+            pt = pts[b] + (ends[b] - pts[b]) * u
+            cl = clearance(pt[None], c, h, nrm)[0] - (radii[b] + 0.0004)
+            cost += 1200 * min(cl, 0.0) ** 2 + 2.0 * cl ** 2
+    return cost
+
+
+def finger_cost(p, chain, c, h, nrm, fl, rad, tip):
+    pts, rs = finger_fk(chain, p)
+    ends = [pts[1], pts[2], pts[3], pts[3] + rs[2] @ np.array([0.0, tip, 0.0])]
+    cost = phalanx_cost(pts, ends, rad, c, h, nrm, (1, 2, 3))
+    cost += skin_cost(finger_verts(chain, p, fl), c, h, nrm)
     lo = np.array([-0.5, -0.25, 0.0, -0.05])
     hi = np.array([0.5, 1.75, 2.1, 1.25])
     cost += np.sum(np.maximum(lo - p, 0) ** 2) * 50 + np.sum(np.maximum(p - hi, 0) ** 2) * 50
@@ -202,16 +285,10 @@ def finger_cost(p, chain, c, h, idx_gap=0.0):
     return cost
 
 
-def thumb_cost(p, chain, c, h, target):
+def thumb_cost(p, chain, c, h, target, nrm, fl, rad):
     pts, _ = thumb_fk(chain, p)
-    cost = 0.0
-    for k in range(3):
-        for u in (0.3, 0.6, 0.85, 1.0):
-            pt = pts[k] + (pts[k + 1] - pts[k]) * u
-            cl = dist_axis(pt, c, h)[0] - (R_HANDLE + THUMB_PADS[k])
-            cost += 1200 * min(cl, 0) ** 2 + 2.5 * cl ** 2
-    for q in pts:
-        cost += 1500 * min(dist_axis(q, c, h)[0] - (R_HANDLE - 0.004), 0) ** 2
+    cost = phalanx_cost(pts, pts[1:], rad, c, h, nrm, (0, 1, 2))
+    cost += skin_cost(thumb_verts(chain, p, fl), c, h, nrm)
     cost += 60 * np.sum((pts[3] - target) ** 2)
     lo = np.array([-1.6, -1.6, -1.6, -1.2, -0.9, -1.0])
     hi = np.array([1.2, 1.6, 1.6, 1.2, 0.9, 1.2])
@@ -219,15 +296,17 @@ def thumb_cost(p, chain, c, h, target):
     return cost
 
 
-def solve_grip(cg):
+def solve_grip(cg, fl, radii):
     c, h = cg['c'], cg['h']
+    nrm = oct_normals(h)
     ang = {}
     inits = [[0, .7, .9, .5], [.05, .4, 1.1, .6], [-.05, .9, .7, .4], [.1, .2, 1.3, .8], [0, 1.1, .5, .3],
              [-.25, .8, .6, .2], [.25, .8, .6, .2], [-.35, 1.3, .9, .3], [.35, 1.3, .9, .3]]
     for f in FINGERS:
+        tip = 0.008
         best = None
         for x0 in inits:
-            x, b = pattern(lambda x: finger_cost(x, cg[f], c, h, 0.003 if f == 'index' else 0.0), x0, [0.2] * 4, 80)
+            x, b = pattern(lambda x: finger_cost(x, cg[f], c, h, nrm, fl[f], radii[f], tip), x0, [0.2] * 4, 70)
             if best is None or b < best[1]:
                 best = (x, b)
         ang[f] = best[0]
@@ -236,10 +315,10 @@ def solve_grip(cg):
     d, t = dist_axis(mid, c, h)
     perp = (mid - c) - t * h
     perp /= np.linalg.norm(perp)
-    target = c + (t + 0.012) * h - perp * (R_HANDLE + 0.006)
+    target = c + (t + 0.012) * h - perp * (HANDLE_APOTHEM + radii['thumb'][2])
     best = None
     for x0 in [[-.6, .6, -.9, .5, .2, .5], [-.3, .9, -.5, .6, 0, .4], [-1, .3, -1.2, .3, .3, .6], [0, .9, -1.4, .8, 0, .2]]:
-        x, b = pattern(lambda x: thumb_cost(x, cg['thumb'], c, h, target), x0, [0.25] * 6, 120)
+        x, b = pattern(lambda x: thumb_cost(x, cg['thumb'], c, h, target, nrm, fl['thumb'], radii['thumb']), x0, [0.25] * 6, 90)
         if best is None or b < best[1]:
             best = (x, b)
     ang['thumb'] = best[0]
@@ -456,18 +535,18 @@ def posed_static(data, cans, poses, out):
     ax = np.cross(h, [0, 0, 1])
     ax /= np.linalg.norm(ax)
     ay = np.cross(h, ax)
-    rad = R_HANDLE * 1.02
+    rad = HANDLE_APOTHEM / np.cos(np.pi / 8) * 1.01
     vs, ns, ids = [], [], []
     n = 8
     for i in range(n):
         a = 2 * np.pi * (i + 0.5) / n
         d = np.cos(a) * ax + np.sin(a) * ay
-        vs += [c + h * -0.085 + d * rad, c + h * 0.115 + d * rad]
+        vs += [c + h * HANDLE_T[0] + d * rad, c + h * HANDLE_T[1] + d * rad]
         ns += [d, d]
     for i in range(n):
         a, b = 2 * i, 2 * ((i + 1) % n)
         ids += [a, b, b + 1, a, b + 1, a + 1]
-    for t, sgn in [(-0.085, -1), (0.115, 1)]:
+    for t, sgn in [(HANDLE_T[0], -1), (HANDLE_T[1], 1)]:
         cc = len(vs)
         vs.append(c + h * t)
         ns.append(-sgn * h)
@@ -490,15 +569,23 @@ def main():
     data, images = read_source(src)
     cans = {s: canonical(data, s) for s in ['R', 'L']}
     poses = {}
-    for s in ['R', 'L']:
-        ang = solve_grip(cans[s])
+    # A2: solve the right hand on its real skin, then mirror the angles for the left (the source hands are mirror twins):
+    # fingers [abduction, MCP, PIP, DIP] -> [-abduction, MCP, PIP, DIP]; thumb [CMC x, y, z, MCP x, y, IP x] -> [x, -y, -z, x, -y, x].
+    flR = flesh(data, 'R', cans['R'])
+    radiiR = {f: capsule_radii(flR[f], cans['R'][f], 0.022 if f == 'thumb' else 0.008) for f in FINGERS + ['thumb']}
+    angR = solve_grip(cans['R'], flR, radiiR)
+    angL = {f: ([-a[0], a[1], a[2], a[3]] if f != 'thumb' else [a[0], -a[1], -a[2], a[3], -a[4], a[5]]) for f, a in angR.items()}
+    for s, ang in [('R', angR), ('L', angL)]:
+        fl = flR if s == 'R' else flesh(data, s, cans[s])
         poses[s] = {'angles': {k: [round(float(v), 4) for v in a] for k, a in ang.items()}}
         c, h = cans[s]['c'], cans[s]['h']
+        nrm = oct_normals(h)
         print(f'hand {s}:')
         for f in FINGERS + ['thumb']:
-            pts, _ = finger_fk(cans[s][f], ang[f]) if f != 'thumb' else thumb_fk(cans[s][f], ang[f])
-            ds = [dist_axis(q, c, h)[0] for q in pts]
-            print(f'  {f:7s} angles {np.round(np.degrees(ang[f]), 0).tolist()}  joint-axis mm {np.round(np.array(ds) * 1000, 1).tolist()}')
+            V = finger_verts(cans[s][f], ang[f], fl[f]) if f != 'thumb' else thumb_verts(cans[s][f], ang[f], fl[f])
+            cl = clearance(V, c, h, nrm) * 1000
+            print(f'  {f:7s} angles {np.round(np.degrees(ang[f]), 0).tolist()}  radii {np.round(np.array(radiiR[f]) * 1000, 1).tolist()}'
+                  f'  skin clearance min {cl.min():.1f} mm, inside {int((cl < 0).sum())}')
     info = {'scale': SCALE.tolist(), 'handle': {'hR': H_R.tolist(), 'cR': C_R.tolist(), 'radius': R_HANDLE},
             'joints': {s: {'wrist': cans[s]['wrist'].tolist(), 'hand': cans[s]['hand'].tolist(),
                            **{f: cans[s][f].tolist() for f in FINGERS}, 'thumb': cans[s]['thumb'].tolist()} for s in ['R', 'L']},

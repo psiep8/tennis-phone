@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { gltfLoader } from './gltf.ts';
-import { HANDLE, HAND_LENGTH, HAND_SCALE, gripRotations, racketQuat, socketBasis, type GripName, type HandSide } from './grip.ts';
+import { HANDLE, HAND_LENGTH, HAND_SCALE, HAND_TUCK, gripRotations, racketQuat, socketBasis, type GripName, type HandSide } from './grip.ts';
 import type { HandRig } from './retarget.ts';
 
 export type HandPose = 'grip' | 'open';
@@ -167,15 +167,20 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
     }
     // Polso sotto l'osso Hand del personaggio; hand_R/L e le dita restano figli del polso.
     handBone.add(wrist);
-    wrist.position.set(0, 0, 0);
+    // A2: la mano entra nell'avambraccio di HAND_TUCK (il taglio del vecchio polso nel modello del personaggio
+    // cade prima del giunto: senza questo la caviglia del template resta staccata e se ne vede l'interno).
+    wrist.position.set(0, -HAND_TUCK, 0);
     wrist.quaternion.copy(handRestModelQ.invert().multiply(qMapModel));
     wrist.scale.setScalar(k / boneScale); // mano a misura reale nel mondo (le ossa del personaggio possono essere in cm)
 
     // Socket del manico: figlio dell'osso del palmo, Y = asse del manico, X = verso la nocca dell'indice.
+    // grip.ts misura nel frame del polso (origine = articolazione del polso): qui si toglie lo spostamento
+    // dell'osso del palmo (A2: prima il socket finiva 7 cm fuori dal palmo, lontano dalle dita che stringono).
     const b = socketBasis(side);
+    const handLocal = all[`hand_${side}`]!.position;
     const sock = new THREE.Object3D();
     sock.name = `gripSocket${side}`;
-    sock.position.set(b.origin.x, b.origin.y, b.origin.z);
+    sock.position.set(b.origin.x - handLocal.x, b.origin.y - HAND_TUCK - handLocal.y, b.origin.z - handLocal.z);
     sock.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
       new THREE.Vector3(b.x.x, b.x.y, b.x.z), new THREE.Vector3(b.y.x, b.y.y, b.y.z), new THREE.Vector3(b.z.x, b.z.y, b.z.z),
     ));

@@ -2,7 +2,7 @@
 // Only bone DIRECTIONS are copied, so the character keeps its own proportions; feet stay on the ground.
 import * as THREE from 'three';
 import type { Frame } from './mocapClips.ts';
-import { HANDLE, LEFT_HANDLE_OFFSET, RACKET_REACH } from './grip.ts';
+import { HANDLE, HAND_TUCK, LEFT_HANDLE_OFFSET, RACKET_REACH, socketBasis } from './grip.ts';
 
 const V = THREE.Vector3;
 type Q = THREE.Quaternion;
@@ -76,9 +76,14 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
   const chestRest = basis(dir('Spine', 'neck'), dir('RightArm', 'LeftArm'));
   const rigLeg = len('LeftUpLeg', 'LeftLeg') + len('LeftLeg', 'LeftFoot');
   let hand: HandRig | null = null;
-  // Ossa del palmo nel frame mano: il polso è in 0, l'osso hand sta a 7.1 cm, il socket (presa) è in c.
-  const hR = HANDLE.R.h, cR = HANDLE.R.c, hL = HANDLE.L.h, cL = HANDLE.L.c;
-  const jR = { x: 0.0005, y: 0.0713, z: 0.0027 }, jL = { x: -0.0005, y: 0.0713, z: 0.0027 };
+  // Manico nel frame della mano (origine = polso): asse h, punto di presa c (dove stringono le dita, A2).
+  // c = presa nel frame del polso del template; la mano è infilata HAND_TUCK nell'avambraccio (hands.ts), quindi
+  // rispetto all'osso del palmo del personaggio la presa è c.y - HAND_TUCK.
+  const hR = HANDLE.R.h, cR = { x: HANDLE.R.c.x, y: HANDLE.R.c.y - HAND_TUCK, z: HANDLE.R.c.z };
+  const hL = HANDLE.L.h, cL = { x: HANDLE.L.c.x, y: HANDLE.L.c.y - HAND_TUCK, z: HANDLE.L.c.z };
+  // A2: verso della nocca dell'indice nel frame di ogni mano (per il bevel 6 della mano sinistra a due mani).
+  const kR = socketBasis('R').x, kL = socketBasis('L').x;
+  const v3 = (v: { x: number; y: number; z: number }): THREE.Vector3 => new V(v.x, v.y, v.z);
 
   // Delta rotation (model space) of every posed bone; unposed bones follow their parent.
   const delta = new Map<THREE.Object3D, Q>();
@@ -110,12 +115,27 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
     let dHand = delta.get(bones.RightHand) ?? new THREE.Quaternion();
     const S = posM('RightArm');
     const L1 = len('RightArm', 'RightForeArm'), L2 = len('RightForeArm', 'RightHand');
+    // A2: presa naturale — la mano ruota attorno al manico finché il suo asse anatomico +Y (dita dritte) resta
+    // nel piano dell'avambraccio (proiezione perpendicolare al manico allineata a quella dell'avambraccio).
+    // Si applica già alla posa del mocap: la rotazione attorno al manico ereditata dal mocap non è affidabile e
+    // sceglieva lei quale soluzione dell'IK usare (polso alto o basso).
+    const naturalRoll = (d: THREE.Quaternion, E: THREE.Vector3, W: THREE.Vector3): THREE.Quaternion => {
+      const f = frameOf(d, 'Right');
+      const s = v3(hR).applyQuaternion(f).normalize();
+      const hy = new V(0, 1, 0).applyQuaternion(f);
+      const yp = hy.clone().addScaledVector(s, -hy.dot(s));
+      const u = W.clone().sub(E).normalize();
+      const up = u.clone().addScaledVector(s, -u.dot(s));
+      if (yp.lengthSq() < 1e-6 || up.lengthSq() < 1e-6) return d;
+      const ang = Math.atan2(new V().crossVectors(yp, up).dot(s), yp.dot(up));
+      return new THREE.Quaternion().setFromAxisAngle(s, ang).multiply(d);
+    };
     // Destra: polso verso il punto che porta il centro del piatto sul bersaglio; l'asse del manico resta puntato lì.
     for (let it = 0; T && it < 14; it++) {
       const W = posM('RightHand');
       const E = posM('RightForeArm');
       const f0 = frameOf(dHand, 'Right');
-      const head = W.clone().addScaledVector(new V(jR.x + cR.x, jR.y + cR.y, jR.z + cR.z).applyQuaternion(f0), km)
+      const head = W.clone().addScaledVector(new V(cR.x, cR.y, cR.z).applyQuaternion(f0), km)
         .addScaledVector(new V(hR.x, hR.y, hR.z).applyQuaternion(f0), RACKET_REACH * hand.mw);
       const want = W.clone().addScaledVector(T.clone().sub(head), a.w);
       const ik = twoBone(S, want, L1, L2, E);
@@ -124,38 +144,73 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
       let dHandN = dForeN.clone().multiply(dFore.clone().invert()).multiply(dHand); // la mano segue l'avambraccio
       const fN = frameOf(dHandN, 'Right');
       const shaft = new V(hR.x, hR.y, hR.z).applyQuaternion(fN);
-      const soc = new V(jR.x + cR.x, jR.y + cR.y, jR.z + cR.z).applyQuaternion(fN).multiplyScalar(km);
+      const soc = new V(cR.x, cR.y, cR.z).applyQuaternion(fN).multiplyScalar(km);
       const shaftWant = T.clone().sub(ik.wrist).sub(soc).normalize();
       dHandN = new THREE.Quaternion().setFromUnitVectors(shaft, shaftWant).multiply(dHandN);
+      dHandN = naturalRoll(dHandN, ik.elbow, ik.wrist);
       set('RightArm', dArmN);
       set('RightForeArm', dForeN);
       set('RightHand', dHandN);
       dArm = dArmN; dFore = dForeN; dHand = dHandN;
       model.updateWorldMatrix(true, true);
     }
-    // Sinistra: palmo sul manico 4.5 cm sopra la destra, asse del manico della mano sinistra = asse del manico.
+    // Sinistra: palmo sul manico 4.5 cm sopra la destra, stesso asse del manico e nocca dell'indice sul bevel 6,
+    // cioè dalla parte opposta alla nocca della destra (bevel 2): le due mani avvolgono il manico da lati opposti.
     if (!a.twoHand) return;
     let dLA = delta.get(bones.LeftArm) ?? new THREE.Quaternion();
     let dLF = delta.get(bones.LeftForeArm) ?? new THREE.Quaternion();
     let dLH = delta.get(bones.LeftHand) ?? new THREE.Quaternion();
-    const SL = posM('LeftArm');
     const L1L = len('LeftArm', 'LeftForeArm'), L2L = len('LeftForeArm', 'LeftHand');
-    for (let it = 0; it < (T ? 14 : 4); it++) {
+    const rollLeft = (d: THREE.Quaternion, fR: THREE.Quaternion, axle: THREE.Vector3): THREE.Quaternion => {
+      const fL = frameOf(d, 'Left');
+      const kRn = v3(kR).applyQuaternion(fR).addScaledVector(axle, -v3(kR).applyQuaternion(fR).dot(axle)).normalize();
+      const want = kRn.clone().negate();
+      const cur = v3(kL).applyQuaternion(fL).addScaledVector(axle, -v3(kL).applyQuaternion(fL).dot(axle)).normalize();
+      const ang = Math.atan2(new V().crossVectors(cur, want).dot(axle), cur.dot(want));
+      return new THREE.Quaternion().setFromAxisAngle(axle, ang).multiply(d);
+    };
+    // A2: con la presa nel palmo la mano sinistra arriva al bersaglio solo se la spalla si protrae: la clavicola
+    // ruota al massimo di CLAV_MAX (rad) verso il punto da raggiungere (come in un vero rovescio a due mani).
+    const CLAV_MAX = 0.6; // ~34° dalla posa del mocap
+    let clavAng = 0;
+    for (let it = 0; it < (T ? 18 : 4); it++) {
+      const SL = posM('LeftArm');
       const fR = frameOf(dHand, 'Right');
       const axle = new V(hR.x, hR.y, hR.z).applyQuaternion(fR).normalize();
-      const palmT = posM('RightHand').addScaledVector(new V(jR.x + cR.x, jR.y + cR.y, jR.z + cR.z).applyQuaternion(fR), km)
+      const palmT = posM('RightHand').addScaledVector(new V(cR.x, cR.y, cR.z).applyQuaternion(fR), km)
         .addScaledVector(axle, LEFT_HANDLE_OFFSET * hand.mw);
       const fL0 = frameOf(dLH, 'Left');
       const shaftL = new V(hL.x, hL.y, hL.z).applyQuaternion(fL0);
-      dLH = new THREE.Quaternion().setFromUnitVectors(shaftL, axle).multiply(dLH);
+      dLH = rollLeft(new THREE.Quaternion().setFromUnitVectors(shaftL, axle).multiply(dLH), fR, axle);
       const fLN = frameOf(dLH, 'Left');
-      const offL = new V(jL.x + cL.x, jL.y + cL.y, jL.z + cL.z).applyQuaternion(fLN).multiplyScalar(km);
-      const ikL = twoBone(SL, palmT.clone().sub(offL), L1L, L2L, posM('LeftForeArm'));
+      const offL = new V(cL.x, cL.y, cL.z).applyQuaternion(fLN).multiplyScalar(km);
+      const wristWant = palmT.clone().sub(offL);
+      // A2: gomito dalla parte del polso della mano (cuffia, -Y della mano): l'avambraccio entra nella mano
+      // invece di attraversarla di lato.
+      const cuffL = new V(0, -1, 0).applyQuaternion(fLN);
+      const ikL = twoBone(SL, wristWant, L1L, L2L, wristWant.clone().addScaledVector(cuffL, 0.3));
+      // Fuori portata: avvicina la spalla sinistra al punto mancante (ruota la clavicola attorno alla sua base).
+      const def = wristWant.clone().sub(ikL.wrist);
+      if (T && def.length() > 0.001 && CLAV_MAX - clavAng > 1e-4) {
+        const base = posM('LeftShoulder');
+        const cur = SL.clone().sub(base); const cl = cur.length(); cur.normalize();
+        const tgt = cur.clone().addScaledVector(def.normalize(), Math.min(def.length(), 0.03) * 1.2 / cl).normalize();
+        const ang = cur.angleTo(tgt);
+        if (ang > 1e-4) {
+          const turn = Math.min(ang, CLAV_MAX - clavAng);
+          const step = cur.clone().lerp(tgt, turn / ang).normalize();
+          const q = new THREE.Quaternion().setFromUnitVectors(cur, step);
+          set('LeftShoulder', q.multiply(delta.get(bones.LeftShoulder) ?? new THREE.Quaternion()));
+          clavAng += turn;
+          model.updateWorldMatrix(true, true);
+          continue;
+        }
+      }
       const dLAN = new THREE.Quaternion().setFromUnitVectors(dir('LeftArm', 'LeftForeArm').applyQuaternion(dLA), ikL.elbow.clone().sub(SL).normalize()).multiply(dLA);
       const dLFN = new THREE.Quaternion().setFromUnitVectors(dir('LeftForeArm', 'LeftHand').applyQuaternion(dLF), ikL.wrist.clone().sub(ikL.elbow).normalize()).multiply(dLF);
       dLH = dLFN.clone().multiply(dLF.clone().invert()).multiply(dLH);
       const fL2 = frameOf(dLH, 'Left');
-      dLH = new THREE.Quaternion().setFromUnitVectors(new V(hL.x, hL.y, hL.z).applyQuaternion(fL2), axle).multiply(dLH);
+      dLH = rollLeft(new THREE.Quaternion().setFromUnitVectors(new V(hL.x, hL.y, hL.z).applyQuaternion(fL2), axle).multiply(dLH), fR, axle);
       set('LeftArm', dLAN);
       set('LeftForeArm', dLFN);
       set('LeftHand', dLH);
