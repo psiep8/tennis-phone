@@ -9,6 +9,7 @@ colors:
   ball: "#d9e353"
   clay: "#c95a32"
   clay-deep: "#a2401d"
+  blue-point: "#2f6fc4"
   muted: "#a9bab5"
   ink-text: "#0d1a19"
 typography:
@@ -144,3 +145,15 @@ Two layers: the court (3D) and ink panels on top. Inner controls use tone steps 
 - **Don't** use system fonts or unicode glyphs as icons; use Anybody and the authored SVG chevrons.
 - **Don't** invent tournament or brand names in the HUD (the old "OPEN TENNIS TOURNAMENT" caption is removed).
 - **Don't** show controls under an open menu: the bottom bar hides and the HUD becomes `inert`.
+
+## HUD di trasmissione (dal video, 25/12)
+
+Il video di riferimento (`docs/VIDEO-RIFERIMENTO.md`) fissa la placca della TV in partita. Tutto il resto del Design System resta valido: niente gradienti, niente blur, niente glow.
+
+- **Placca punteggio** (`ink-800`, testo `paper`): due righe; pallino `ball` prima del nome di chi serve; tre colonne numeriche Set · Game · Punti; cella punti `blue-point` (#2f6fc4) con testo bianco (unica eccezione alla regola del solo giallo-palla, come nel video). Niente orologio, stamina o riga Servizio sulla TV.
+- **Chip «Diretta TV»** (`ink-900` al 85%, pillola, etichetta `paper`, 14–16 px): in alto a destra, solo con la camera larga.
+- **Scheda colpo** in basso a sinistra: quadrato numero 56×56 (`rounded.md`) `ball` con testo `ink-text` per il Posto 0 (vicino) e `paper` con testo `ink-text` per il Posto 1 (lontano); pannello `ink-900` all'82% (piatto, senza blur) con titolo (Title, `paper`) e sottotitolo (Label, `muted`).
+- **Scheda statistiche** in basso a destra: pannello come sopra; km/h in Display, giri/min in Title, «NOME · tipo» in Label, cinque tacche 4×10 px (`rounded.sm`): piene `ball`, vuote `ink-600`.
+- **Banner punto** in alto al centro: etichetta «Vincente» (`paper`) + pastiglia `blue-point` con testo `paper` «Punto NOME».
+- **Scheda replay**: come la scheda colpo, sottotitolo «replay al rallentatore».
+- **In partita** la barra comandi in basso, i suggerimenti e il riquadro QR sono nascosti (tasto `H` o `?comandi=1` per mostrarli; il QR resta in collegamento e in pausa telefono).
