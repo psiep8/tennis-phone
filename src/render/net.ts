@@ -1,8 +1,10 @@
-// Tennis net: two posts, a bold cord grid that follows the catenary of the top tape, the white tape and the centre strap.
-// Everything is built in code (the old arena-net.glb had a 6-12 cm gap under the tape at the centre and weighed 8.3 MB):
-// the top cords end inside the tape, the cords are 1.5 cm thick so they read from the far camera, and grid, tape and
-// posts bend when the ball hits them. match.netPing reports each contact; netMotion.ts gives the offsets.
+// Tennis net (G4): two posts with a crank, a white tape with soft folds, a centre strap and a fine mesh
+// drawn as an alpha texture with mipmaps (transparent, no depth write) so the cords stay thin up close and
+// melt into a light dark veil far away. The mesh follows the catenary of the tape bottom and, together with
+// tape and posts, bends when the ball hits it (netMotion.ts). Everything is built in code; the old
+// arena-net.glb had a 6-12 cm gap under the tape at the centre and weighed 8.3 MB.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COURT, NET_SPEC } from '../config.ts';
 import {
   ballPocketX, makeImpulse, netOffset, postTilt, stepImpulses,
@@ -11,29 +13,90 @@ import {
 
 const Z_POST = COURT.doublesWidth / 2 + COURT.netPostOffset; // 6.399 m: posts at z = +/- Z_POST
 const BOTTOM = 0.03; // bottom cord just above the court
-const ROWS = 12; // gaps between the horizontal cords
-const COL_STEP = 0.07; // lateral spacing of the vertical cords
-const H_SEG = 56; // segments along a horizontal cord (shape of the dent)
-const V_SEG = 7; // segments along a vertical cord
-const CORD = 0.0075; // half side of a cord: 1.5 cm square, bold
+const NET_COLS = 72; // grid along z for the bending mesh
+const NET_ROWS = 8; // rows from the bottom cord to the tape
+const NET_TILE = 0.26; // metres of net covered by one tile of the mesh texture (four diamond cells)
 const TAPE = NET_SPEC.bandHeight; // 5.5 cm white tape
-const TAPE_HX = 0.013; // half thickness of the tape (a little fatter than the cords)
-const TAPE_SEG = 80;
-const POST_R = 0.05;
+const TAPE_HX = 0.013; // half thickness of the tape
+const TAPE_SEG = 96;
+const POST_R = 0.052;
 
 /** Height of the tape bottom (top of the net mesh) at lateral z: parabolic from the posts to the centre. */
 const cordY = (z: number): number => COURT.netCentre + (COURT.netPost - COURT.netCentre) * (z / Z_POST) ** 2;
 
-/** Collects quads with flat normals into one BufferGeometry (one draw call for the whole net). */
+/** Fine diamond mesh on a transparent tile: two diagonal families, tileable, white (tinted by the material). */
+function meshTexture(): THREE.CanvasTexture {
+  const S = 128;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const g = cv.getContext('2d')!;
+  g.strokeStyle = 'rgba(255,255,255,1)';
+  g.lineWidth = 2.1;
+  g.lineCap = 'square';
+  const step = S / 4; // four diamond cells per tile side
+  for (let k = -S; k <= S; k += step) {
+    g.beginPath();
+    g.moveTo(k, 0);
+    g.lineTo(k + S, S);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(k + S, 0);
+    g.lineTo(k, S);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+}
+
+/** Mesh grid between the bottom cord and the tape bottom (the top edge follows the catenary). */
+function buildNet(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uvs: number[] = [];
+  const idx: number[] = [];
+  for (let r = 0; r <= NET_ROWS; r++) {
+    for (let c = 0; c <= NET_COLS; c++) {
+      const z = -Z_POST + (2 * Z_POST * c) / NET_COLS;
+      const top = cordY(z);
+      const y = BOTTOM + (top - BOTTOM) * (r / NET_ROWS);
+      pos.push(0, y, z);
+      uvs.push(z / NET_TILE, y / NET_TILE);
+    }
+  }
+  for (let r = 0; r < NET_ROWS; r++) {
+    for (let c = 0; c < NET_COLS; c++) {
+      const a = r * (NET_COLS + 1) + c;
+      const b = a + 1;
+      const d = (r + 1) * (NET_COLS + 1) + c;
+      const e = d + 1;
+      idx.push(a, d, b, b, d, e);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Collector of flat-normal quads with one brightness per quad (the tape folds). */
 class Builder {
   pos: number[] = [];
   nor: number[] = [];
+  col: number[] = [];
   idx: number[] = [];
-  quad(a: number[], b: number[], c: number[], d: number[], n: number[]): void {
+  quad(a: number[], b: number[], c: number[], d: number[], n: number[], shade = 1): void {
     const i = this.pos.length / 3;
     for (const p of [a, b, c, d]) {
       this.pos.push(p[0]!, p[1]!, p[2]!);
       this.nor.push(n[0]!, n[1]!, n[2]!);
+      this.col.push(shade, shade, shade);
     }
     this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
@@ -41,68 +104,63 @@ class Builder {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setIndex(this.idx);
     return g;
   }
 }
 
-/** Square-section cord between two points of a horizontal row. */
-function hCord(b: Builder, zA: number, yA: number, zB: number, yB: number, hw: number, hx: number): void {
-  b.quad([-hx, yA + hw, zA], [hx, yA + hw, zA], [hx, yB + hw, zB], [-hx, yB + hw, zB], [0, 1, 0]);
-  b.quad([-hx, yA - hw, zA], [-hx, yB - hw, zB], [hx, yB - hw, zB], [hx, yA - hw, zA], [0, -1, 0]);
-  b.quad([hx, yA - hw, zA], [hx, yB - hw, zB], [hx, yB + hw, zB], [hx, yA + hw, zA], [1, 0, 0]);
-  b.quad([-hx, yA - hw, zA], [-hx, yA + hw, zA], [-hx, yB + hw, zB], [-hx, yB - hw, zB], [-1, 0, 0]);
-}
-
-/** Square-section cord between two heights of a vertical column. */
-function vCord(b: Builder, z: number, yA: number, yB: number, hw: number, hx: number): void {
-  b.quad([hx, yA, z - hw], [hx, yB, z - hw], [hx, yB, z + hw], [hx, yA, z + hw], [1, 0, 0]);
-  b.quad([-hx, yA, z - hw], [-hx, yA, z + hw], [-hx, yB, z + hw], [-hx, yB, z - hw], [-1, 0, 0]);
-  b.quad([-hx, yA, z + hw], [hx, yA, z + hw], [hx, yB, z + hw], [-hx, yB, z + hw], [0, 0, 1]);
-  b.quad([-hx, yA, z - hw], [-hx, yB, z - hw], [hx, yB, z - hw], [hx, yA, z - hw], [0, 0, -1]);
-}
-
-function buildNet(): THREE.BufferGeometry {
-  const b = new Builder();
-  // Horizontal cords, from the bottom cord up to the tape bottom (the top cord sits inside the tape: no gap).
-  for (let r = 0; r <= ROWS; r++) {
-    const f = r / ROWS;
-    for (let i = 0; i < H_SEG; i++) {
-      const zA = -Z_POST + (2 * Z_POST * i) / H_SEG;
-      const zB = -Z_POST + (2 * Z_POST * (i + 1)) / H_SEG;
-      const yA = BOTTOM + (cordY(zA) - BOTTOM) * f;
-      const yB = BOTTOM + (cordY(zB) - BOTTOM) * f;
-      hCord(b, zA, yA, zB, yB, CORD, CORD);
-    }
-  }
-  // Vertical cords every 7 cm, from the bottom cord to the tape bottom.
-  const cols = Math.round((2 * Z_POST) / COL_STEP);
-  for (let k = 0; k <= cols; k++) {
-    const z = -Z_POST + (2 * Z_POST * k) / cols;
-    const top = cordY(z);
-    for (let s = 0; s < V_SEG; s++) {
-      const yA = BOTTOM + ((top - BOTTOM) * s) / V_SEG;
-      const yB = BOTTOM + ((top - BOTTOM) * (s + 1)) / V_SEG;
-      vCord(b, z, yA, yB, CORD, CORD);
-    }
-  }
-  return b.geometry();
-}
-
+/** White tape along the catenary: gentle creases (shade per segment) and a slightly brighter top face. */
 function buildTape(): THREE.BufferGeometry {
   const b = new Builder();
   const hx = TAPE_HX;
   for (let i = 0; i < TAPE_SEG; i++) {
     const zA = -Z_POST + (2 * Z_POST * i) / TAPE_SEG;
     const zB = -Z_POST + (2 * Z_POST * (i + 1)) / TAPE_SEG;
+    const zm = (zA + zB) / 2;
     const bA = cordY(zA), bB = cordY(zB);
     const tA = bA + TAPE, tB = bB + TAPE;
-    b.quad([-hx, bA, zA], [-hx, bB, zB], [-hx, tB, zB], [-hx, tA, zA], [-1, 0, 0]);
-    b.quad([hx, bA, zA], [hx, tA, zA], [hx, tB, zB], [hx, bB, zB], [1, 0, 0]);
-    b.quad([-hx, tA, zA], [hx, tA, zA], [hx, tB, zB], [-hx, tB, zB], [0, 1, 0]);
-    b.quad([-hx, bA, zA], [-hx, bB, zB], [hx, bB, zB], [hx, bA, zA], [0, -1, 0]);
+    // Soft cloth folds: regular gentle waves plus a darker crease every ~1.1 m.
+    const crease = Math.abs(Math.cos((zm / 1.12) * Math.PI)) ** 10;
+    const shade = 0.9 + 0.055 * Math.sin(zm * 3.7 + 0.6) + 0.03 * Math.sin(zm * 11.3) - 0.11 * crease;
+    b.quad([-hx, bA, zA], [-hx, bB, zB], [-hx, tB, zB], [-hx, tA, zA], [-1, 0, 0], shade * 0.98);
+    b.quad([hx, bA, zA], [hx, tA, zA], [hx, tB, zB], [hx, bB, zB], [1, 0, 0], shade);
+    b.quad([-hx, tA, zA], [hx, tA, zA], [hx, tB, zB], [-hx, tB, zB], [0, 1, 0], Math.min(1.04, shade + 0.05));
+    b.quad([-hx, bA, zA], [-hx, bB, zB], [hx, bB, zB], [hx, bA, zA], [0, -1, 0], shade * 0.9);
   }
   return b.geometry();
+}
+
+/** Vertex-colour helper for the post parts. */
+function tinted(geo: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const n = g.attributes.position.count;
+  const c = new THREE.Color(color);
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  return g;
+}
+
+/** Real net post: dark steel post, cap, white tape band, base plate and a crank on the near side. */
+function buildPost(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const H = COURT.netPost;
+  parts.push(tinted(new THREE.CylinderGeometry(POST_R * 0.92, POST_R, H, 14).translate(0, H / 2, 0), 0x26342e));
+  parts.push(tinted(new THREE.CylinderGeometry(POST_R * 1.12, POST_R * 1.12, 0.03, 14).translate(0, H + 0.015, 0), 0x1b2621)); // cap
+  parts.push(tinted(new THREE.CylinderGeometry(POST_R * 1.06, POST_R * 1.06, 0.055, 14).translate(0, 0.9, 0), 0xe9ebe6)); // white tape tie
+  parts.push(tinted(new THREE.CylinderGeometry(POST_R * 1.7, POST_R * 1.9, 0.025, 14).translate(0, 0.0125, 0), 0x1a211d)); // base
+  // Crank: axle toward the near camera (-x), arm and knob.
+  const axle = new THREE.CylinderGeometry(0.018, 0.018, 0.1, 8).rotateZ(Math.PI / 2).translate(-POST_R - 0.045, 0.5, 0);
+  parts.push(tinted(axle, 0x37443f));
+  parts.push(tinted(new THREE.BoxGeometry(0.024, 0.17, 0.03).translate(-POST_R - 0.1, 0.42, 0), 0x37443f));
+  parts.push(tinted(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 8).rotateZ(Math.PI / 2).translate(-POST_R - 0.12, 0.335, 0), 0x141b18));
+  return mergeGeometries(parts)!;
 }
 
 export type NetView = {
@@ -119,17 +177,23 @@ export function createNet(): NetView {
   const group = new THREE.Group();
   group.name = 'net';
 
+  // Fine mesh: alpha-textured transparent sheet, no depth write, so mipmaps fade it to a soft dark veil at
+  // distance instead of a solid black wall (castShadow off: a transparent sheet would shade as a full rectangle).
   const netGeo = buildNet();
   const netPos = netGeo.attributes.position as THREE.BufferAttribute;
-  const netMesh = new THREE.Mesh(netGeo, new THREE.MeshStandardMaterial({ color: 0x24282c, roughness: 0.82, metalness: 0, side: THREE.DoubleSide }));
+  const netMesh = new THREE.Mesh(
+    netGeo,
+    new THREE.MeshStandardMaterial({ color: 0x141a1e, map: meshTexture(), roughness: 0.86, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  );
   netMesh.name = 'netMesh';
-  netMesh.castShadow = true;
-  netMesh.receiveShadow = true;
+  netMesh.renderOrder = 1;
+  netMesh.castShadow = false;
+  netMesh.receiveShadow = false;
   group.add(netMesh);
 
   const tapeGeo = buildTape();
   const tapePos = tapeGeo.attributes.position as THREE.BufferAttribute;
-  const tapeMesh = new THREE.Mesh(tapeGeo, new THREE.MeshStandardMaterial({ color: 0xf2f4f0, roughness: 0.7, metalness: 0, side: THREE.DoubleSide }));
+  const tapeMesh = new THREE.Mesh(tapeGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.68, metalness: 0, side: THREE.DoubleSide }));
   tapeMesh.castShadow = true;
   group.add(tapeMesh);
 
@@ -144,9 +208,8 @@ export function createNet(): NetView {
   group.add(strap);
 
   // Posts: pivot at the foot so a hit can tilt them.
-  const postMat = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.5, metalness: 0.2 });
-  const postGeo = new THREE.CylinderGeometry(POST_R, POST_R, COURT.netPost, 14);
-  postGeo.translate(0, COURT.netPost / 2, 0);
+  const postMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.42 });
+  const postGeo = buildPost();
   const posts: { z: number; pivot: THREE.Group }[] = [];
   for (const side of [-1, 1]) {
     const pivot = new THREE.Group();

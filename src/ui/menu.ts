@@ -7,12 +7,13 @@ import { QUALITY_TIERS, isQuality, type QualityTier } from '../render/quality.ts
 import type { MenuKey } from '../net/protocol.ts';
 
 export type MenuQuality = 'auto' | QualityTier;
-export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; surface: SurfaceName; quality: MenuQuality };
+export type MenuBall = 'big' | 'real'; // G4: readable ball (12 cm) or the real 6.7 cm ball
+export type MenuChoices = { players: 1 | 2; difficulty: Difficulty; surface: SurfaceName; quality: MenuQuality; ball: MenuBall };
 export type MenuScreen = 'setup' | 'over' | 'pause';
 export type MenuCommand = 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character' | null;
 
 export type MenuRow =
-  | { kind: 'option'; id: 'players' | 'difficulty' | 'surface' | 'quality'; label: string; value: string; disabled: boolean }
+  | { kind: 'option'; id: 'players' | 'difficulty' | 'surface' | 'quality' | 'ball'; label: string; value: string; disabled: boolean }
   | { kind: 'action'; id: 'start' | 'rematch' | 'to-setup' | 'keyboard' | 'character'; label: string };
 
 export type MenuState = {
@@ -43,6 +44,8 @@ const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 const DIFF_LABEL: Record<Difficulty, string> = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
 const QUALITY_ORDER: MenuQuality[] = ['auto', ...QUALITY_TIERS];
 const QUALITY_LABEL: Record<MenuQuality, string> = { auto: 'Auto', bassa: 'Bassa', media: 'Media', alta: 'Alta' };
+const BALL_ORDER: MenuBall[] = ['big', 'real'];
+const BALL_LABEL: Record<MenuBall, string> = { big: 'Grande · 12 cm', real: 'Reale · 6,7 cm' };
 
 /** Court from ?superficie= (aliases: terra/clay, erba/grass, indoor, outdoor/hard; anything else = hard). */
 export function surfaceFromParam(raw: string): SurfaceName {
@@ -68,6 +71,7 @@ export function choicesFromQuery(search: string): MenuChoices {
     difficulty: isDifficulty(d) ? d : AI.defaultDifficulty,
     surface: surfaceFromParam(q.get('superficie') ?? ''),
     quality: qualityFromParam(q.get('qualita') ?? ''),
+    ball: q.get('pallareale') === '1' ? 'real' : 'big',
   };
 }
 
@@ -86,6 +90,8 @@ export function menuUrl(c: MenuChoices, search: string): string {
   else q.delete('superficie');
   if (c.quality !== 'auto') q.set('qualita', c.quality);
   else q.delete('qualita');
+  if (c.ball === 'real') q.set('pallareale', '1');
+  else q.delete('pallareale');
   return `?${q.toString()}`;
 }
 
@@ -111,6 +117,7 @@ export function menuRows(m: MenuState): MenuRow[] {
     { kind: 'option', id: 'difficulty', label: 'Difficoltà', value: two ? 'Non serve' : DIFF_LABEL[c.difficulty], disabled: two },
     { kind: 'option', id: 'surface', label: 'Superficie', value: SURFACES.find((s) => s.id === c.surface)!.label, disabled: false },
     { kind: 'option', id: 'quality', label: 'Qualità', value: QUALITY_LABEL[c.quality], disabled: false },
+    { kind: 'option', id: 'ball', label: 'Palla', value: BALL_LABEL[c.ball], disabled: false }, // G4: reale | grande
     { kind: 'action', id: 'character', label: 'Personaggio' }, // F10: opens the character creator
     { kind: 'action', id: 'start', label: 'Inizia a giocare' },
   ];
@@ -194,7 +201,8 @@ export function menuKey(m: MenuState, key: MenuKey): { menu: MenuState; command:
     if (cur.id === 'players') choices.players = choices.players === 1 ? 2 : 1;
     else if (cur.id === 'difficulty') choices.difficulty = cycle(DIFF_ORDER, choices.difficulty, dir);
     else if (cur.id === 'surface') choices.surface = cycle(SURFACES.map((s) => s.id), choices.surface, dir);
-    else choices.quality = cycle(QUALITY_ORDER, choices.quality, dir);
+    else if (cur.id === 'quality') choices.quality = cycle(QUALITY_ORDER, choices.quality, dir);
+    else choices.ball = cycle(BALL_ORDER, choices.ball, dir);
   } else if (key === 'ok') {
     row = (row + 1) % rows.length; // OK on a choice confirms it and moves to the next row
   }

@@ -1,5 +1,6 @@
 // Ball mesh: imported high-detail tennis ball (CC0, see assets/CREDITS.md) plus a blob shadow that is always visible.
-// Falls back to the procedural felt ball if the model file cannot be loaded.
+// Falls back to the procedural felt ball if the model file cannot be loaded. The radius is passed in by main.ts
+// (G4, "Palla: reale | grande": real ball 6.7 cm diameter, default readable ball 12 cm, see config.ts).
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { BALL_RADIUS } from '../sim/ball.ts';
@@ -31,9 +32,9 @@ function feltTexture(): THREE.CanvasTexture {
   return t;
 }
 
-function proceduralBall(): THREE.Mesh {
+function proceduralBall(radius: number): THREE.Mesh {
   const ball = new THREE.Mesh(
-    new THREE.SphereGeometry(RENDER.ballVisualRadius, 24, 16),
+    new THREE.SphereGeometry(radius, 24, 16),
     new THREE.MeshStandardMaterial({ map: feltTexture(), roughness: 0.9, metalness: 0 }),
   );
   ball.castShadow = true;
@@ -41,7 +42,7 @@ function proceduralBall(): THREE.Mesh {
 }
 
 /** Loads the GLB ball, centres it on its own box and scales it to the visual radius. */
-async function modelBall(url: string): Promise<THREE.Group> {
+async function modelBall(url: string, radius: number): Promise<THREE.Group> {
   const gltf = await gltfLoader().loadAsync(url);
   const o = gltf.scene;
   o.updateMatrixWorld(true);
@@ -54,21 +55,21 @@ async function modelBall(url: string): Promise<THREE.Group> {
   });
   o.position.copy(center).multiplyScalar(-1);
   const holder = new THREE.Group();
-  holder.scale.setScalar((RENDER.ballVisualRadius * 2) / Math.max(size.x, size.y, size.z));
+  holder.scale.setScalar((radius * 2) / Math.max(size.x, size.y, size.z));
   holder.add(o);
   return holder;
 }
 
-export async function createBallView(scene: THREE.Scene, url?: string): Promise<BallView> {
+export async function createBallView(scene: THREE.Scene, url?: string, radius: number = RENDER.ballVisualRadius): Promise<BallView> {
   let mesh: THREE.Object3D | null = null;
   if (url) {
     try {
-      mesh = await modelBall(url);
+      mesh = await modelBall(url, radius);
     } catch {
       mesh = null;
     }
   }
-  const ball = mesh ?? proceduralBall();
+  const ball = mesh ?? proceduralBall(radius);
   scene.add(ball);
 
   const blob = new THREE.Mesh(

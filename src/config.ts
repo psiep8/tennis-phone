@@ -298,7 +298,8 @@ export const FOOTWORK = {
 
 export const RENDER = {
   pixelRatioCap: 1.5,
-  ballVisualRadius: 0.06, // slightly larger than the real ball for readability
+  ballVisualRadius: 0.06, // slightly larger than the real ball for readability (G4: "Palla: grande")
+  ballRealRadius: 0.0335, // ITF type 2 ball: 6.54-6.86 cm diameter (G4: "Palla: reale")
   cameraFov: 36,
   cameraPos: { x: -24, y: 7.5, z: 0 },
   cameraLook: { x: -4, y: 0, z: 0 },

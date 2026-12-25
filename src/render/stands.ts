@@ -16,9 +16,10 @@ import { addFlipBoard } from './flipboard.ts';
 import { addPalace } from './palace.ts';
 import { addCubeScreen, addLedRing, addTunnel } from './palaceGear.ts';
 import { loadPbr } from './pbr.ts';
+import type { ClubBoard } from './clubBoard.ts';
 
 export type { Slot } from './bowl.ts';
-export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean; fans?: number[]; bench?: boolean };
+export type VenueView = { slots: Slot[]; crowdDim?: number; flashes?: boolean; fans?: number[]; bench?: boolean; board?: ClubBoard };
 
 const SCOREBOARD_FILE = 'models/stadium/scoreboard-3dassets.glb';
 const TOWER_FILE = 'models/stadium/stand-vinish-stadium-floodlight-tower.glb';

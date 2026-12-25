@@ -13,6 +13,8 @@ import { createPost } from './render/post.ts';
 import { createQualityControl } from './render/quality.ts';
 import { createCourt, dressCourt } from './render/court.ts';
 import { createBallView } from './render/ball.ts';
+import { createContactShadows } from './render/contactShadow.ts';
+import { boardRows } from './render/clubBoard.ts';
 import { createPlayerView } from './render/player.ts';
 import { PLAYER_RACKET_ID, RACKETS } from './render/racket.ts';
 import { dressAudience, type StadiumView } from './render/stadium.ts';
@@ -48,7 +50,7 @@ import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
 import type { SwingType } from './net/protocol.ts';
 import { missingPhones, needAtStart, notePhonePresent, skipSlot0, type PhoneNeed } from './net/presence.ts';
-import { MATCH, NET, PLAYER, QUALITY, SHOT, STAMINA } from './config.ts';
+import { MATCH, NET, PLAYER, QUALITY, RENDER, SHOT, STAMINA } from './config.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Canvas #game not found');
@@ -75,6 +77,8 @@ const query = new URLSearchParams(location.search);
 // ?qualita=bassa|media|alta (quality "auto" = picked from the first seconds of frame time). The TV menu can change them.
 const startChoices = choicesFromQuery(location.search);
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
+const ballChoice = startChoices.ball; // G4: readable ball (12 cm) or the real 6.7 cm ball
+const ballRadius = ballChoice === 'real' ? RENDER.ballRealRadius : RENDER.ballVisualRadius;
 const surface: SurfaceName = startChoices.surface;
 const courtView = createCourt(surface);
 const court = courtView.group;
@@ -82,6 +86,7 @@ const netView = courtView.net; // net, tape and posts: they bend when the ball h
 stage.scene.add(court);
 applyVenue(stage, court, surface);
 const fx = createEffects(stage.scene, surface);
+const contactShadows = createContactShadows(stage.scene); // G6: soft contact shadow under both players
 // F4: ground mark of the aimed target, shown while charging a shot on Easy and Normal (not on Hard).
 const aimMark = new THREE.Mesh(
   new THREE.RingGeometry(0.24, 0.36, 40),
@@ -129,11 +134,11 @@ const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
 const profile = loadCharacter();
 const playerModel = modelOf(profile);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
-  createBallView(stage.scene, `${base}models/balls/${ballModel}`),
+  createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerModel.file}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint),
-  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined }),
+  stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined, board: undefined }),
   naturePromise,
   backdropPromise,
   courtsidePromise,
@@ -370,7 +375,7 @@ const PAUSE_LINE = { text: PAUSE_TEXT, tone: 'none' } as const;
 
 /** Choices the game is playing with right now (quality may also change with the Q key or the button). */
 function currentChoices(): MenuChoices {
-  return { players: twoPlayer ? 2 : 1, difficulty, surface, quality: quality.auto ? 'auto' : quality.current };
+  return { players: twoPlayer ? 2 : 1, difficulty, surface, quality: quality.auto ? 'auto' : quality.current, ball: ballChoice };
 }
 
 /** Start or restart a match in place with these choices (same court). */
@@ -441,7 +446,7 @@ function onMenuCommand(cmd: Exclude<MenuCommand, null>, choices: MenuChoices): v
     return;
   }
   const use = cmd === 'rematch' ? currentChoices() : choices;
-  if (use.surface !== surface) {
+  if (use.surface !== surface || use.ball !== ballChoice) {
     // Another court: the venue is built at load, so reload with the new address (?avvio=1 skips this menu).
     location.search = menuUrl(use, location.search);
     return;
@@ -702,6 +707,7 @@ stage.renderer.setAnimationLoop(() => {
       t: rt, x: L(r0.ax, r1.ax), z: L(r0.az, r1.az), swingT: r0.aSw, stroke: r0.aStroke,
       serveT: r0.aSv, ball: rBall, incoming: rPlay && r0.hitBy === 0 && rvx > 0, mood: 'none', moodT: 0, surface,
     });
+    contactShadows.update(L(r0.px, r1.px), L(r0.pz, r1.pz), L(r0.ax, r1.ax), L(r0.az, r1.az));
     const u = (replay.cursor - replay.from) / Math.max(1, replay.to - 1 - replay.from);
     applyReplayCamera(stage.camera, replay.shot, { playerX: L(r0.px, r1.px), playerZ: L(r0.pz, r1.pz), ball: rBall }, Math.max(0, Math.min(1, u)), venueFor(surface).overview);
   } else {
@@ -768,6 +774,7 @@ stage.renderer.setAnimationLoop(() => {
       surface,
     });
     applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p });
+    contactShadows.update(match.playerX, match.playerZ, match.ai.x, match.ai.z);
     const showAim = !menuView.open && match.holding && (match.phase === 'serveFlight' || match.phase === 'rally') && difficulty !== 'hard';
     if (showAim) {
       const tg = aimTarget(match.aimX, match.aimY, match.holdShot);
@@ -787,6 +794,8 @@ stage.renderer.setAnimationLoop(() => {
 
   hud.onEvents(events);
   hud.update(match);
+  // Physical scoreboard (when the venue has one): same rows as the TV HUD (set, game, points).
+  venueView.board?.update(boardRows(match.score, scoreboardNames(location.search, twoPlayer)));
 
   // Tell the phones the score and the last feedback (heartbeat has no text, so it never re-triggers feedback).
   // While paused the heartbeat repeats "Partita in pausa", so a phone that reconnects during the pause sees it too.

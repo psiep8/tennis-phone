@@ -1,5 +1,7 @@
 // Court floor drawn into one texture, at exact ITF sizes, in four surfaces: outdoor cement (hard),
-// clay, grass and indoor cement. Also holds the procedural net and the imported net/chair (see assets/CREDITS.md).
+// clay, grass and indoor cement. Also holds the procedural net and the imported chair (see assets/CREDITS.md).
+// G4: the cement floor is acrylic: sand grain as a tiled normal map, non-uniform roughness map, rubber
+// scuff streaks at the baselines, faint foot wear and lint are painted in the 4K court texture.
 import * as THREE from 'three';
 import { gltfLoader } from './gltf.ts';
 import { COURT } from '../config.ts';
@@ -119,14 +121,72 @@ function drawCourt(surface: SurfaceName): HTMLCanvasElement {
     g.fillStyle = grad;
     g.fillRect(0, 0, TEXTURE_W, TEXTURE_H);
   } else {
-    // Outdoor cement: flat teal-blue court, brick-red surround, slightly worn.
+    // Outdoor acrylic cement: flat acrylic colours, soft mottling, fine sand grain, rubber scuff marks near
+    // both baselines and the slide zones, faint foot wear, lint specks.
     g.fillStyle = pal.court;
     g.fillRect(px(-half), py(-dw), COURT.length * m, COURT.doublesWidth * m);
-    for (let i = 0; i < 5000; i++) {
+    // Broad, soft tonal patches (roller marks and wear) over court and surround.
+    for (let i = 0; i < 34; i++) {
+      const onCourt = i % 2 === 0;
+      const x = onCourt ? px((rnd() * 2 - 1) * half) : rnd() * TEXTURE_W;
+      const y = onCourt ? py((rnd() * 2 - 1) * dw) : rnd() * TEXTURE_H;
+      const r = (1.4 + rnd() * 2.6) * m;
+      const light = rnd() < 0.5;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, light ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.055)');
+      grad.addColorStop(1, light ? 'rgba(255,255,255,0)' : 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    // Fine sand grain of the acrylic surface all over.
+    for (let i = 0; i < 16000; i++) {
       const x = rnd() * TEXTURE_W;
       const y = rnd() * TEXTURE_H;
-      g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.035)';
-      g.fillRect(x, y, 2 + rnd() * 3, 2 + rnd() * 3);
+      const s = 1 + rnd() * 2;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+      g.fillRect(x, y, s, s);
+    }
+    // Rubber scuffs: dark curved brake marks and short streaks near both baselines.
+    g.lineCap = 'round';
+    for (const bx of [-half, half]) {
+      for (let i = 0; i < 46; i++) {
+        const side = rnd() < 0.5 ? -1 : 1; // in front of / behind the baseline
+        const z = (rnd() * 2 - 1) * (dw - 0.2);
+        const x = bx + side * (0.15 + rnd() * 2.4);
+        if (Math.abs(x) > half + 2.0) continue;
+        const len = (0.25 + rnd() * 0.9) * m;
+        const w = (0.025 + rnd() * 0.05) * m;
+        g.strokeStyle = `rgba(24,28,32,${(0.06 + rnd() * 0.1).toFixed(3)})`;
+        g.lineWidth = w;
+        g.beginPath();
+        const sweep = 1.6 + rnd() * 2.2;
+        g.arc(px(x), py(z), len, rnd() * Math.PI, rnd() * Math.PI + sweep * (rnd() < 0.5 ? 1 : -0.5));
+        g.stroke();
+      }
+      // Faint lighter wear in front of the baseline (feet brushing the acrylic) and short dark streaks.
+      const r = 2.4 * m;
+      const cx = px(bx + 0.5);
+      const cy = py(0);
+      const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grad.addColorStop(0, 'rgba(235,240,238,0.10)');
+      grad.addColorStop(1, 'rgba(235,240,238,0)');
+      g.fillStyle = grad;
+      g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      for (let k = 0; k < 14; k++) {
+        const z = -2.4 + rnd() * 4.8;
+        const x = bx + (rnd() < 0.5 ? 1 : -1) * (0.3 + rnd() * 1.8);
+        g.strokeStyle = `rgba(20,24,28,${(0.05 + rnd() * 0.07).toFixed(3)})`;
+        g.lineWidth = (0.03 + rnd() * 0.04) * m;
+        g.beginPath();
+        g.moveTo(px(x), py(z));
+        g.lineTo(px(x + (rnd() - 0.5) * 0.35), py(z + (rnd() - 0.5) * 0.35));
+        g.stroke();
+      }
+    }
+    // Lint: a few tiny pale fibres and specks.
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = `rgba(255,255,255,${(0.06 + rnd() * 0.1).toFixed(3)})`;
+      g.fillRect(rnd() * TEXTURE_W, rnd() * TEXTURE_H, 1 + rnd() * 2, 1);
     }
   }
 
@@ -259,6 +319,55 @@ export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * Tileable acrylic grain for the hard court (G4): a tiled normal map (sand grain bumps) and a roughness map
+ * with values 0.72..0.96 (polished and rougher patches), both data maps (linear, no sRGB). 128 x 128 px,
+ * repeated over the floor: normal every ~2 m, roughness every ~6 m.
+ */
+function hardGrain(): { normal: THREE.DataTexture; rough: THREE.DataTexture } {
+  const S = 128;
+  const rnd = seeded(91731);
+  const h = new Float32Array(S * S);
+  for (let i = 0; i < h.length; i++) h[i] = rnd();
+  const sm = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += h[((y + dy + S) % S) * S + ((x + dx + S) % S)]!;
+      sm[y * S + x] = sum / 9;
+    }
+  }
+  const nData = new Uint8Array(S * S * 4);
+  const rData = new Uint8Array(S * S * 4);
+  const at = (x: number, y: number): number => sm[((y + S) % S) * S + ((x + S) % S)]!;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * 6;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * 6;
+      const len = Math.hypot(dx, dy, 1);
+      const o = (y * S + x) * 4;
+      nData[o] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+      nData[o + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+      nData[o + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+      nData[o + 3] = 255;
+      const rough = Math.max(0.6, Math.min(0.98, 0.72 + 0.2 * sm[y * S + x]! + 0.04 * Math.sin(x * 0.21 + y * 0.17)));
+      rData[o] = rData[o + 1] = rData[o + 2] = Math.round(rough * 255);
+      rData[o + 3] = 255;
+    }
+  }
+  const normal = new THREE.DataTexture(nData, S, S);
+  normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+  normal.repeat.set(18, 9);
+  normal.anisotropy = 4;
+  normal.needsUpdate = true;
+  const rough = new THREE.DataTexture(rData, S, S);
+  rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
+  rough.repeat.set(6, 3);
+  rough.anisotropy = 4;
+  rough.needsUpdate = true;
+  return { normal, rough };
+}
+
 export type CourtView = { group: THREE.Group; net: NetView };
 
 export function createCourt(surface: SurfaceName = 'hard'): CourtView {
@@ -268,10 +377,16 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
   const tex = new THREE.CanvasTexture(drawCourt(surface));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(worldW, worldD),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: surface === 'indoor' ? 0.55 : 0.92, metalness: 0 }),
-  );
+  const floorMat = new THREE.MeshStandardMaterial({ map: tex, roughness: surface === 'indoor' ? 0.55 : 0.92, metalness: 0 });
+  if (surface === 'hard') {
+    // Acrylic sand grain (G4): normal map for relief in the sun, roughness map for non-uniform sheen.
+    const grain = hardGrain();
+    floorMat.normalMap = grain.normal;
+    floorMat.normalScale.set(0.45, 0.45);
+    floorMat.roughnessMap = grain.rough;
+    floorMat.roughness = 1;
+  }
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldD), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   floor.userData.groundLayer = true; // hidden when a photographed ground takes over (clay, grass: see nature.ts)
@@ -282,14 +397,15 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
     new THREE.PlaneGeometry(160, 110),
     new THREE.MeshStandardMaterial({ color: pal.ground, roughness: 1 }),
   );
-  ground.name = 'court-ground'; // gets the concrete photo in the two cement venues (pbr.ts, dressApron)
+  ground.name = 'court-ground'; // gets the concrete photo in the Grande catino (pbr.ts, dressApron)
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   ground.receiveShadow = true;
   ground.userData.groundLayer = true;
   group.add(ground);
 
-  // Net, tape and posts built in code (src/render/net.ts): bold cords, no gap under the tape, and they move on hits.
+  // Net, tape and posts built in code (src/render/net.ts): fine alpha-textured mesh, folded white tape, centre
+  // strap, real posts with crank; mesh, tape and posts move on hits.
   const net = createNet();
   group.add(net.group);
   return { group, net };
