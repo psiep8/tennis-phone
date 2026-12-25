@@ -270,6 +270,15 @@ Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots
 | `docs/screenshots/realismo/riferimenti/grass.jpg` | Longwood Cricket Club, Chestnut Hill MA | John Phelan | https://commons.wikimedia.org/wiki/File:Longwood_Cricket_Club,_Chestnut_Hill_MA.jpg | **CC BY-SA 3.0** |
 | `docs/screenshots/realismo/riferimenti/indoor.jpg` | AEC Indoor Tennis Courts | Seyhan668 | https://commons.wikimedia.org/wiki/File:AEC_Indoor_Tennis_Courts.jpg | **CC BY-SA 4.0** |
 
+## Atleta realistico R1 (25/12 notte) — MPFB2 / MakeHuman, CC0
+
+Creato con **Blender 4.5.9 LTS** (portable, in `C:\Users\peppa\tools`, non incluso nel gioco) e **MPFB 2.0.18** (GPL-3.0, solo strumento). Tutti i pezzi dell'atleta vengono dai pacchetti **CC0** di MakeHuman Community; il file è ottimizzato con gltf-transform (meshopt + WebP).
+
+| File | Pezzo | Autore / fonte | Licenza |
+| --- | --- | --- | --- |
+| `public/models/characters/athlete-m.glb` | Giocatore: uomo adulto atleta — mesh base MakeHuman, pelle `young_caucasian_male`, occhi `low-poly`, sopracciglia `eyebrow001`, ciglia `eyelashes01`, capelli `short02` ([MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)), t-shirt `elvs_crude_t-shirt_male` (shirts01), pantaloncini da `cortu_cargo_pants` tagliati a metà coscia (pants01), scarpe `shoes01` (shoes01). Colori del completo (bianco/blu) dati da noi nel materiale, non dal pacchetto. Mani native del modello | MakeHuman Community e autori dei pacchetti — https://static.makehumancommunity.org/assets/assetpacks/ | CC0 1.0 |
+| `public/models/characters/athlete-o.glb` | Avversario: corporatura più asciutta e bassa, sopracciglia `eyebrow002`, capelli `short03`, scarpe `shoes02`, stesso kit (t-shirt blu, pantaloncini bianchi). Tutti i pezzi dai pacchetti CC0 sopra | MakeHuman Community e autori dei pacchetti | CC0 1.0 |
+
 ## Foto di riferimento per la regia TV (Tappa 3, 25/12, solo documentazione)
 
 Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots/realismo/tappa3/confronto-tv-*.jpg` (fotogramma del gioco a sinistra, foto vera a destra) e in `docs/screenshots/realismo/riferimenti/tv-*.jpg`. Il gioco non le carica: servono solo come riferimento visivo per le inquadrature delle telecamere TV (alta dietro il fondo, bassa a 1 m vicino alla rete, bassa vicino al giocatore). Foto ridimensionate a 1280 px (e ritagliate a 960 × 540 nel confronto); le parti foto restano con la licenza indicata.

@@ -13,7 +13,7 @@ function walk(dir: string): string[] {
 
 test('assets diet S4: every GLB in public/models is used, meshopt-compressed and inside the weight budget', () => {
   const glbs = walk('public/models').filter((f) => f.endsWith('.glb'));
-  assert.ok(glbs.length >= 40 && glbs.length <= 65, `GLB files: ${glbs.length} (108 before the diet; F10 adds 3 real player models)`);
+  assert.ok(glbs.length >= 40 && glbs.length <= 68, `GLB files: ${glbs.length} (108 before the diet; F10 adds 3 real player models; R1 adds athlete-m and athlete-o)`);
   const src =
     walk('src').filter((f) => f.endsWith('.ts') || f.endsWith('.html') || f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')).join('\n') +
     readFileSync('index.html', 'utf8');
@@ -30,12 +30,12 @@ test('assets diet S4: every GLB in public/models is used, meshopt-compressed and
     const b = readFileSync(f);
     const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as { extensionsUsed?: string[] };
     if (!(json.extensionsUsed ?? []).includes('EXT_meshopt_compression')) plain.push(stem);
-    if (size > 1.25 * 1024 * 1024) heavy.push(`${stem} ${Math.round(size / 1024)} KB`);
+    if (size > 2.5 * 1024 * 1024) heavy.push(`${stem} ${Math.round(size / 1024)} KB`);
   }
   assert.deepEqual(unused, [], 'GLB files no code loads: delete them');
   assert.deepEqual(plain, [], 'GLB files without EXT_meshopt_compression');
-  assert.deepEqual(heavy, [], 'single GLB over 1.25 MB');
-  assert.ok(bytes < 10 * 1024 * 1024, `GLBs weigh ${(bytes / 1048576).toFixed(2)} MB (budget 10 MB, was 88 MB)`);
+  assert.deepEqual(heavy, [], 'single GLB over 2.5 MB');
+  assert.ok(bytes < 16 * 1024 * 1024, `GLBs weigh ${(bytes / 1048576).toFixed(2)} MB (budget 16 MB, was 88 MB; raised 25/12 for the realistic athlete)`);
 });
 
 test('bakedGeometry: quantized interleaved attributes become float before a CPU matrix bake', () => {

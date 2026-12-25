@@ -22,6 +22,12 @@ Documento di ricerca e piano. **Nessuna modifica al codice** in questa tappa: se
 - **Da sistemare subito:** in un clone pulito `npm ci` fallisce (`ERESOLVE`: `n8ao` chiede `postprocessing`, che vuole `three < 0.188`). Con `npm ci --legacy-peer-deps` funziona, build compresa. Correzione proposta: un file `.npmrc` con `legacy-peer-deps=true`, poi prova con `npm ci` da zero.
 - Il § 9 dice cosa il video chiede come **livello** e cosa mancava in questo piano.
 
+### Aggiornamento 25/12 notte (dopo la prova del proprietario)
+
+- **Regia TV opzionale**: di serie una sola vista fissa scelta dal giocatore (1–4 / C, all'avvio Lontana); la regia TV si accende con 0/T, il pulsante «Regia TV» o `?regia=tv`. La «TV pulita» vale solo in regia TV.
+- **Rete** di nuovo quella di prima della Tappa 2 (griglia di corde in codice, si flette con la pallina): il cambio di aspetto non era stato chiesto.
+- **Il salto di livello chiesto dal proprietario** (persone e ambiente come nel video) è in `docs/REALISMO-VIDEO.md`: ricerca, sette punti, tappe R1–R5 e le tre decisioni che servono (Blender, budget dei file, nessuna libreria nuova).
+
 ## 1. Stato di partenza (controllato nel codice il 25/12)
 
 - three.js **0.188.0**, `WebGLRenderer`, TypeScript, Vite. Nessun motore di gioco, nessuna libreria di post-produzione esterna.

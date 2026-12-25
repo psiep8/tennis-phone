@@ -187,7 +187,8 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
       const dNeck = dSp.clone().multiply(qm(0, HY * 0.4, 0, HP * 0.4));
       const dHead = dNeck.clone().multiply(qm(0, HY * 0.6, 0, HP * 0.6));
       setBone('Hips', IDENTITY, armatureRestQ, dHips);
-      setBone('neck', dSp, restQ.Spine, dNeck);
+      // Il padre vero di neck è Spine02 (rimesso a riposo): il suo quat di riposo, non quello di Spine.
+      setBone('neck', dSp, restQ.Spine02, dNeck);
       setBone('Head', dNeck, restQ.neck, dHead);
 
       // Arms: the canonical chain (the one the pose IK solved for) fixes where the racket goes.

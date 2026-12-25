@@ -359,8 +359,8 @@ export function createCourt(surface: SurfaceName = 'hard'): CourtView {
   ground.userData.groundLayer = true;
   group.add(ground);
 
-  // Net, tape and posts built in code (src/render/net.ts): fine alpha-textured mesh, folded white tape, centre
-  // strap, real posts with crank; mesh, tape and posts move on hits.
+  // Net, tape and posts built in code (src/render/net.ts): bold cord grid, white tape, centre strap; grid, tape
+  // and posts bend on hits.
   const net = createNet();
   group.add(net.group);
   return { group, net };

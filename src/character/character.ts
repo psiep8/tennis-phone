@@ -65,6 +65,14 @@ export function decodeCharacter(text: string | null | undefined): Character | nu
 }
 
 const KEY = 'tp.character';
+/** True when the player saved a character in the F10 creator (otherwise the default realistic athlete is used). */
+export function hasSavedCharacter(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
 export function loadCharacter(): Character {
   try {
     return decodeCharacter(typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null) ?? defaultCharacter();

@@ -49,7 +49,7 @@ import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, tvUiHidd
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
-import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
+import { hasSavedCharacter, loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
 import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type MenuCommand } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
@@ -138,12 +138,17 @@ const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
 // F10: the player's character is a real Grab3D model (saved by the creator in localStorage); the opponent keeps opponent.glb.
 const profile = loadCharacter();
 const playerModel = modelOf(profile);
+// R1 athlete: realistic adult made with MPFB2 (CC0, see assets/CREDITS.md) is the default player and opponent;
+// a character saved in the F10 creator keeps its Grab3D model.
+const ATHLETE_FILE = 'characters/athlete-m.glb'; // giocatore di serie (senza personaggio salvato in F10)
+const ATHLETE_OPP_FILE = 'characters/athlete-o.glb'; // avversario di serie
+const playerFile = hasSavedCharacter() ? playerModel.file : ATHLETE_FILE;
 // Tappa 2: KTX2 asphalt photo base + state map on the cement floors, loading in parallel with the models.
 const floorDetailPromise = dressFloorDetail(court, base, stage.renderer, surface);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
-  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerModel.file}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
-  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
+  createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/${ATHLETE_OPP_FILE}`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint, surface),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined, board: undefined }),
   naturePromise,
@@ -173,8 +178,8 @@ function updateHint(): void {
   const hint = document.querySelector<HTMLElement>('#hint');
   if (!hint) return;
   hint.textContent = twoPlayer
-    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · 0 regia TV · H comandi · R replay'
-    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · H comandi · R replay';
+    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · 0 regia TV · R replay'
+    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · R replay';
 }
 updateHint();
 // Tappa 3: in play the TV hides bottom bar, hints, clock and phone panel; the H key (or ?comandi=1) shows them again.
@@ -225,8 +230,9 @@ const recordStep = (): void => {
   histN++;
 };
 let camMode: CameraMode = 'lontana';
-// Tappa 3: the automatic TV direction is the default (?regia=manuale or keys 1-4/C give the fixed views back, 0 = TV).
-let regia: 'tv' | 'manuale' = 'tv';
+// Tappa 3: one fixed view chosen by the player (keys 1-4/C or ?vista=...) is the default. The automatic TV direction
+// is optional: key 0/T, the "Regia TV" button, ?regia=tv or ?tv=alta|bassa|spalla (pinned shot for measures).
+let regia: 'tv' | 'manuale' = 'manuale';
 const tvCam = new TvCamera();
 const director = new Director();
 const tvParam = (query.get('tv') ?? '').toLowerCase(); // ?tv=alta|bassa|spalla pins a TV shot (measures and screenshots)
@@ -252,7 +258,7 @@ function setRegia(r: 'tv' | 'manuale'): void {
   updateViewButtons();
 }
 viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
-regiaBtn?.addEventListener('click', () => setRegia('tv'));
+regiaBtn?.addEventListener('click', () => setRegia(regia === 'tv' ? 'manuale' : 'tv'));
 type ReplayState = { from: number; to: number; cursor: number; shot: ReplayShot };
 let replay: ReplayState | null = null;
 let replayShotIdx = 0;
@@ -319,8 +325,8 @@ window.addEventListener('keydown', (e) => {
 });
 const vistaParam = (query.get('vista') ?? '').toLowerCase();
 if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as CameraMode);
-else if ((query.get('regia') ?? '').toLowerCase() === 'manuale') setRegia('manuale');
-else setRegia('tv');
+else if ((query.get('regia') ?? '').toLowerCase() === 'tv' || tvPin !== null) setRegia('tv');
+else setRegia('manuale');
 
 // Difficulty for a one-player match: ?difficolta=easy|normal|hard (default from config) or the TV menu.
 let difficulty: Difficulty = startChoices.difficulty;
@@ -849,9 +855,6 @@ stage.renderer.setAnimationLoop(() => {
     }
   }
 
-  // Tappa 2: alpha-tested net cords close up, soft transparent veil from a distance.
-  netView.setDistance(Math.abs(stage.camera.position.x));
-
   // Footsteps follow the humans' real speed (both in two-player mode); crowd murmur follows phase and rally length.
   const pSpeed = frameDt > 0 ? Math.hypot(match.playerX - lastPx, match.playerZ - lastPz) / frameDt : 0;
   lastPx = match.playerX;
@@ -862,8 +865,9 @@ stage.renderer.setAnimationLoop(() => {
 
   hud.onEvents(events);
   hud.update(match);
-  // Tappa 3: clean broadcast TV in play (H or ?comandi=1 brings bar, hints, clock and phone panel back).
-  document.body.classList.toggle('tv', tvUiHidden(menuView.open, showUi));
+  // Tappa 3: clean broadcast TV in play in TV direction only (H or ?comandi=1 brings bar, hints, clock and phone panel back);
+  // the manual views keep the bottom bar and hints as before.
+  document.body.classList.toggle('tv', regia === 'tv' && tvUiHidden(menuView.open, showUi));
   // Physical scoreboard (when the venue has one): same rows as the TV HUD (set, game, points).
   venueView.board?.update(boardRows(match.score, scoreboardNames(location.search, twoPlayer)));
 

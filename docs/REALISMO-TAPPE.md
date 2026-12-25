@@ -273,6 +273,14 @@ Schermate intere 1280×720: `docs/screenshots/realismo/tappa3/dopo-{hard,clay,gr
 ### Non verificato
 
 - **Video di 20 s giudicato da chi gioca**: non ancora fatto (lo deve guardare il proprietario). Prova breve: `npm run dev`, partire, giocare qualche punto in regia TV e guardare i tagli (bassa in attesa, alta al servizio, spalla allo scambio); provare i tasti 0 e H; rifare la stessa cosa con un telefono vero.
+
+### Revisione dopo la prova del proprietario (25/12 notte)
+
+- **Regia TV opzionale** (`src/main.ts`, `index.html`): di serie una sola vista fissa scelta dal giocatore (tasti 1–4 / C; all'avvio Lontana). La regia TV si accende con **0** (o T), il pulsante «Regia TV» (che ora accende e spegne) o `?regia=tv`; `?tv=alta|bassa|spalla` blocca una inquadratura TV. La «TV pulita» (`body.tv`) vale solo in regia TV: con le viste fisse barra e suggerimenti restano visibili come prima. Suggerimento: via «H comandi».
+- **Rete riportata a quella di prima della Tappa 2** (`src/render/net.ts` = commit `b4696c2`): griglia di corde spesse, nastro, pali; griglia, nastro e pali si flettono con la pallina. `netView.setDistance` e il velo trasparente sono stati tolti; commento di `court.ts` aggiornato.
+- **Verifiche**: `npm test` 225/225, `npm run build` pulito. Nell'anteprima (porta 5180): regia `manuale`, vista Lontana attiva, pulsante «Regia TV» spento, barra visibile.
+- **Non verificato**: la flessione della rete a schermo durante un impatto (ripresa dal codice di prima, `netMotion.ts` non toccato); nessuna prova con telefono vero.
+- Il piano per il salto di livello chiesto dal proprietario (persone e ambiente come nel video) è in `docs/REALISMO-VIDEO.md`.
 - Nessuna prova con telefono o TV fisici: i bot usano un telefono finto e colpi da `window.swing`.
 - L'altezza del giocatore è misurata sulla sagoma (testa a 1,80 m, piedi a 0 m), non sul modello animato.
 - In `bassa` il giocatore lontano resta fuori dal campo: è voluto (guarda il battitore), ma va sentito giocando se il taglio al servizio va bene.

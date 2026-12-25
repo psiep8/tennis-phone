@@ -120,11 +120,15 @@ export type AttachOptions = {
  * scena dal chiamante (scene.add(hands.root)) e tolte insieme al personaggio quando non serve più.
  */
 export async function attachHands(model: THREE.Object3D, opts: AttachOptions): Promise<HandsInfo> {
-  const tpl = await loadHandsTemplate();
-  const clone = skeletonClone(tpl);
-  const all: Record<string, THREE.Object3D> = {};
-  clone.traverse((o) => (all[o.name] = o));
   model.updateMatrixWorld(true);
+  // Modelli con mani native e dita articolate proprie (atleta MPFB): si tengono le loro mani, niente template.
+  const native = !!model.getObjectByName('RightHandIndex1');
+  const all: Record<string, THREE.Object3D> = {};
+  if (!native) {
+    const tpl = await loadHandsTemplate();
+    const clone = skeletonClone(tpl);
+    clone.traverse((o) => (all[o.name] = o));
+  }
   const modelQInv = model.getWorldQuaternion(new THREE.Quaternion()).invert();
   const bone = (n: string): THREE.Object3D => {
     const o = model.getObjectByName(n);
@@ -157,34 +161,45 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
     const qMapModel = modelQInv.clone().multiply(qMapWorld); // frame mano -> modello a riposo
     const handRestModelQ = modelQInv.clone().multiply(handBone.getWorldQuaternion(new THREE.Quaternion()));
 
-    // Radici del template: Hand_R / Hand_L -> [wrist_X, nodi mesh skin, nodi mesh unghie].
-    const wrist = all[`wrist_${side}`]!;
-    const handRoot = all[`Hand_${side}`]!;
-    for (const ch of [...handRoot.children]) {
-      if (ch === wrist) continue;
-      ch.removeFromParent();
-      root.add(ch); // le mesh restano nella scena: bind invariato, la skin la muovono le ossa
+    if (!native) {
+      // Radici del template: Hand_R / Hand_L -> [wrist_X, nodi mesh skin, nodi mesh unghie].
+      const wrist = all[`wrist_${side}`]!;
+      const handRoot = all[`Hand_${side}`]!;
+      for (const ch of [...handRoot.children]) {
+        if (ch === wrist) continue;
+        ch.removeFromParent();
+        root.add(ch); // le mesh restano nella scena: bind invariato, la skin la muovono le ossa
+      }
+      // Polso sotto l'osso Hand del personaggio; hand_R/L e le dita restano figli del polso.
+      handBone.add(wrist);
+      // A2: la mano entra nell'avambraccio di HAND_TUCK (il taglio del vecchio polso nel modello del personaggio
+      // cade prima del giunto: senza questo la cuffia del template resta staccata e se ne vede l'interno).
+      wrist.position.set(0, -HAND_TUCK, 0);
+      wrist.quaternion.copy(handRestModelQ.invert().multiply(qMapModel));
+      wrist.scale.setScalar(k / boneScale); // mano a misura reale nel mondo (le ossa del personaggio possono essere in cm)
     }
-    // Polso sotto l'osso Hand del personaggio; hand_R/L e le dita restano figli del polso.
-    handBone.add(wrist);
-    // A2: la mano entra nell'avambraccio di HAND_TUCK (il taglio del vecchio polso nel modello del personaggio
-    // cade prima del giunto: senza questo la cuffia del template resta staccata e se ne vede l'interno).
-    wrist.position.set(0, -HAND_TUCK, 0);
-    wrist.quaternion.copy(handRestModelQ.invert().multiply(qMapModel));
-    wrist.scale.setScalar(k / boneScale); // mano a misura reale nel mondo (le ossa del personaggio possono essere in cm)
 
     // Socket del manico: figlio dell'osso del palmo, Y = asse del manico, X = verso la nocca dell'indice.
     // grip.ts misura nel frame del polso (origine = articolazione del polso): qui si toglie lo spostamento
     // dell'osso del palmo (A2: prima il socket finiva 7 cm fuori dal palmo, lontano dalle dita che stringono).
     const b = socketBasis(side);
-    const handLocal = all[`hand_${side}`]!.position;
     const sock = new THREE.Object3D();
     sock.name = `gripSocket${side}`;
-    sock.position.set(b.origin.x - handLocal.x, b.origin.y - HAND_TUCK - handLocal.y, b.origin.z - handLocal.z);
-    sock.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    const qb = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
       new THREE.Vector3(b.x.x, b.x.y, b.x.z), new THREE.Vector3(b.y.x, b.y.y, b.y.z), new THREE.Vector3(b.z.x, b.z.y, b.z.z),
     ));
-    all[`hand_${side}`]!.add(sock);
+    if (native) {
+      // Mano nativa: il polso del modello È il frame del polso. Presa in metri nel mondo, poi nello spazio dell'osso mano.
+      const origin = joint.clone().add(new THREE.Vector3(b.origin.x, b.origin.y - HAND_TUCK, b.origin.z).multiplyScalar(k).applyQuaternion(qMapWorld));
+      const world = new THREE.Matrix4().compose(origin, qMapWorld.clone().multiply(qb), new THREE.Vector3(k, k, k));
+      handBone.matrixWorld.clone().invert().multiply(world).decompose(sock.position, sock.quaternion, sock.scale);
+      handBone.add(sock);
+    } else {
+      const handLocal = all[`hand_${side}`]!.position;
+      sock.position.set(b.origin.x - handLocal.x, b.origin.y - HAND_TUCK - handLocal.y, b.origin.z - handLocal.z);
+      sock.quaternion.copy(qb);
+      all[`hand_${side}`]!.add(sock);
+    }
     socket[side] = sock;
 
     const H = HANDLE[side];
@@ -223,6 +238,7 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
   // Posa delle dita: chiusa attorno al manico o aperta (riposo).
   const finger = (name: string): THREE.Object3D | undefined => all[name];
   const setPose = (side: HandSide, pose: HandPose): void => {
+    if (native) return; // le dita native stanno nella posa morbida del modello
     if (pose === 'open') {
       for (const f of ['index', 'middle', 'ring', 'pinky', 'thumb']) for (let j = 1; j <= 4; j++) finger(f + side + j)?.quaternion.identity();
       return;
@@ -231,7 +247,7 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
   };
   setPose('R', 'grip');
   setPose('L', 'open');
-  stripOldHands(model);
+  if (!native) stripOldHands(model);
 
   let racketRef: THREE.Object3D | null = null;
   const setGrip = (grip: GripName): void => {
