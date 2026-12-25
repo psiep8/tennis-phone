@@ -14,7 +14,7 @@ Tutti e tre: **1280×720, 60 fps**, audio AAC stereo.
 - Nel gioco si legge «TENNIS ULTRA» e «CLUB OPEN» sui teloni, HUD in italiano («Diretta TV», «Vincente», «Punto ROSSI», «replay al rallentatore», «giri/min»).
 - **È un altro gioco**: si copiano presentazione, regia, tempi e qualità, **non** il nome «Tennis Ultra» né i loghi. Nel nostro gioco si usano nomi nostri (Tennis Phone, Fair Play, Club…) e i giocatori che abbiamo già.
 
-Scopo: il gioco deve diventare **«praticamente così»**. Qui c'è tutto quello che si vede nei tre video, con i tempi misurati; le tappe per arrivarci sono in `docs/PIANO-CONTINUAZIONE.md` (Parte V e tappe V1–V7).
+Scopo: il gioco deve diventare **«praticamente così»**. Qui c'è tutto quello che si vede nei tre video, con i tempi misurati; le tappe per arrivarci sono in `docs/PIANO-CONTINUAZIONE.md` (Parte V e tappe V1–V7) e l'ordine di programmazione in `docs/FLUSSO-TASK.md`.
 
 **Priorità del proprietario (25/12):** oltre ai colpi, il gioco deve prima di tutto avere **l'ambientazione** del circolo (§5, §8–§9), la **telecamera non fissa** — regia automatica e camere diverse (§4, §8) — e **tutta la realtà che esprimono i video**: luce e ombre delle fronde, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira e rimbalza (§5–§7, §9). HUD, tempi e numeri vengono dopo.
 
@@ -242,4 +242,4 @@ Il riferimento cita nei suoi crediti CMU Graphics Lab Motion Capture Database e 
 | 6 personaggi reali, mani con dita, mira IK (A1–A3) | Chiusura A3 (tabella colpi), footwork R1, esultanza in primo piano, volti/abiti completi (A2) |
 | 72 spettatori 3D + cartoncini | Pubblico e raccattapalle proporzionati per il circolo; giudici seduti; animazioni (A7) |
 
-Tappe concrete e ordine di lavoro: `docs/PIANO-CONTINUAZIONE.md` (Parte V, tappe V1–V7).
+Tappe concrete: `docs/PIANO-CONTINUAZIONE.md` (Parte V, tappe V1–V7). Ordine di programmazione e stato: `docs/FLUSSO-TASK.md`.

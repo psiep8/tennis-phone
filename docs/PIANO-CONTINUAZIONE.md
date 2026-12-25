@@ -1,6 +1,6 @@
 # Tennis Phone — continuazione del documento unico (25/12/2026)
 
-Versione aggiornata al commit `80f5ac3` (25/12, 14:55). Sostituisce il documento importato il 24/12 («Tennis: documento unico delle prossime cose da fare»): riporta **tutto quello che resta da fare** (A3…F11) e aggiunge i **tre video di riferimento** del 24–25/12 (analisi completa in `docs/VIDEO-RIFERIMENTO.md`: il punto intero §1–§7, il trailer §8, i servizi a tempo di tamburo §9), perché il gioco deve diventare **praticamente così**. Quello che è già fatto è stato tolto e riassunto nella Parte 0.
+Versione aggiornata al commit `2078bef` (25/12, 16:31; `npm test` 205/205). Riunisce il documento unico del 24/12 (archiviato in `docs/archivio/2026-12-24-documento-unico.md`) e il Master Plan del 24/12 (`docs/archivio/2026-12-24-master-plan-unificato.md`), riporta **tutto quello che resta da fare** (A3…F11) e aggiunge i **tre video di riferimento** del 24–25/12 (analisi completa in `docs/VIDEO-RIFERIMENTO.md`: il punto intero §1–§7, il trailer §8, i servizi a tempo di tamburo §9), perché il gioco deve diventare **praticamente così**. Quello che è già fatto è stato tolto e riassunto nella Parte 0. **Ordine dei report e coda operativa: `docs/FLUSSO-TASK.md`.**
 
 ## Regole (valgono per tutto il documento)
 
@@ -12,7 +12,7 @@ Versione aggiornata al commit `80f5ac3` (25/12, 14:55). Sostituisce il documento
 - Ogni tappa si confronta con **una foto o un video vero**: per le tappe V1–V7 i fotogrammi di riferimento sono quelli dei video descritti in `docs/VIDEO-RIFERIMENTO.md` (§1–§9, con i tempi). «Sembra bello» non basta.
 - Ogni effetto ha il suo livello di qualità; misura fps, triangoli, draw call e MB prima e dopo.
 - Dove serve un telefono o una TV veri, dillo: non dichiarare provato ciò che non lo è.
-- **Coordina con l'altro processo**: prima di iniziare guarda `git status` e `git log`. Non modificare i file su cui sta lavorando (`src/render/aim.ts`, `tests/mocapBackhand.test.ts`, eventuale `.scratch/`). Metti in commit solo i tuoi file. Lavora nella prima tappa non fatta dell'Ordine di lavoro.
+- **Una sola sessione**: tutto il lavoro si fa qui; non ci sono file riservati a un altro processo. Prima di iniziare guarda `git status` e `git log`; lavora sulla prima tappa non fatta di `docs/FLUSSO-TASK.md`, metti in commit solo i file della tappa e aggiorna lo stato alla fine.
 
 ## Obiettivo e limite
 
@@ -22,14 +22,14 @@ Obiettivo: a prima vista deve sembrare **una ripresa TV di una partita vera**, c
 
 ---
 
-# Parte 0 — Stato al 25/12/2026 (commit `80f5ac3`)
+# Parte 0 — Stato al 25/12/2026 (commit `2078bef`)
 
 ## Fatto (non rifarlo)
 
-- **A1 Impugnatura e mani articolate**, **A2 Dita e presa più fine**, **A3 in corso** (impugnature per colpo, mira IK con bevel, rovescio a due mani su palle alte, mira graduale all'apertura della finestra, salita senza salti di mano e gomiti). Dettagli e misure in `docs/PERSONAGGIO.md`. I 6 modelli Grab3D restano (il «giocatore realistico» MPFB2/Rocketbox dell'MD **non** è fatto: manca Blender e manca il budget).
+- **A1 Impugnatura e mani articolate**, **A2 Dita e presa più fine**, **A3 in gran parte fatto** (impugnature per colpo, mira IK con bevel, rovescio a due mani su palle alte, mira graduale all'apertura della finestra, salita senza salti di mano e gomiti, revisione della mira del 25/12: gomito destro 11,8 cm su 1,8/−0,1, discesa 6,9°). Restano tabella e regole A3 (Passo 7 del flusso) e confronto col video (V6). Dettagli e misure in `docs/PERSONAGGIO.md`. I 6 modelli Grab3D restano (il «giocatore realistico» MPFB2/Rocketbox dell'MD **non** è fatto: manca Blender e manca il budget).
 - Tutto il resto del «già fatto» del 24/12: ombre a contatto, antialiasing temporale, scia leggera; suoni d'ambiente diversi per stadio (sintetizzati); gioco a rete anche per l'IA con passanti e pallonetti (F6); mira, potenza e tempismo da tastiera (F4) e da telefono (F7); stamina (F8); scivolate e appoggi per superficie con polvere e segni (F9); creatore del personaggio con 6 modelli reali e colore del telaio (F10); racchette GLB vere in campo e in anteprima; 4 venue (Grande catino, Arena antica, Club del giardino, Palazzetto notturno) con pubblico, cieli HDRI, texture PBR; telefono con QR, due giocatori, menu TV, viste Lontana/Media/Vicina/POV, replay automatico (1,8 s ×0,35).
-- **Verifiche di oggi (25/12)**: `npm test` 205/205 passati; `npm run build` pulito (vedi fondo documento).
-- **In corso nell'altro processo**: chiusura di **A3** (movimenti dei colpi e mira). Non duplicare il lavoro; riprendi dalla prima tappa non fatta dell'Ordine di lavoro.
+- **Verifiche di oggi (25/12, commit `2078bef`)**: `npm test` 205/205 passati; `npm run build` pulito.
+- **Prossima tappa**: Passo 1 di `docs/FLUSSO-TASK.md` — **V5 + G4 + G6** (Club Open, materiali, luce).
 
 ## Cosa si vede ancora di finto (dal 24/12, controllato nel codice)
 
@@ -57,9 +57,9 @@ Dal 24/12: A4 rotazione palla; A5 velocità; A6 spazio; chiusura A3 + R1 footwor
 
 # Ordine di lavoro (aggiornato il 25/12; priorità del proprietario: ambiente, regia, realtà)
 
-**Priorità del proprietario (25/12):** oltre ai colpi (A3, in corso nell'altro processo), contano prima di tutto **l'ambientazione**, la **telecamera non fissa** (regia automatica e camere diverse) e **tutta la realtà che esprimono i video** (luce, ombre, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira). HUD, ritmo e numeri vengono dopo. L'ordine sotto segue questa priorità.
+**Priorità del proprietario (25/12):** oltre ai colpi (A3, quasi chiuso: vedi Parte A), contano prima di tutto **l'ambientazione**, la **telecamera non fissa** (regia automatica e camere diverse) e **tutta la realtà che esprimono i video** (luce, ombre, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira). HUD, ritmo e numeri vengono dopo. L'ordine sotto segue questa priorità. La coda operativa con sotto-task, file, prove e stato è in `docs/FLUSSO-TASK.md` (Passi 1–12).
 
-0. **[in corso nell'altro processo]** A3 — mira e movimenti dei colpi.
+0. **A3 — mira e movimenti dei colpi** (mira, presa e rovescio a due mani fatti in `2078bef`; restano tabella e regole, Passo 7 del flusso).
 1. **V5 + G4 + G6** Ambiente «Club Open» (cemento blu diurno di circolo, teloni, alberi, sole e ombre delle fronde, ombrelloni, panchine, tabellone fisico), rete, righe, palla; luce e «aspetto TV».
 2. **V3 + R4** Regia TV automatica larga/spalla (telecamera non fissa) e camere: replay (lato, dietro l'avversario, primo piano) e le altre camere dei video 2–3.
 3. **A7** Pubblico, raccattapalle, giudici e arbitro veri attorno al campo (prima per il Club Open, poi per le altre venue).
@@ -252,7 +252,7 @@ I sette pilastri da imitare:
 
 ## A3 — Movimenti dei colpi
 
-> **Stato al 25/12 (commit `80f5ac3`).** A1 e A2 sono fatti (dettagli in `docs/PERSONAGGIO.md`). A3 è **in corso nell'altro processo**: fatte impugnature, dita, presa, rovescio a due mani sulle palle alte, mira graduale e salita senza salti. Restano da chiudere le regole e la tabella qui sotto (varianti per altezza e distanza, testa ferma 0,1 s, braccio libero, fusione con la corsa, recupero) e il confronto col video (tappa V6). **Non toccare `src/render/aim.ts` e `tests/mocapBackhand.test.ts` mentre l'altro processo ci lavora.**
+> **Stato al 25/12 (commit `2078bef`).** A1 e A2 sono fatti (dettagli in `docs/PERSONAGGIO.md`). A3 ha fatti impugnature, dita, presa, rovescio a due mani sulle palle alte, mira graduale, salita senza salti e la revisione della mira (gomito destro 11,8 cm su 1,8/−0,1, gomito sinistro ≤ 7,0 cm, discesa 6,9°). Restano da chiudere le regole e la tabella qui sotto (varianti per altezza e distanza, testa ferma 0,1 s, braccio libero, fusione con la corsa, recupero) e il confronto col video (tappa V6): sono nel Passo 7 di `docs/FLUSSO-TASK.md`.
 
 Ogni colpo è una catena: **gambe → anche → spalle → braccio → polso → racchetta**. Se le parti partono insieme sembra un burattino.
 
@@ -854,7 +854,7 @@ Lo stile cambia solo l'aspetto, non la forza del colpo. Licenza CC BY-SA 3.0 (gi
 
 # Prompt da dare all'AI insieme a questo file
 
-> Leggi `AGENTS.md`, questo documento e `docs/VIDEO-RIFERIMENTO.md`. Il codice è al commit `80f5ac3` o successivo: controlla prima `git status` e le ultime modifiche (l'altro processo lavora su A3: non toccare i suoi file). Lavora **solo sulla prima tappa non fatta dell'«Ordine di lavoro»** (oggi V5 + G4 + G6, poi V3 + R4). Scrivi un piano breve, implementa, esegui `npm test` e `npm run build`, mostra screenshot o video affiancati al riferimento vero (per V1–V7 i fotogrammi del video descritti in `docs/VIDEO-RIFERIMENTO.md`), aggiorna `assets/CREDITS.md` se aggiungi asset, metti in commit solo i tuoi file, poi fermati. Non disegnare persone, racchette o pubblico con geometria fatta a mano. Se un asset richiede un account, un pagamento o ha licenza dubbia, chiedimelo. Non usare il nome «Tennis Ultra» né i loghi del video.
+> Leggi `AGENTS.md`, `docs/FLUSSO-TASK.md`, questo documento e `docs/VIDEO-RIFERIMENTO.md`. Il codice è al commit `2078bef` o successivo: controlla `git status` e `git log`. C'è una sola sessione di lavoro: non esistono file di un altro processo. Lavora **solo sulla prima tappa non fatta del flusso** (oggi Passo 1: V5 + G4 + G6; poi Passo 2: V3 + R4) e aggiorna lo stato in `docs/FLUSSO-TASK.md` a fine tappa. Scrivi un piano breve, implementa, esegui `npm test` e `npm run build`, mostra screenshot o video affiancati al riferimento vero (per V1–V7 i fotogrammi del video descritti in `docs/VIDEO-RIFERIMENTO.md`), aggiorna `assets/CREDITS.md` se aggiungi asset, metti in commit solo i tuoi file, poi fermati. Non disegnare persone, racchette o pubblico con geometria fatta a mano. Se un asset richiede un account, un pagamento o ha licenza dubbia, chiedimelo. Non usare il nome «Tennis Ultra» né i loghi del video.
 
 ## Decisioni per chi possiede il progetto
 
