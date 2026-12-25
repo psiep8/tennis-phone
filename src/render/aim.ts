@@ -1,6 +1,6 @@
 // A1 — mira di contatto nello spazio del rig: centro del piatto sulla palla, polso naturale (A2), mano sinistra
 // sul manico nel rovescio a due mani. Per le palle alte, se la clavicola non basta, si piega anche il busto verso
-// la palla (spalle/busto) e la destra si ri-mira: la sinistra resta sul manico senza cambiare la posa del mocap.
+// la palla (spalle/busto) e la destra si ri-mira. La mira entra con w (0 = mocap, 1 = mira piena), senza salti.
 import * as THREE from 'three';
 import { HANDLE, HAND_TUCK, LEFT_HANDLE_OFFSET, RACKET_REACH, socketBasis } from './grip.ts';
 
@@ -69,6 +69,36 @@ const CLAV_STEP = 0.036; // unità del modello per giro (~4 cm sul giocatore)
 const TORSO_STEP = 0.05; // unità del modello per giro (~5 cm sul giocatore)
 const SPINE = ['Spine02', 'Spine01', 'Spine'] as const;
 const ABOVE_HIPS = ['neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
+// Rollio naturale: peso 0 quando l'avambraccio è quasi parallelo al manico (proiezione < 0.10), peso 1 oltre 0.40.
+const ROLL_LO = 0.1, ROLL_HI = 0.4;
+// Gomiti: quando la direzione desiderata è quasi parallela alla linea spalla-polso (gomito indefinito) vale
+// quella portata dal frame prima; la rotazione è limitata a ELBOW_TURN per passo.
+const ELBOW_LO = 0.25, ELBOW_HI = 0.65;
+const ELBOW_TURN = 0.2; // rad (~11°) per passo di 1/240 s (~5 cm di gomito)
+// Mira piena già a w = U_FULL (un passo di simulazione prima del contatto): al contatto la posa mirata è esatta.
+const U_FULL = 0.96;
+
+// Direzione del gomito nel piano perpendicolare a `dir` (spalla -> polso): segue `want`, ma vicino alla linea
+// spalla-polso (dove il gomito è indefinito) tiene la direzione portata dal frame prima, con la rotazione
+// limitata a `maxTurn` radianti per passo.
+function elbowDir(dir: THREE.Vector3, want: THREE.Vector3, prev: THREE.Vector3 | null, maxTurn: number): THREE.Vector3 {
+  const wp = want.clone().addScaledVector(dir, -want.dot(dir));
+  const wl = wp.length();
+  const bp = prev ? prev.clone().addScaledVector(dir, -prev.dot(dir)) : null;
+  const base = bp && bp.length() > 0.2 ? bp.normalize() : null;
+  const k = THREE.MathUtils.smoothstep(wl, ELBOW_LO, ELBOW_HI);
+  if (!base) {
+    const p = wl > 1e-3 ? wp.clone().divideScalar(wl) : new V(0, -1, 0).addScaledVector(dir, dir.y);
+    if (p.lengthSq() < 1e-4) p.set(1, 0, 0).addScaledVector(dir, -dir.x);
+    return p.normalize();
+  }
+  const cand = wl > 1e-3 ? wp.clone().divideScalar(wl) : base;
+  const mix = base.clone().multiplyScalar(1 - k).addScaledVector(cand, k);
+  let p = mix.lengthSq() > 1e-4 ? mix.normalize() : base.clone();
+  const ang = base.angleTo(p);
+  if (ang > maxTurn) p = base.clone().lerp(p, maxTurn / ang).normalize();
+  return p;
+}
 
 /** Restituisce la funzione di mira `aim(a)` legata alle ossa del retargeter. */
 export function createAimer(rig: AimRig): (a: AimTarget) => void {
@@ -85,14 +115,23 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
     const ang = Math.atan2(new V().crossVectors(cur, want).dot(axle), cur.dot(want));
     return new Q().setFromAxisAngle(axle, ang).multiply(d);
   };
+  const shaftOf = (d: Q): THREE.Vector3 => v3(hR).applyQuaternion(frameOf(d, 'Right')).normalize();
+  // Stato tra un frame e l'altro: verso del giro del manico, rollio naturale, direzioni dei gomiti.
+  const prev: { turn: Q | null; roll: number | null; elbowR: THREE.Vector3 | null; elbowL: THREE.Vector3 | null } = { turn: null, roll: null, elbowR: null, elbowL: null };
+  let open = false, prevW = 0, prevT: THREE.Vector3 | null = null;
   return (a: AimTarget): void => {
     if (!rig.hand) return;
+    let carryR = prev.elbowR, carryL = prev.elbowL; // gomiti portati dal frame prima: un solo passo di limite per frame
     const hr = rig.hand;
     const km = hr.km;
+    const w = Math.min(1, Math.max(0, a.w));
     const T = a.target ? new V(a.target[0], a.target[1], a.target[2]) : null;
-    let dArm = rig.deltaOf('RightArm') ?? new Q();
-    let dFore = rig.deltaOf('RightForeArm') ?? new Q();
-    let dHand = rig.deltaOf('RightHand') ?? new Q();
+    const dArm0 = (rig.deltaOf('RightArm') ?? new Q()).clone();
+    const dFore0 = (rig.deltaOf('RightForeArm') ?? new Q()).clone();
+    const dHand0 = (rig.deltaOf('RightHand') ?? new Q()).clone();
+    let dArm = dArm0.clone(), dFore = dFore0.clone(), dHand = dHand0.clone();
+    let torsoQ = new Q(); // rotazione del busto accumulata nella mira
+    if (!T || w <= 0) open = false;
     const L1 = rig.len('RightArm', 'RightForeArm'), L2 = rig.len('RightForeArm', 'RightHand');
     // A2: presa naturale — la mano ruota attorno al manico finché il suo asse +Y (dita) resta nel piano
     // dell'avambraccio (proiezione perpendicolare al manico allineata a quella dell'avambraccio). Si applica già
@@ -108,22 +147,29 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       const ang = Math.atan2(new V().crossVectors(yp, up).dot(s), yp.dot(up));
       return new Q().setFromAxisAngle(s, ang).multiply(d);
     };
-    // Destra: polso verso il punto che porta il centro del piatto sul bersaglio; l'asse del manico resta puntato lì.
+    // Destra: mira piena (w=1) con la solita iterazione dalla posa del mocap col busto già piegato: polso verso
+    // il punto che porta il centro del piatto sul bersaglio, manico puntato lì, polso naturale. Sotto U_FULL la
+    // mira entra per gradi (polso, gomito, manico e mano dalla posa del mocap a quella mirata); da U_FULL in su
+    // vale la posa mirata esatta.
     const aimRight = (): void => {
-      if (!T) return;
+      if (!T || w <= 0) return;
       const target = T;
+      const bArm = torsoQ.clone().multiply(dArm0), bFore = torsoQ.clone().multiply(dFore0), bHand = torsoQ.clone().multiply(dHand0);
+      rig.set('RightArm', bArm); rig.set('RightForeArm', bFore); rig.set('RightHand', bHand); update();
+      const S = posM('RightArm'), W0 = posM('RightHand'), E0 = posM('RightForeArm');
+      const s0 = shaftOf(bHand);
+      let aArm = bArm.clone(), aFore = bFore.clone(), aHand = bHand.clone();
       for (let it = 0; it < 14; it++) {
-        const S = posM('RightArm');
         const W = posM('RightHand');
         const E = posM('RightForeArm');
-        const f0 = frameOf(dHand, 'Right');
+        const f0 = frameOf(aHand, 'Right');
         const head = W.clone().addScaledVector(v3(cR).applyQuaternion(f0), km)
           .addScaledVector(v3(hR).applyQuaternion(f0), RACKET_REACH * hr.mw);
-        const want = W.clone().addScaledVector(target.clone().sub(head), a.w);
+        const want = W.clone().add(target).sub(head);
         const ik = twoBone(S, want, L1, L2, E);
-        const dArmN = new Q().setFromUnitVectors(rig.dir('RightArm', 'RightForeArm').applyQuaternion(dArm), ik.elbow.clone().sub(S).normalize()).multiply(dArm);
-        const dForeN = new Q().setFromUnitVectors(rig.dir('RightForeArm', 'RightHand').applyQuaternion(dFore), ik.wrist.clone().sub(ik.elbow).normalize()).multiply(dFore);
-        let dHandN = dForeN.clone().multiply(dFore.clone().invert()).multiply(dHand); // la mano segue l'avambraccio
+        const dArmN = new Q().setFromUnitVectors(rig.dir('RightArm', 'RightForeArm').applyQuaternion(aArm), ik.elbow.clone().sub(S).normalize()).multiply(aArm);
+        const dForeN = new Q().setFromUnitVectors(rig.dir('RightForeArm', 'RightHand').applyQuaternion(aFore), ik.wrist.clone().sub(ik.elbow).normalize()).multiply(aFore);
+        let dHandN = dForeN.clone().multiply(aFore.clone().invert()).multiply(aHand); // la mano segue l'avambraccio
         const fN = frameOf(dHandN, 'Right');
         const shaft = v3(hR).applyQuaternion(fN);
         const soc = v3(cR).applyQuaternion(fN).multiplyScalar(km);
@@ -133,9 +179,52 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
         rig.set('RightArm', dArmN);
         rig.set('RightForeArm', dForeN);
         rig.set('RightHand', dHandN);
-        dArm = dArmN; dFore = dForeN; dHand = dHandN;
+        aArm = dArmN; aFore = dForeN; aHand = dHandN;
         update();
       }
+      if (w >= U_FULL) { dArm = aArm; dFore = aFore; dHand = aHand; return; }
+      const WF = posM('RightHand'), EF = posM('RightForeArm');
+      const sF = shaftOf(aHand);
+      if (!open || !prevT || prevT.distanceTo(T) > 0.6 || Math.abs(w - prevW) > 0.5) {
+        prev.turn = null; prev.roll = null; prev.elbowR = null; prev.elbowL = null;
+        carryR = null; carryL = null;
+      }
+      open = true; prevT = T.clone(); prevW = w;
+      const u = Math.min(1, w / U_FULL);
+      // Polso dalla posa del mocap a quella mirata; direzione del gomito lungo l'arco più corto, per u, con
+      // rotazione limitata a ELBOW_TURN per passo (niente scatto all'apertura).
+      const Wc = W0.clone().lerp(WF, u);
+      const e0d = E0.clone().sub(S).normalize(), eFd = EF.clone().sub(S).normalize();
+      const wantDir = e0d.clone().applyQuaternion(new Q().slerpQuaternions(new Q(), new Q().setFromUnitVectors(e0d, eFd), u));
+      const poleC = elbowDir(Wc.clone().sub(S).normalize(), wantDir, carryR, ELBOW_TURN);
+      prev.elbowR = poleC.clone();
+      const ikC = twoBone(S, Wc, L1, L2, Wc.clone().addScaledVector(poleC, 0.5));
+      // Manico: rotazione minima s0 -> sF, verso continuo, applicata per u.
+      const qS = new Q().setFromUnitVectors(s0, sF);
+      if (prev.turn && qS.dot(prev.turn) < 0) qS.set(-qS.x, -qS.y, -qS.z, -qS.w);
+      prev.turn = qS;
+      const vS = new V(qS.x, qS.y, qS.z), sS = vS.length();
+      const turnQ = sS > 1e-8 ? new Q().setFromAxisAngle(vS.divideScalar(sS), 2 * Math.atan2(sS, qS.w) * u) : new Q();
+      const sC = s0.clone().applyQuaternion(turnQ).normalize();
+      // Mano: il manico gira per turnQ; il rollio va da quello del mocap a quello naturale (dita nel piano
+      // dell'avambraccio), fermandosi dove l'avambraccio è parallelo al manico (rollio indefinito).
+      let h = turnQ.clone().multiply(bHand);
+      const fH = frameOf(h, 'Right');
+      const hy = new V(0, 1, 0).applyQuaternion(fH);
+      const yp = hy.addScaledVector(sC, -hy.dot(sC));
+      const uF = WF.clone().sub(EF).normalize();
+      const up = uF.addScaledVector(sC, -uF.dot(sC));
+      const upLen = up.length();
+      if (upLen > 0.02 && yp.lengthSq() > 1e-4) {
+        const ang = Math.atan2(new V().crossVectors(yp, up).dot(sC), yp.dot(up));
+        const k = THREE.MathUtils.smoothstep(upLen, ROLL_LO, ROLL_HI);
+        prev.roll = prev.roll === null ? ang : prev.roll + k * Math.atan2(Math.sin(ang - prev.roll), Math.cos(ang - prev.roll));
+      }
+      if (prev.roll !== null) h = new Q().setFromAxisAngle(sC, prev.roll * u).multiply(h);
+      const cArm = new Q().setFromUnitVectors(rig.dir('RightArm', 'RightForeArm').applyQuaternion(bArm), ikC.elbow.clone().sub(S).normalize()).multiply(bArm);
+      const cFore = new Q().setFromUnitVectors(rig.dir('RightForeArm', 'RightHand').applyQuaternion(bFore), ikC.wrist.clone().sub(ikC.elbow).normalize()).multiply(bFore);
+      rig.set('RightArm', cArm); rig.set('RightForeArm', cFore); rig.set('RightHand', h); update();
+      dArm = cArm; dFore = cFore; dHand = h;
     };
     aimRight();
     // Sinistra: palmo sul manico 4.5 cm sopra la destra, stesso asse del manico e nocca dell'indice sul bevel 6,
@@ -146,6 +235,7 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
     let dLH = rig.deltaOf('LeftHand') ?? new Q();
     const L1L = rig.len('LeftArm', 'LeftForeArm'), L2L = rig.len('LeftForeArm', 'LeftHand');
     let clavAng = 0, torsoAng = 0;
+    const clavMax = CLAV_MAX * w, torsoMax = TORSO_MAX * w; // l'aiuto entra con w come la mira
     for (let it = 0; it < (T ? 26 : 4); it++) {
       const SL = posM('LeftArm');
       const fR = frameOf(dHand, 'Right');
@@ -159,14 +249,16 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       const offL = v3(cL).applyQuaternion(fLN).multiplyScalar(km);
       const wristWant = palmT.clone().sub(offL);
       // A2: gomito dalla parte del polso della mano (cuffia, -Y della mano): l'avambraccio entra nella mano
-      // invece di attraversarla di lato.
-      const cuffL = new V(0, -1, 0).applyQuaternion(fLN);
-      const ikL = twoBone(SL, wristWant, L1L, L2L, wristWant.clone().addScaledVector(cuffL, 0.3));
+      // invece di attraversarla di lato. La direzione è portata avanti senza scatti (vedi elbowDir).
+      const dirL = wristWant.clone().sub(SL).normalize();
+      const poleL = elbowDir(dirL, new V(0, -1, 0).applyQuaternion(fLN), carryL, ELBOW_TURN);
+      prev.elbowL = poleL.clone();
+      const ikL = twoBone(SL, wristWant, L1L, L2L, wristWant.clone().addScaledVector(poleL, 0.5));
       // Fuori portata: avvicina la spalla sinistra al punto mancante. Prima la clavicola, poi il busto.
       const def = wristWant.clone().sub(ikL.wrist), need = def.length();
-      if (T && need > 0.001) {
-        if (CLAV_MAX - clavAng > 1e-4) {
-          const r = turnTo(posM('LeftShoulder'), SL, def, need, CLAV_STEP, CLAV_MAX - clavAng);
+      if (T && w > 0 && need > 0.001) {
+        if (clavMax - clavAng > 1e-4) {
+          const r = turnTo(posM('LeftShoulder'), SL, def, need, CLAV_STEP, clavMax - clavAng);
           if (r) {
             rig.set('LeftShoulder', r.q.multiply(rig.deltaOf('LeftShoulder') ?? new Q()));
             clavAng += r.turn;
@@ -174,11 +266,12 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
             continue;
           }
         }
-        if (TORSO_MAX - torsoAng > 1e-4) {
+        if (torsoMax - torsoAng > 1e-4) {
           // Busto verso la palla: Spine02, Spine01, Spine si piegano a 1/3, 2/3, 1 del giro; tutto ciò che sta
           // sopra (collo, testa, spalle, braccia) segue, poi la destra si ri-mira sul bersaglio.
-          const r = turnTo(posM('Spine02'), SL, def, need, TORSO_STEP, TORSO_MAX - torsoAng);
+          const r = turnTo(posM('Spine02'), SL, def, need, TORSO_STEP, torsoMax - torsoAng);
           if (r) {
+            torsoQ = r.q.clone().multiply(torsoQ);
             for (let i = 0; i < SPINE.length; i++) {
               const d = rig.deltaOf(SPINE[i]!);
               if (d) rig.set(SPINE[i]!, new Q().slerpQuaternions(new Q(), r.q, (i + 1) / SPINE.length).multiply(d));

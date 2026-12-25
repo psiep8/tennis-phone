@@ -281,3 +281,91 @@ test('mocap backhand two hands: on the real rig the left palm stays on the handl
     g.fetch = realFetch; g.Request = RealRequest; g.ProgressEvent = RealProgress;
   }
 });
+
+// A3: la mira entra gradualmente. All'apertura della finestra (w≈0) mano e gomiti non saltano; lungo la salita i
+// gomiti si muovono a piccoli passi. Prima: mano 103-179°, gomiti 7-27 cm in un solo passo di 1/240 s, e il
+// gomito sinistro fino a 40 cm lungo la salita. Lungo la salita restano i ribaltamenti del rollio naturale
+// (avambraccio parallelo al manico) e della posa mirata, che c'erano già prima: qui si fermano a 155° e 16 cm.
+test('mocap backhand two hands: the aim enters without a jump (hand and elbows) on the real rig', async () => {
+  const base = 'http://local.test/';
+  const files: Record<string, ArrayBuffer> = {
+    'models/characters/hands.glb': strippedGlb('public/models/characters/hands.glb'),
+    'models/player.glb': strippedGlb('public/models/player.glb'),
+  };
+  const g = globalThis as unknown as { fetch: unknown; Request: unknown; ProgressEvent: unknown };
+  const realFetch = g.fetch, RealRequest = g.Request, RealProgress = g.ProgressEvent;
+  g.fetch = async (u: unknown): Promise<Response> => {
+    const url = typeof u === 'string' ? u : (u as { url: string }).url;
+    const key = Object.keys(files).find((k) => url.endsWith(k));
+    if (!key) throw new Error(`fetch inattesa: ${url}`);
+    return new Response(files[key]!.slice(0));
+  };
+  g.Request = class extends (RealRequest as new (input: string | Request, init?: RequestInit) => Request) {
+    constructor(input: string | Request, init?: RequestInit) {
+      super(typeof input === 'string' && !/^[a-z]+:/i.test(input) ? base + input : input, init);
+    }
+  };
+  g.ProgressEvent = class extends Event {
+    constructor(type: string, init?: Record<string, unknown>) { super(type); Object.assign(this, init); }
+  };
+  try {
+    const model = (await gltfLoader().loadAsync(`${base}models/player.glb`)).scene;
+    model.updateMatrixWorld(true);
+    const rig = createRetargeter(model);
+    const box = new THREE.Box3().setFromObject(model);
+    const mw = (box.max.y - box.min.y) / 1.8;
+    const hands = await attachHands(model, { scale: 1 / mw });
+    rig.setHands(hands.rest);
+    const toModel = (x: number, y: number, z: number): [number, number, number] => [-z * mw, y * mw, x * mw];
+    const bones: Record<string, THREE.Bone> = {};
+    model.traverse((o) => { if ((o as THREE.Bone).isBone) bones[o.name] = o as THREE.Bone; });
+    const pose = (): { qR: THREE.Quaternion; eR: THREE.Vector3; eL: THREE.Vector3 } => ({
+      qR: bones.RightHand!.getWorldQuaternion(new THREE.Quaternion()),
+      eR: bones.RightForeArm!.getWorldPosition(new THREE.Vector3()),
+      eL: bones.LeftForeArm!.getWorldPosition(new THREE.Vector3()),
+    });
+    const rot = (a: THREE.Quaternion, b: THREE.Quaternion): number => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b))));
+    const DT = 1 / 240;
+    const X = -12.35;
+    const cases: [number, number][] = [
+      [0.9, -0.42], [1.2, -0.42], [1.4, -0.42], [1.6, -0.42], [1.7, -0.42], [1.8, -0.42],
+      [1.4, -0.1], [1.7, -0.1], [1.8, -0.1], [1.8, -0.3], [1.0, -0.2], [1.8, -0.55],
+    ];
+    for (const [y, z] of cases) {
+      const d = createMocapDriver(strokes);
+      let t = 0, bx = X + 4;
+      const apply = (r: ReturnType<typeof d.update>): void => {
+        if (!r.frame) return;
+        const aim = r.aim && { ...r.aim, target: r.aim.target ? toModel(r.aim.target[0], r.aim.target[1], r.aim.target[2]) : null };
+        rig.apply(r.frame, { travel: false, aim });
+        model.updateMatrixWorld(true);
+      };
+      for (let i = 0; i < 30; i++) apply(d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: 2, swingT: -1, serveT: -1, incoming: true, stroke: 'backhand2', ball: { x: (bx -= 6 * DT), y, z } }));
+      // [rotazione mano, spostamento gomito destro, spostamento gomito sinistro] in un passo di 1/240 s.
+      let prev = pose(), hadTarget = false;
+      const open = { rot: 0, eR: 0, eL: 0 };
+      const win = { rot: 0, eR: 0, eL: 0 };
+      for (let i = 0; i <= Math.round(0.26 * 240); i++) {
+        const r = d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: 2, swingT: i * DT, serveT: -1, incoming: false, stroke: 'backhand2', ball: { x: X + 1, y, z } });
+        apply(r);
+        if (!r.frame) continue;
+        const cur = pose();
+        const step = { rot: (rot(prev.qR, cur.qR) * 180) / Math.PI, eR: prev.eR.distanceTo(cur.eR), eL: prev.eL.distanceTo(cur.eL) };
+        const hasTarget = !!r.aim?.target && r.aim.w > 0;
+        if (hasTarget && !hadTarget) { open.rot = step.rot; open.eR = step.eR; open.eL = step.eL; }
+        if (hasTarget) { win.rot = Math.max(win.rot, step.rot); win.eR = Math.max(win.eR, step.eR); win.eL = Math.max(win.eL, step.eL); }
+        prev = cur; hadTarget = hasTarget;
+      }
+      const at = `ball y ${y} z ${z}`;
+      assert.ok(win.rot > 0, `aim window seen, ${at}`);
+      assert.ok(open.rot < 20, `hand rotation at the aim opening, ${at} (${open.rot.toFixed(1)}°)`);
+      assert.ok(open.eR < 0.1, `right elbow step at the aim opening, ${at} (${(open.eR * 100).toFixed(1)} cm)`);
+      assert.ok(open.eL < 0.08, `left elbow step at the aim opening, ${at} (${(open.eL * 100).toFixed(1)} cm)`);
+      assert.ok(win.eR < 0.16, `right elbow steps through the aim window, ${at} (${(win.eR * 100).toFixed(1)} cm)`);
+      assert.ok(win.eL < 0.12, `left elbow steps through the aim window, ${at} (${(win.eL * 100).toFixed(1)} cm)`);
+      assert.ok(win.rot < 155, `hand rotation through the aim window, ${at} (${win.rot.toFixed(0)}°)`);
+    }
+  } finally {
+    g.fetch = realFetch; g.Request = RealRequest; g.ProgressEvent = RealProgress;
+  }
+});
