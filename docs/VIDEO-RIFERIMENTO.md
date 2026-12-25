@@ -16,6 +16,8 @@ Tutti e tre: **1280×720, 60 fps**, audio AAC stereo.
 
 Scopo: il gioco deve diventare **«praticamente così»**. Qui c'è tutto quello che si vede nei tre video, con i tempi misurati; le tappe per arrivarci sono in `docs/PIANO-CONTINUAZIONE.md` (Parte V e tappe V1–V7).
 
+**Priorità del proprietario (25/12):** oltre ai colpi, il gioco deve prima di tutto avere **l'ambientazione** del circolo (§5, §8–§9), la **telecamera non fissa** — regia automatica e camere diverse (§4, §8) — e **tutta la realtà che esprimono i video**: luce e ombre delle fronde, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira e rimbalza (§5–§7, §9). HUD, tempi e numeri vengono dopo.
+
 ---
 
 Video 1 (il punto intero) — §1–§7. Video 2 (trailer) e video 3 (servizi a tempo) — §8–§9.

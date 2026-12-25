@@ -55,27 +55,30 @@ Dal 24/12: A4 rotazione palla; A5 velocità; A6 spazio; chiusura A3 + R1 footwor
 
 ---
 
-# Ordine di lavoro (aggiornato al 25/12, dal video)
+# Ordine di lavoro (aggiornato il 25/12; priorità del proprietario: ambiente, regia, realtà)
+
+**Priorità del proprietario (25/12):** oltre ai colpi (A3, in corso nell'altro processo), contano prima di tutto **l'ambientazione**, la **telecamera non fissa** (regia automatica e camere diverse) e **tutta la realtà che esprimono i video** (luce, ombre, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira). HUD, ritmo e numeri vengono dopo. L'ordine sotto segue questa priorità.
 
 0. **[in corso nell'altro processo]** A3 — mira e movimenti dei colpi.
-1. **V1** Nomi dei colpi e statistiche complete (sim + dati HUD).
-2. **V2** HUD di trasmissione (TV).
-3. **V3 + R4** Regia TV automatica larga/spalla e camere di replay.
-4. **V4 + R2** Ritmo del punto, stacco al nero, replay del punto intero, esultanza.
-5. **A4 + A5 + F5** Rotazione della palla, velocità per colpo, servizio con lancio e tre tipi.
-6. **A3 (chiusura) + R1 + A6** Movimenti dei colpi, footwork a passi, spazio dietro e di lato.
-7. **V5 + G4** Venue «Club Open» (cemento blu diurno di circolo), rete, righe, palla.
-8. **A7** Pubblico, arbitro, raccattapalle (prima per il Club Open, poi per le altre venue).
-9. **G1 Terra → G2 Erba; G5 Esterno e orizzonte → G6 Luce.**
-10. **R3 → R5 → R6 → R7** Challenge, suoni registrati, segni persistenti, POV.
-11. **F1 → F2 → F3 → F11** Menu e QR, tipi di partita, comandi e joystick, stile dei colpi.
-12. **V7 + V6** Confronto finale «praticamente così», verifica dei numeri dei colpi, prestazioni e dieta GLB.
+1. **V5 + G4 + G6** Ambiente «Club Open» (cemento blu diurno di circolo, teloni, alberi, sole e ombre delle fronde, ombrelloni, panchine, tabellone fisico), rete, righe, palla; luce e «aspetto TV».
+2. **V3 + R4** Regia TV automatica larga/spalla (telecamera non fissa) e camere: replay (lato, dietro l'avversario, primo piano) e le altre camere dei video 2–3.
+3. **A7** Pubblico, raccattapalle, giudici e arbitro veri attorno al campo (prima per il Club Open, poi per le altre venue).
+4. **V1 + V2** Nomi dei colpi, statistiche complete e HUD di trasmissione (placca, schede, banner).
+5. **V4 + R2** Ritmo del punto, stacco al nero, replay del punto intero, esultanza, striscia diagonale.
+6. **A4 + A5 + F5** Rotazione della palla, velocità per colpo, servizio con lancio e tre tipi (bersagli del §9).
+7. **A3 (chiusura) + R1 + A6** Movimenti dei colpi, footwork a passi, spazio dietro e di lato.
+8. **G5 → G1 → G2** Esterno e orizzonte delle altre venue, terra battuta, erba.
+9. **R5 → R6 → R7 → R3** Suoni veri e pubblico, segni sul campo, POV, challenge.
+10. **F1 → F2 → F3 → F11** Menu e QR, tipi di partita, comandi e joystick, stile dei colpi.
+11. **V6 + V7** Verifica dei numeri dei colpi, confronto finale «praticamente così», prestazioni e dieta GLB; poi l'eventuale trailer.
 
 ---
 
 # Parte V — Il video di riferimento
 
 Analisi completa: **`docs/VIDEO-RIFERIMENTO.md`** (video 1: tempi, tabella dei 19 colpi con km/h e giri/min, HUD, regia, replay, ambiente, audio — §1–§7; video 2: trailer con titoli, vetrina di 8 colpi, tre servizi, punto condensato — §8; video 3: i tre servizi al rallentatore con fasi, misure, traiettorie e rimbalzi — §9; cosa prendere e cosa no — §10; distanza dal gioco attuale — §11).
+
+**Priorità (25/12):** oltre ai colpi, il proprietario chiede prima di tutto **l'ambientazione** (§5, e §8–§9 per lo stesso circolo negli altri due video), la **telecamera non fissa** — regia automatica e camere diverse (§4, §8) — e **tutta la realtà che esprimono i video** (§5–§7, §9): luce e ombre delle fronde, teloni, alberi, persone a bordo campo, footwork, suoni, palla che gira e rimbalza. HUD, tempi e numeri vengono dopo.
 
 Il video (X, @AltrudaGoran, 24/12/2026; 45,78 s, 1280×720, 60 fps) mostra un punto intero in un circolo diurno in cemento blu, con HUD italiano da trasmissione: placca a 3 colonne, chip «Diretta TV», scheda del colpo (numero, nome, «blu, vicino»), scheda statistiche (km/h, giri/min, «NOME · tipo», 5 tacche), banner «Vincente | Punto ROSSI», camera larga e camera spalla con tagli automatici, stacco al nero, tre replay al rallentatore con scheda «replay al rallentatore» e primo piano del vincitore che esulta.
 
@@ -140,7 +143,7 @@ I sette pilastri da imitare:
 
 ## V3 — Regia TV automatica e camere (con R4)
 
-**Perché:** il video taglia da solo tra camera larga e camera spalla; noi oggi abbiamo 4 viste fisse scelte a mano e una barra comandi.
+**Perché:** il video taglia da solo tra camera larga e camera spalla; noi oggi abbiamo 4 viste fisse scelte a mano e una barra comandi. **Priorità:** seconda tappa dell'Ordine di lavoro (la telecamera non fissa).
 
 **Cosa fare**
 - Nuovo modulo puro `src/render/director.ts`: `chooseLiveCamera(state) → 'diretta' | 'spalla'` con isteresi (nessun cambio più spesso di ~0,8 s, valutazione sui colpi e sugli eventi).
@@ -183,7 +186,7 @@ I sette pilastri da imitare:
 
 ## V5 — Venue «Club Open» (cemento blu diurno di circolo) (con G4)
 
-**Perché:** il video è ambientato in un circolo diurno in cemento, non nel «Grande catino» serale. Anche il trailer (§8) e il video dei servizi (§9) sono girati nello stesso circolo.
+**Perché:** il video è ambientato in un circolo diurno in cemento, non nel «Grande catino» serale. Anche il trailer (§8) e il video dei servizi (§9) sono girati nello stesso circolo. **Priorità:** prima tappa dell'Ordine di lavoro (l'ambientazione).
 
 **Cosa fare** (dettagli in `docs/VIDEO-RIFERIMENTO.md` §5)
 - Rendere il cemento outdoor **«Club Open»**: campo blu con contorno verde scuro, teloni verdi alti con scritte bianche **nostre** («TENNIS PHONE», «FAIR PLAY», «CLUB»), recinzione alta a maglia con pali, pini e alberi alti dietro, casetta dal tetto verde, cielo azzurro con nuvole, **sole pieno** con ombre nette e **macchie d'ombra delle fronde** sul campo, ombrelloni bianchi, panchine in legno con borse/frighetti/asciugamani, **tabellone fisico** su palo sincronizzato col punteggio, **2 raccattapalle in ginocchio** ai pali + raccattapalle in piedi al fondo, **giudici di linea seduti**, 4–10 spettatori dietro il telone. Nessuna tribuna.
@@ -851,7 +854,7 @@ Lo stile cambia solo l'aspetto, non la forza del colpo. Licenza CC BY-SA 3.0 (gi
 
 # Prompt da dare all'AI insieme a questo file
 
-> Leggi `AGENTS.md`, questo documento e `docs/VIDEO-RIFERIMENTO.md`. Il codice è al commit `80f5ac3` o successivo: controlla prima `git status` e le ultime modifiche (l'altro processo lavora su A3: non toccare i suoi file). Lavora **solo sulla prima tappa non fatta dell'«Ordine di lavoro»** (oggi V1). Scrivi un piano breve, implementa, esegui `npm test` e `npm run build`, mostra screenshot o video affiancati al riferimento vero (per V1–V7 i fotogrammi del video descritti in `docs/VIDEO-RIFERIMENTO.md`), aggiorna `assets/CREDITS.md` se aggiungi asset, metti in commit solo i tuoi file, poi fermati. Non disegnare persone, racchette o pubblico con geometria fatta a mano. Se un asset richiede un account, un pagamento o ha licenza dubbia, chiedimelo. Non usare il nome «Tennis Ultra» né i loghi del video.
+> Leggi `AGENTS.md`, questo documento e `docs/VIDEO-RIFERIMENTO.md`. Il codice è al commit `80f5ac3` o successivo: controlla prima `git status` e le ultime modifiche (l'altro processo lavora su A3: non toccare i suoi file). Lavora **solo sulla prima tappa non fatta dell'«Ordine di lavoro»** (oggi V5 + G4 + G6, poi V3 + R4). Scrivi un piano breve, implementa, esegui `npm test` e `npm run build`, mostra screenshot o video affiancati al riferimento vero (per V1–V7 i fotogrammi del video descritti in `docs/VIDEO-RIFERIMENTO.md`), aggiorna `assets/CREDITS.md` se aggiungi asset, metti in commit solo i tuoi file, poi fermati. Non disegnare persone, racchette o pubblico con geometria fatta a mano. Se un asset richiede un account, un pagamento o ha licenza dubbia, chiedimelo. Non usare il nome «Tennis Ultra» né i loghi del video.
 
 ## Decisioni per chi possiede il progetto
 
