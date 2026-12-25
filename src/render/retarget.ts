@@ -115,10 +115,9 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
     let dHand = delta.get(bones.RightHand) ?? new THREE.Quaternion();
     const S = posM('RightArm');
     const L1 = len('RightArm', 'RightForeArm'), L2 = len('RightForeArm', 'RightHand');
-    // A2: presa naturale — la mano ruota attorno al manico finché il suo asse anatomico +Y (dita dritte) resta
-    // nel piano dell'avambraccio (proiezione perpendicolare al manico allineata a quella dell'avambraccio).
-    // Si applica già alla posa del mocap: la rotazione attorno al manico ereditata dal mocap non è affidabile e
-    // sceglieva lei quale soluzione dell'IK usare (polso alto o basso).
+    // A2: presa naturale — la mano ruota attorno al manico finché il suo asse +Y (dita) resta nel piano
+    // dell'avambraccio (proiezione perpendicolare al manico allineata a quella dell'avambraccio). Si applica già
+    // alla posa del mocap: la rotazione attorno al manico ereditata dal mocap sceglieva lei la soluzione dell'IK.
     const naturalRoll = (d: THREE.Quaternion, E: THREE.Vector3, W: THREE.Vector3): THREE.Quaternion => {
       const f = frameOf(d, 'Right');
       const s = v3(hR).applyQuaternion(f).normalize();
@@ -190,11 +189,12 @@ export function createRetargeter(model: THREE.Object3D): Retargeter {
       const cuffL = new V(0, -1, 0).applyQuaternion(fLN);
       const ikL = twoBone(SL, wristWant, L1L, L2L, wristWant.clone().addScaledVector(cuffL, 0.3));
       // Fuori portata: avvicina la spalla sinistra al punto mancante (ruota la clavicola attorno alla sua base).
-      const def = wristWant.clone().sub(ikL.wrist);
-      if (T && def.length() > 0.001 && CLAV_MAX - clavAng > 1e-4) {
+      const def = wristWant.clone().sub(ikL.wrist), need = def.length();
+      if (T && need > 0.001 && CLAV_MAX - clavAng > 1e-4) {
         const base = posM('LeftShoulder');
         const cur = SL.clone().sub(base); const cl = cur.length(); cur.normalize();
-        const tgt = cur.clone().addScaledVector(def.normalize(), Math.min(def.length(), 0.03) * 1.2 / cl).normalize();
+        // Spalla verso il punto mancante: 1,2 volte il deficit, al massimo 3,6 cm per giro.
+        const tgt = cur.clone().addScaledVector(def, Math.min(need * 1.2, 0.036) / (cl * need)).normalize();
         const ang = cur.angleTo(tgt);
         if (ang > 1e-4) {
           const turn = Math.min(ang, CLAV_MAX - clavAng);

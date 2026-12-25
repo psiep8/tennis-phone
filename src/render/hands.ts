@@ -168,7 +168,7 @@ export async function attachHands(model: THREE.Object3D, opts: AttachOptions): P
     // Polso sotto l'osso Hand del personaggio; hand_R/L e le dita restano figli del polso.
     handBone.add(wrist);
     // A2: la mano entra nell'avambraccio di HAND_TUCK (il taglio del vecchio polso nel modello del personaggio
-    // cade prima del giunto: senza questo la caviglia del template resta staccata e se ne vede l'interno).
+    // cade prima del giunto: senza questo la cuffia del template resta staccata e se ne vede l'interno).
     wrist.position.set(0, -HAND_TUCK, 0);
     wrist.quaternion.copy(handRestModelQ.invert().multiply(qMapModel));
     wrist.scale.setScalar(k / boneScale); // mano a misura reale nel mondo (le ossa del personaggio possono essere in cm)

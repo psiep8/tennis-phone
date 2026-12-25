@@ -100,7 +100,7 @@ export function restJoint(side: HandSide, finger: FingerName, k: number): V3 {
 }
 
 // Posa chiusa attorno al manico a 8 facce, risolta da tools/hands/build_hands.py sulla pelle vera delle dita (A2:
-// nessun vertice dentro il manico, punte appoggiate). Angoli in radianti, rispetto al riposo.
+// giunti fuori dal manico, punte appoggiate; sulla pelle ogni dito lo tocca e affonda al massimo ~5 mm). Angoli in radianti, rispetto al riposo.
 // Dita: [abduzione Z, flessione MCP, PIP, DIP]; pollice: [CMC rx, ry, rz, MCP rx, ry, IP rx]. La sinistra è lo specchio.
 export const GRIP_POSE: Record<HandSide, Record<FingerName, number[]>> = {
   R: {

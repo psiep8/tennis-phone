@@ -36,9 +36,8 @@ test('A2 manico: 8 facce (~11 cm di giro), attraverso il palmo lungo le nocche, 
     // Girando di 45° (un bevel) la faccia successiva è ancora a apotema: l'ottagono non cambia con l'impugnatura.
     const fn2 = { x: sb.x.x * Math.cos(3 * Math.PI / 8) + sb.z.x * Math.sin(3 * Math.PI / 8), y: sb.x.y * Math.cos(3 * Math.PI / 8) + sb.z.y * Math.sin(3 * Math.PI / 8), z: sb.x.z * Math.cos(3 * Math.PI / 8) + sb.z.z * Math.sin(3 * Math.PI / 8) };
     assert.ok(Math.abs(handleClearance(side, { x: c.x + fn2.x * HANDLE_APOTHEM, y: c.y + fn2.y * HANDLE_APOTHEM, z: c.z + fn2.z * HANDLE_APOTHEM })) < 1e-6, 'faccia a 45° a apotema');
-    const b = socketBasis(side);
-    assert.ok(Math.abs(dot(b.x, b.y)) < 1e-6 && Math.abs(dot(b.x, b.z)) < 1e-6 && Math.abs(dot(b.y, b.z)) < 1e-6, 'assi del socket ortogonali');
-    assert.ok(dot(cross(b.x, b.y), b.z) > 0.999, 'base destrorsa');
+    assert.ok(Math.abs(dot(sb.x, sb.y)) < 1e-6 && Math.abs(dot(sb.x, sb.z)) < 1e-6 && Math.abs(dot(sb.y, sb.z)) < 1e-6, 'assi del socket ortogonali');
+    assert.ok(dot(cross(sb.x, sb.y), sb.z) > 0.999, 'base destrorsa');
     // Tappo dalla parte del mignolo, al tallone della mano; testa 45,5 cm sopra la presa.
     const butt = buttPoint(side);
     const pinky = restJoint(side, 'pinky', 0), index = restJoint(side, 'index', 0);
@@ -191,15 +190,14 @@ function socketPose(bones: Record<string, THREE.Object3D>, side: 'R' | 'L'): { p
   const S = side === 'R' ? 'Right' : 'Left';
   const hand = bones[`${S}Hand`]!;
   // delta in spazio modello * frame mano->modello (QUAT_HAND, come quatR/quatL in attachHands).
-  modelQ.copy(hand.getWorldQuaternion(new THREE.Quaternion())).multiply(QUAT_HAND);
+  const fq = hand.getWorldQuaternion(new THREE.Quaternion()).multiply(QUAT_HAND);
   const c = HANDLE[side].c;
   // La mano è infilata HAND_TUCK nell'avambraccio: rispetto all'osso del palmo la presa è c.y - HAND_TUCK.
-  const p = hand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(c.x, c.y - HAND_TUCK, c.z).applyQuaternion(modelQ).multiplyScalar(KM));
+  const p = hand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(c.x, c.y - HAND_TUCK, c.z).applyQuaternion(fq).multiplyScalar(KM));
   const b = socketBasis(side);
   const qs = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(b.x.x, b.x.y, b.x.z), new THREE.Vector3(b.y.x, b.y.y, b.y.z), new THREE.Vector3(b.z.x, b.z.y, b.z.z)));
-  return { p, q: modelQ.clone().multiply(qs) };
+  return { p, q: fq.clone().multiply(qs) };
 }
-const modelQ = new THREE.Quaternion();
 
 test('A1 a contatto il centro del piatto colpisce la palla (mira nello spazio del rig, tutti i colpi)', () => {
   const set = JSON.parse(fs.readFileSync('public/mocap/strokes.json', 'utf8')) as ClipSet;
