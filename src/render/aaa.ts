@@ -39,8 +39,13 @@ export function isCameraCut(prev: CamPose | null, cur: CamPose): boolean {
   return cur.fx * prev.fx + cur.fy * prev.fy + cur.fz * prev.fz < CAM_CUT_DOT;
 }
 
-/** Screen-space contact occlusion, in view-space metres: short reach around feet, seats, walls and props. */
+/** Screen-space contact occlusion, in view-space metres: short reach around feet, seats, walls and props.
+ *  Used by the fallback AoPass (postAaa.ts); the active chain uses N8AO (post.ts). */
 export const AO = { samples: 12, radius: 0.55, strength: 0.9, bias: 0.02, far: 60, fadeFrom: 32 } as const;
+
+/** N8AO ambient occlusion look (post.ts): world-space radius in metres, distance falloff and artistic intensity.
+ *  Per-tier quality presets (Low/Medium/High, half or full resolution) live in QUALITY.ao (config.ts). */
+export const AO_N8 = { radius: 1.5, distanceFalloff: 1.0, intensity: 2.0 } as const;
 
 /** Temporal antialiasing and light motion blur (camera movement only): history weight, clamp, blur reach. */
 export const TAA = { history: 0.85, clamp: 0.03, blurStrength: 0.4, maxBlurPx: 12, motionMinPx: 0.75 } as const;

@@ -125,7 +125,7 @@ export function createCrowd(
     free[i] = free[j]!;
     free[j] = tmp;
   }
-  const maxCards = [QUALITY.bassa.crowdCount, QUALITY.media.crowdCount, QUALITY.alta.crowdCount].reduce((a, b) => Math.max(a, b), 0);
+  const maxCards = Math.max(...Object.values(QUALITY).map((q) => q.crowdCount));
   const n = Math.min(free.length, maxCards);
   const usePhoto = photo !== null;
   let geo: THREE.BufferGeometry;

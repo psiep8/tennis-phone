@@ -43,7 +43,7 @@ const SURFACES: { id: SurfaceName; label: string }[] = [
 const DIFF_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 const DIFF_LABEL: Record<Difficulty, string> = { easy: 'Facile', normal: 'Normale', hard: 'Difficile' };
 const QUALITY_ORDER: MenuQuality[] = ['auto', ...QUALITY_TIERS];
-const QUALITY_LABEL: Record<MenuQuality, string> = { auto: 'Auto', bassa: 'Bassa', media: 'Media', alta: 'Alta' };
+const QUALITY_LABEL: Record<MenuQuality, string> = { auto: 'Auto', bassa: 'Bassa', media: 'Media', alta: 'Alta', ultra: 'Ultra' };
 const BALL_ORDER: MenuBall[] = ['big', 'real'];
 const BALL_LABEL: Record<MenuBall, string> = { big: 'Grande · 12 cm', real: 'Reale · 6,7 cm' };
 

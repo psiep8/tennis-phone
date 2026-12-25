@@ -41,10 +41,12 @@ test('menu: choices from the address, with defaults and aliases', () => {
   assert.equal(choicesFromQuery('?superficie=grass').surface, 'grass');
   assert.equal(choicesFromQuery('?superficie=indoor').surface, 'indoor');
   assert.equal(choicesFromQuery('?superficie=outdoor').surface, 'hard');
-  // Unknown values fall back to the defaults.
-  assert.deepEqual(choicesFromQuery('?giocatori=3&difficolta=impossible&superficie=luna&qualita=ultra'), base);
+  // Unknown values fall back to the defaults; ultra is a valid quality tier.
+  assert.deepEqual(choicesFromQuery('?giocatori=3&difficolta=impossible&superficie=luna&qualita=impossibile'), base);
+  assert.equal(choicesFromQuery('?qualita=ultra').quality, 'ultra');
   assert.equal(surfaceFromParam('ERBA'), 'grass');
   assert.equal(qualityFromParam('Media'), 'media');
+  assert.equal(qualityFromParam('Ultra'), 'ultra');
   assert.equal(qualityFromParam(''), 'auto');
 });
 
@@ -76,6 +78,7 @@ test('menu: setup rows list players, difficulty, surface, quality, ball, charact
   assert.deepEqual(rows.map((r) => r.id), ['players', 'difficulty', 'surface', 'quality', 'ball', 'character', 'start']);
   assert.deepEqual(rows.map((r) => (r.kind === 'option' ? r.value : r.label)), ['1 giocatore', 'Normale', 'Cemento', 'Auto', 'Grande · 12 cm', 'Personaggio', 'Inizia a giocare']);
   assert.deepEqual(menuRows(newSetupMenu({ ...base, ball: 'real' }))[4], { kind: 'option', id: 'ball', label: 'Palla', value: 'Reale · 6,7 cm', disabled: false });
+  assert.deepEqual(menuRows(newSetupMenu({ ...base, quality: 'ultra' }))[3], { kind: 'option', id: 'quality', label: 'Qualità', value: 'Ultra', disabled: false });
 });
 
 test('menu: left/right cycles every option and wraps around', () => {
@@ -86,8 +89,9 @@ test('menu: left/right cycles every option and wraps around', () => {
   assert.equal(press(m, 'down', 'left').state.choices.difficulty, 'easy');
   assert.equal(press(m, 'down', 'down', 'right').state.choices.surface, 'clay');
   assert.equal(press(m, 'down', 'down', 'left').state.choices.surface, 'indoor');
-  assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.quality, 'alta');
+  assert.equal(press(m, 'down', 'down', 'down', 'left').state.choices.quality, 'ultra'); // auto wraps back to ultra
   assert.equal(press(m, 'down', 'down', 'down', 'right').state.choices.quality, 'bassa');
+  assert.equal(press(m, 'down', 'down', 'down', 'right', 'right').state.choices.quality, 'media');
   assert.equal(press(m, 'down', 'down', 'down', 'down', 'right').state.choices.ball, 'real');
   assert.equal(press(m, 'down', 'down', 'down', 'down', 'right', 'right').state.choices.ball, 'big');
 });

@@ -313,16 +313,18 @@ export const RENDER = {
   },
 } as const;
 
-// Graphics quality tiers (render/quality.ts): render height cap, shadow map size (0 = no shadows), crowd,
-// grass tufts, persistent clay bounce marks, light bloom. Chosen automatically from the first seconds of frame
-// time, or forced with ?qualita=bassa|media|alta / the "Qualità" button / key Q.
-// Crowd: `crowdCount` coloured card spectators fill the stands on every tier (one instanced draw call);
-// `realCrowd` scanned 3D people sit in the front rows on medium and high; the first 3 rows of the
-// lower tier also get light 3D fans (src/render/fans.ts) on medium and high, hidden on the low tier.
-// `aaa` is the AAA finish (src/render/post.ts): contact ambient occlusion, temporal antialiasing and a light
-// camera motion blur. Only on the high tier; medium and low stay on the plain renderer (fast on old devices).
+// Graphics quality tiers (render/quality.ts; the render chain of each tier is in render/post.ts). Chosen
+// automatically from the first seconds of frame time (auto never picks ultra), or forced with
+// ?qualita=bassa|media|alta|ultra / the "Qualità" button / key Q.
+// resHeight: render height cap; shadowMap: shadow map size in px (0 = no shadow map: low keeps contact shadows);
+// crowd/realCrowd: card spectators, scanned 3D people and light fans (fans.ts); tufts: grass tufts; clayMarks:
+// persistent bounce marks on clay; ao: N8AO ambient occlusion ('off' | low | medium | high, half resolution on
+// low/medium, full on high); taa: temporal antialiasing + light camera motion blur; bloom: light bloom.
+// Chain: bassa = plain renderer; media = N8AO(low, half res) + OutputPass; alta = N8AO(medium, half res) + TAA +
+// bloom + OutputPass; ultra = N8AO(high, full res) + TAA + bloom + OutputPass.
 export const QUALITY = {
-  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 3400, realCrowd: 0, tufts: false, clayMarks: false, bloom: false, aaa: false },
-  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 6000, realCrowd: 40, tufts: true, clayMarks: false, bloom: false, aaa: false },
-  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 7600, realCrowd: 72, tufts: true, clayMarks: true, bloom: true, aaa: true },
+  bassa: { resHeight: 720, shadowMap: 0, crowd: 'cards', crowdCount: 3400, realCrowd: 0, tufts: false, clayMarks: false, ao: 'off', taa: false, bloom: false },
+  media: { resHeight: 1080, shadowMap: 1024, crowd: 'real', crowdCount: 6000, realCrowd: 40, tufts: true, clayMarks: false, ao: 'low', taa: false, bloom: false },
+  alta: { resHeight: 1440, shadowMap: 2048, crowd: 'real', crowdCount: 7600, realCrowd: 72, tufts: true, clayMarks: true, ao: 'medium', taa: true, bloom: true },
+  ultra: { resHeight: 2160, shadowMap: 4096, crowd: 'real', crowdCount: 9000, realCrowd: 96, tufts: true, clayMarks: true, ao: 'high', taa: true, bloom: true },
 } as const;

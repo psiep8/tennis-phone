@@ -233,9 +233,9 @@ Tutti **CC0 1.0** (nessun obbligo di attribuzione, citati per cortesia). Cieli i
 
 | File in gioco | Cosa | Fonte | Licenza |
 | --- | --- | --- | --- |
-| `public/sky/dusk.hdr` (1K) | Cielo crepuscolare del Grande catino | **Poly Haven** — Qwantani Dusk 2 (Pure Sky), https://polyhaven.com/a/qwantani_dusk_2_puresky | CC0 1.0 |
-| `public/sky/sunset.hdr` (2K) | Cielo al tramonto dell'Arena antica | **Poly Haven** — Belfast Sunset (Pure Sky), https://polyhaven.com/a/belfast_sunset_puresky | CC0 1.0 |
-| `public/sky/day.hdr` (2K) | Cielo sereno del Club del giardino | **Poly Haven** — Kloofendal 43d Clear (Pure Sky), https://polyhaven.com/a/kloofendal_43d_clear_puresky | CC0 1.0 |
+| `public/sky/dusk.hdr` (1K) | Cielo crepuscolare sul lungomare cittadino del Grande catino (HDRI con paesaggio) | **Poly Haven** — Festival Island Dusk, https://polyhaven.com/a/festival_island_dusk | CC0 1.0 |
+| `public/sky/sunset.hdr` (2K) | Tramonto su colline e prato dell'Arena antica (HDRI con paesaggio) | **Poly Haven** — Belfast Sunset, https://polyhaven.com/a/belfast_sunset | CC0 1.0 |
+| `public/sky/day.hdr` (2K) | Cielo sereno con sole alto su colline erbose del Club del giardino (HDRI con paesaggio) | **Poly Haven** — Kloofendal 43d Clear, https://polyhaven.com/a/kloofendal_43d_clear | CC0 1.0 |
 | `public/sky/night.hdr` (1K) | Cielo notturno lunare del Palazzetto | **Poly Haven** — Qwantani Moonrise (Pure Sky), https://polyhaven.com/a/qwantani_moonrise_puresky | CC0 1.0 |
 | `public/textures/concrete-color.webp`, `-normal.webp`, `-rough.webp` | Cemento: gradoni, muri, panche di pietra, grembiule dei due cementi | **ambientCG** — Concrete034 (1K-JPG), https://ambientcg.com/view?id=Concrete034 | CC0 1.0 |
 | `public/textures/brick-color.webp`, `-normal.webp`, `-rough.webp` | Mattoni: muri e arcate dell'Arena antica | **Poly Haven** — Red Brick 03, https://polyhaven.com/a/red_brick_03 | CC0 1.0 |
@@ -253,13 +253,24 @@ Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots
 | `docs/screenshots/A1-servizio.png` | 2021 Montevideo Open (tennis) - Semifinals Diane Parry vs Ekaterine Gorgodze - 01 | NaBUru38 | https://commons.wikimedia.org/wiki/File:2021_Montevideo_Open_(tennis)_-_Semifinals_Diane_Parry_vs_Ekaterine_Gorgodze_-_01.jpg | **CC BY-SA 4.0** |
 | `docs/screenshots/A1-volee.png` | Colin Fleming volley | Carine06 | https://commons.wikimedia.org/wiki/File:Colin_Fleming_volley.jpg | **CC BY-SA 2.0** |
 
+## Foto di riferimento per il confronto (Tappa 1, 25/12, solo documentazione)
+
+Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots/realismo/tappa1/confronto-*.jpg` (scena del gioco a sinistra, foto vera a destra) e in `docs/screenshots/realismo/riferimenti/`. Il gioco non le carica: servono solo come riferimento visivo per luce e colore. Le foto sono state ridimensionate a 1280 px (e ritagliate a 960 × 540 nel confronto); le parti foto restano con la licenza indicata.
+
+| Immagine | Foto | Autore | Fonte | Licenza |
+| --- | --- | --- | --- | --- |
+| `docs/screenshots/realismo/riferimenti/hard.jpg` | LitTennisCourtInOwenParkAB-crppd-byVernBarber | Villwock | https://commons.wikimedia.org/wiki/File:LitTennisCourtInOwenParkAB-crppd-byVernBarber.jpg | **CC0 1.0** |
+| `docs/screenshots/realismo/riferimenti/clay.jpg` | Tennis court, Miesenbach bei Birkfeld | Herzi Pinki | https://commons.wikimedia.org/wiki/File:Tennis_court,_Miesenbach_bei_Birkfeld.jpg | **CC BY-SA 3.0** |
+| `docs/screenshots/realismo/riferimenti/grass.jpg` | Longwood Cricket Club, Chestnut Hill MA | John Phelan | https://commons.wikimedia.org/wiki/File:Longwood_Cricket_Club,_Chestnut_Hill_MA.jpg | **CC BY-SA 3.0** |
+| `docs/screenshots/realismo/riferimenti/indoor.jpg` | AEC Indoor Tennis Courts | Seyhan668 | https://commons.wikimedia.org/wiki/File:AEC_Indoor_Tennis_Courts.jpg | **CC BY-SA 4.0** |
+
 ## Audio
 
 Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 37 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, tre applausi, quattro giri di ambienza per stadio (cemento: boato ampio; terra: brusio caldo e cicale; erba: uccelli; indoor: brusio cupo) e la musica d'organo tra i punti del Palazzetto. Il riverbero del Palazzetto è una coda sintetica generata in codice (ConvolverNode). Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.
 
 ## Libreria condivisa
 
-`three.js` (MIT) e i suoi addon (`GLTFLoader`). Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
+`three.js` (MIT) e i suoi addon (`GLTFLoader`, `EffectComposer`, `OutputPass`, `UnrealBloomPass`). `n8ao` 2.1.2 (N8python, https://github.com/N8python/n8ao, **CC0 1.0**): occlusione ambientale N8AO in `src/render/post.ts`; l'import `postprocessing` del pacchetto (usato solo dalla classe N8AOPostPass, che non usiamo) è risolto con `src/render/postprocessingShim.ts` perché `pmndrs/postprocessing` non dichiara three 0.188. Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
 
 ## Font
 

@@ -1,16 +1,18 @@
-// Graphics quality tiers (tennis-performance skill): low 720p with card crowd and no shadows,
-// medium 1080p with 1024 shadows and fewer spectators, high 1440p with 2048 shadows and light bloom.
+// Graphics quality tiers (tennis-performance skill; fields and render chain in config.ts QUALITY and post.ts):
+// low 720p plain renderer with card crowd and no shadow map, medium 1080p with 1024 shadows and light N8AO,
+// high 1440p with 2048 shadows, N8AO Medium, temporal AA and light bloom, ultra 2160p with 4096 shadows,
+// N8AO High full resolution, temporal AA and bloom (for good PCs; never picked automatically).
 // Pure helpers (no three.js) so they can be tested; the DOM control lives at the bottom of this file.
 import { QUALITY, RENDER } from '../config.ts';
 
 export type QualityTier = keyof typeof QUALITY;
-export const QUALITY_TIERS: QualityTier[] = ['bassa', 'media', 'alta'];
+export const QUALITY_TIERS: QualityTier[] = ['bassa', 'media', 'alta', 'ultra'];
 
 export function isQuality(s: string): s is QualityTier {
-  return s === 'bassa' || s === 'media' || s === 'alta';
+  return s === 'bassa' || s === 'media' || s === 'alta' || s === 'ultra';
 }
 
-/** Tier picked from the measured frame rate when the user did not force one. */
+/** Tier picked from the measured frame rate when the user did not force one (never ultra: picked by hand). */
 export function pickQuality(fps: number): QualityTier {
   if (fps >= 55) return 'alta';
   if (fps >= 36) return 'media';

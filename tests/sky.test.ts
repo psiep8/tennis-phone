@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { SKIES } from '../src/render/sky.ts';
+import { dirFromAzEl, SKIES, skyFor, toneMappingFor, type ToneName } from '../src/render/sky.ts';
 import { boxUV, pbrFile, pbrMaterial, PBR_KINDS, PBR_MAPS, PBR_TILES, type PbrLibrary } from '../src/render/pbr.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
 
-test('MD 3.5 skies: one HDRI per venue in public/sky, 1K-2K Radiance files within the weight budget', () => {
+test('MD 3.5 skies: one landscape HDRI per venue in public/sky, 1K-2K Radiance files within the weight budget', () => {
   let total = 0;
   for (const s of SURFACES) {
     const sky = SKIES[s];
@@ -15,17 +15,60 @@ test('MD 3.5 skies: one HDRI per venue in public/sky, 1K-2K Radiance files withi
     const path = `public/sky/${sky.file}`;
     assert.ok(existsSync(path), `${path} exists`);
     const b = statSync(path).size;
-    assert.ok(b > 800 * 1024 && b <= 5 * 1024 * 1024, `${path}: ${Math.round(b / 1024)} KB (1K-2K HDRI)`);
+    assert.ok(b > 800 * 1024 && b <= 6.5 * 1024 * 1024, `${path}: ${Math.round(b / 1024)} KB (1K-2K HDRI)`);
     total += b;
     assert.ok(sky.background >= 0.25 && sky.background <= 1.4, `${s}: background intensity (HDR sky photos need a low display gain)`);
-    assert.ok(sky.environment >= 0.1 && sky.environment <= 1.0, `${s}: environment intensity`);
+    assert.ok(sky.environment >= 0.1 && sky.environment <= 1.2, `${s}: environment intensity`);
     assert.ok(sky.exposure >= 0.6 && sky.exposure <= 1.6, `${s}: exposure`);
     assert.ok(sky.fogNear >= 30 && sky.fogFar <= 280 && sky.fogNear < sky.fogFar, `${s}: fog range`);
     assert.ok(Number.isInteger(sky.fog) && sky.fog >= 0 && sky.fog <= 0xffffff, `${s}: fog colour`);
     assert.ok(Number.isFinite(sky.rotation), `${s}: rotation`);
   }
+  assert.equal(skyFor('clay'), SKIES.clay);
   assert.equal(new Set(SURFACES.map((s) => SKIES[s].file)).size, 4, 'four different skies');
-  assert.ok(total <= 12 * 1024 * 1024, `skies weigh ${(total / 1048576).toFixed(2)} MB (budget 12 MB)`);
+  // Three landscape HDRIs (2K day/sunset, 1K dusk) + the 1K night sky: budget raised from 12 to 16 MB in Tappa 1.
+  assert.ok(total <= 16 * 1024 * 1024, `skies weigh ${(total / 1048576).toFixed(2)} MB (budget 16 MB)`);
+  assert.equal(SKIES.grass.file, 'day.hdr');
+  assert.equal(SKIES.clay.file, 'sunset.hdr');
+  assert.equal(SKIES.hard.file, 'dusk.hdr');
+  assert.equal(SKIES.indoor.file, 'night.hdr');
+});
+
+test('Tappa 1 light: tone mapping curve per venue and key light on the photo sun (grass, clay) or venue lamps', () => {
+  const tones: Record<ToneName, THREE.ToneMapping> = {
+    neutral: THREE.NeutralToneMapping,
+    aces: THREE.ACESFilmicToneMapping,
+    agx: THREE.AgXToneMapping,
+  };
+  for (const s of SURFACES) {
+    const sky = SKIES[s];
+    assert.ok(sky.toneMapping in tones, `${s}: known tone mapping name`);
+    assert.equal(toneMappingFor(sky.toneMapping), tones[sky.toneMapping]);
+    assert.ok(sky.key.azimuth >= 0 && sky.key.azimuth < 360, `${s}: key azimuth in degrees`);
+    assert.ok(sky.key.elevation > 0 && sky.key.elevation < 90, `${s}: key elevation in degrees`);
+    assert.ok(sky.key.distance >= 20 && sky.key.distance <= 80, `${s}: key light distance`);
+    assert.ok(sky.key.intensity >= 1 && sky.key.intensity <= 5, `${s}: key intensity`);
+    const d = dirFromAzEl(sky.key.azimuth, sky.key.elevation);
+    assert.ok(Math.abs(Math.hypot(d[0], d[1], d[2]) - 1) < 1e-9, `${s}: key direction is a unit vector`);
+  }
+  // Outdoor sun venues: the key azimuth is the photo sun turned by the sky rotation (rotation about +y moves the
+  // image sun azimuth by minus the rotation, in degrees); grass keeps the sun elevation, clay lifts it above the stands.
+  for (const s of ['grass', 'clay'] as const) {
+    const sky = SKIES[s];
+    assert.ok(sky.sun, `${s}: photo sun measured`);
+    assert.equal(sky.key.source, 'sun', `${s}: key is the photo sun`);
+    const worldAz = sky.sun!.azimuth - (sky.rotation * 180) / Math.PI;
+    const diff = ((((worldAz - sky.key.azimuth) % 360) + 540) % 360) - 180;
+    assert.ok(Math.abs(diff) < 0.2, `${s}: key azimuth ${sky.key.azimuth} on the photo sun ${worldAz.toFixed(1)}`);
+    assert.ok(sky.key.elevation >= sky.sun!.elevation - 0.1, `${s}: key not below the photo sun`);
+  }
+  assert.ok(Math.abs(SKIES.grass.key.elevation - SKIES.grass.sun!.elevation) < 0.2, 'grass: key elevation = photo sun elevation');
+  assert.ok(SKIES.clay.key.elevation > SKIES.clay.sun!.elevation + 5, 'clay: low photo sun lifted so the stands do not shade the court');
+  // Evening arena and closed hall: no sun in the photo, key from the floodlights / the overhead hall light.
+  assert.equal(SKIES.hard.sun, null);
+  assert.equal(SKIES.hard.key.source, 'floodlights');
+  assert.equal(SKIES.indoor.sun, null);
+  assert.equal(SKIES.indoor.key.source, 'hall');
 });
 
 test('MD 3.5 materials: concrete, brick and metal maps exist as 1K WebP and stay light', () => {

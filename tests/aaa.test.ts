@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AO, CAM_CUT_DIST, CAM_CUT_DOT, halton, isCameraCut, JITTER_SAMPLES, jitterFor, TAA, type CamPose } from '../src/render/aaa.ts';
+import { AO, AO_N8, CAM_CUT_DIST, CAM_CUT_DOT, halton, isCameraCut, JITTER_SAMPLES, jitterFor, TAA, type CamPose } from '../src/render/aaa.ts';
 import { QUALITY } from '../src/config.ts';
 
 test('AAA finish: Halton jitter stays inside half a pixel, is deterministic and repeats every 8 frames', () => {
@@ -37,7 +37,15 @@ test('AAA finish: occlusion and temporal constants stay in a light, sensible ran
   assert.ok(TAA.history > 0.6 && TAA.history < 0.95, 'history weight');
   assert.ok(TAA.blurStrength > 0.1 && TAA.blurStrength <= 0.8, 'light motion blur');
   assert.ok(TAA.maxBlurPx >= 6 && TAA.maxBlurPx <= 24, 'blur capped in pixels');
-  assert.equal(QUALITY.alta.aaa, true, 'AAA finish on the high tier');
-  assert.equal(QUALITY.media.aaa, false, 'no AAA passes on medium');
-  assert.equal(QUALITY.bassa.aaa, false, 'no AAA passes on low');
+  assert.ok(AO_N8.radius >= 0.8 && AO_N8.radius <= 3, 'N8AO world radius in metres');
+  assert.ok(AO_N8.distanceFalloff >= 0.5 && AO_N8.distanceFalloff <= 2, 'N8AO distance falloff');
+  assert.ok(AO_N8.intensity >= 1 && AO_N8.intensity <= 4, 'N8AO intensity stays subtle');
+  // Render chain per tier (post.ts): medium gets light N8AO, high gets N8AO + TAA + bloom, low stays plain.
+  assert.equal(QUALITY.alta.ao, 'medium');
+  assert.equal(QUALITY.alta.taa, true, 'temporal AA on the high tier');
+  assert.equal(QUALITY.media.ao, 'low', 'light N8AO on medium');
+  assert.equal(QUALITY.media.taa, false, 'no temporal AA on medium');
+  assert.equal(QUALITY.bassa.ao, 'off', 'no AO on low');
+  assert.equal(QUALITY.bassa.taa, false, 'no temporal AA on low');
+  assert.equal(QUALITY.ultra.ao, 'high', 'N8AO high on ultra');
 });

@@ -32,6 +32,24 @@ function feltTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** Soft round contact shadow: dark centre, transparent rim. */
+function blobTexture(): THREE.CanvasTexture {
+  const S = 64;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const g = cv.getContext('2d')!;
+  const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  grad.addColorStop(0, 'rgba(0,0,0,0.62)');
+  grad.addColorStop(0.5, 'rgba(0,0,0,0.3)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function proceduralBall(radius: number): THREE.Mesh {
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(radius, 24, 16),
@@ -72,12 +90,14 @@ export async function createBallView(scene: THREE.Scene, url?: string, radius: n
   const ball = mesh ?? proceduralBall(radius);
   scene.add(ball);
 
+  // Soft contact shadow of the ball (Tappa 1): radial gradient, a little wider and fainter as the ball rises.
   const blob = new THREE.Mesh(
-    new THREE.CircleGeometry(0.14, 24),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }),
+    new THREE.PlaneGeometry(0.36, 0.36),
+    new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.6, depthWrite: false }),
   );
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.012;
+  blob.renderOrder = 1;
   scene.add(blob);
 
   return {
@@ -85,9 +105,9 @@ export async function createBallView(scene: THREE.Scene, url?: string, radius: n
       ball.position.set(x, y, z);
       blob.position.set(x, 0.012, z);
       const h = Math.max(0, y - BALL_RADIUS);
-      const k = 1 + h * 0.14;
+      const k = 1 + h * 0.12;
       blob.scale.set(k, k, k);
-      (blob.material as THREE.MeshBasicMaterial).opacity = 0.38 * Math.max(0.2, 1 - h / 8);
+      (blob.material as THREE.MeshBasicMaterial).opacity = 0.62 * Math.max(0.25, 1 - h / 7);
     },
   };
 }

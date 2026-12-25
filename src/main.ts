@@ -74,7 +74,7 @@ const post = createPost(stage);
 const base = import.meta.env.BASE_URL;
 const query = new URLSearchParams(location.search);
 // Start choices from the address: ?giocatori=2, ?difficolta=easy|normal|hard, ?superficie=terra|erba|indoor|outdoor,
-// ?qualita=bassa|media|alta (quality "auto" = picked from the first seconds of frame time). The TV menu can change them.
+// ?qualita=bassa|media|alta|ultra (quality "auto" = picked from the first seconds of frame time; ultra only by hand). The TV menu can change them.
 const startChoices = choicesFromQuery(location.search);
 const forcedQuality = startChoices.quality === 'auto' ? null : startChoices.quality;
 const ballChoice = startChoices.ball; // G4: readable ball (12 cm) or the real 6.7 cm ball
@@ -150,8 +150,7 @@ const stadiumView: StadiumView | null = stadiumOn
 // Quality can change at runtime (auto pick, button, key Q): update renderer, bloom, crowd, grass tufts and clay marks.
 const quality = createQualityControl(forcedQuality, (tier) => {
   stage.setQuality(tier);
-  post.setBloom(QUALITY[tier].bloom);
-  post.setAaa(QUALITY[tier].aaa);
+  post.setTier(tier); // render chain of the tier: plain / N8AO / N8AO + TAA + bloom (post.ts)
   stadiumView?.setQuality(tier);
   natureView.setTufts(QUALITY[tier].tufts);
   fx.setMarks(QUALITY[tier].clayMarks);

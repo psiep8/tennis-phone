@@ -41,15 +41,19 @@ export function createStage(canvas: HTMLCanvasElement, initialTier: QualityTier 
   key.castShadow = QUALITY[tier].shadowMap > 0;
   const initShadow = QUALITY[tier].shadowMap || 1024;
   key.shadow.mapSize.set(initShadow, initShadow);
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.025;
+  key.shadow.bias = -0.0005;
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = 2; // PCF kernel radius in texels: soft shadows since r182
   const shadowCam = key.shadow.camera;
-  shadowCam.near = 1;
-  shadowCam.far = 80;
-  shadowCam.left = -24;
-  shadowCam.right = 24;
-  shadowCam.top = 22;
-  shadowCam.bottom = -22;
+  // Tight frustum around the court and the courtside (play area x -15..14, z -7..7): 36 x 28 m in light space.
+  // The light stands 60 m away on its direction (sky.ts key.distance), so near 10 / far 120 cover the venue.
+  // At 2048 px one texel is ~1.8 cm and at 4096 px ~0.9 cm (before, 48 x 44 m: 2.3 cm at 2048).
+  shadowCam.near = 10;
+  shadowCam.far = 120;
+  shadowCam.left = -18;
+  shadowCam.right = 18;
+  shadowCam.top = 14;
+  shadowCam.bottom = -14;
   shadowCam.updateProjectionMatrix();
   scene.add(key);
   scene.add(key.target);
