@@ -1,10 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { PLAYER } from '../src/config.ts';
 import { contactTarget } from '../src/render/anim.ts';
+import { gltfLoader } from '../src/render/gltf.ts';
+import { LEFT_HANDLE_OFFSET, RACKET_REACH } from '../src/render/grip.ts';
+import { attachHands } from '../src/render/hands.ts';
 import type { ClipSet, Frame } from '../src/render/mocapClips.ts';
 import { createMocapDriver } from '../src/render/mocapPlayer.ts';
+import { createRetargeter } from '../src/render/retarget.ts';
 import type { StrokeName } from '../src/sim/stroke.ts';
 
 const load = (f: string): ClipSet => JSON.parse(readFileSync(new URL(`../public/mocap/${f}`, import.meta.url), 'utf8')) as ClipSet;
@@ -161,5 +166,118 @@ test('mocap backhand two hands: high balls (1.25 m and up) keep the racket head 
     if (reachable) assert.ok(worstHand < 0.03, `left hand on the handle through the swing for ball y ${y} z ${z} (worst gap ${(worstHand * 100).toFixed(1)} cm)`);
     assert.ok(worstRight < 0.05, `right elbow moves at most 5 cm per step for ball y ${y} z ${z} (worst ${(worstRight * 100).toFixed(1)} cm)`);
     assert.ok(worstLeft < 0.08, `left elbow moves at most 8 cm per step for ball y ${y} z ${z} (worst ${(worstLeft * 100).toFixed(1)} cm)`);
+  }
+});
+
+// GLB senza texture: in Node non si decodificano le immagini, ma la pelle e le ossa bastano al rig.
+function strippedGlb(path: string): ArrayBuffer {
+  const buf = readFileSync(path);
+  const jl = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.subarray(20, 20 + jl).toString('utf8')) as {
+    images?: unknown[]; textures?: unknown[]; samplers?: unknown[];
+    materials?: { pbrMetallicRoughness?: { baseColorTexture?: unknown; metallicRoughnessTexture?: unknown }; normalTexture?: unknown; emissiveTexture?: unknown; occlusionTexture?: unknown }[];
+  };
+  delete json.images; delete json.textures; delete json.samplers;
+  for (const m of json.materials ?? []) {
+    if (m.pbrMetallicRoughness) {
+      delete m.pbrMetallicRoughness.baseColorTexture;
+      delete m.pbrMetallicRoughness.metallicRoughnessTexture;
+    }
+    delete m.normalTexture; delete m.emissiveTexture; delete m.occlusionTexture;
+  }
+  const js0 = Buffer.from(JSON.stringify(json));
+  const js = Buffer.concat([js0, Buffer.alloc((4 - (js0.length % 4)) % 4, 0x20)]);
+  const tail = buf.subarray(20 + jl);
+  const header = Buffer.alloc(20);
+  header.write('glTF', 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(20 + js.length + tail.length, 8); header.writeUInt32LE(js.length, 12); header.write('JSON', 16);
+  const ab = Buffer.concat([header, js, tail]);
+  return ab.buffer.slice(ab.byteOffset, ab.byteOffset + ab.byteLength) as ArrayBuffer;
+}
+
+// A3: percorso completo (driver -> retargeter -> player.glb con le mani vere). Il busto si piega verso la palla
+// quando la clavicola sinistra non basta: il palmo sinistro resta sul manico anche nelle palle alte, in tutta la
+// preparazione, la salita della mira (w da 0 a 1) e il contatto.
+test('mocap backhand two hands: on the real rig the left palm stays on the handle up to 1.8 m, through the aim ramp and at contact', async () => {
+  const base = 'http://local.test/';
+  const files: Record<string, ArrayBuffer> = {
+    'models/characters/hands.glb': strippedGlb('public/models/characters/hands.glb'),
+    'models/player.glb': strippedGlb('public/models/player.glb'),
+  };
+  const g = globalThis as unknown as { fetch: unknown; Request: unknown; ProgressEvent: unknown };
+  const realFetch = g.fetch, RealRequest = g.Request, RealProgress = g.ProgressEvent;
+  g.fetch = async (u: unknown): Promise<Response> => {
+    const url = typeof u === 'string' ? u : (u as { url: string }).url;
+    const key = Object.keys(files).find((k) => url.endsWith(k));
+    if (!key) throw new Error(`fetch inattesa: ${url}`);
+    return new Response(files[key]!.slice(0));
+  };
+  g.Request = class extends (RealRequest as new (input: string | Request, init?: RequestInit) => Request) {
+    constructor(input: string | Request, init?: RequestInit) {
+      super(typeof input === 'string' && !/^[a-z]+:/i.test(input) ? base + input : input, init);
+    }
+  };
+  g.ProgressEvent = class extends Event {
+    constructor(type: string, init?: Record<string, unknown>) { super(type); Object.assign(this, init); }
+  };
+  try {
+    const model = (await gltfLoader().loadAsync(`${base}models/player.glb`)).scene;
+    model.updateMatrixWorld(true);
+    const rig = createRetargeter(model);
+    const box = new THREE.Box3().setFromObject(model);
+    const mw = (box.max.y - box.min.y) / 1.8; // unità modello per metro
+    const hands = await attachHands(model, { scale: 1 / mw });
+    rig.setHands(hands.rest);
+    const toModel = (x: number, y: number, z: number): [number, number, number] => [-z * mw, y * mw, x * mw];
+    const measure = (): { gap: number; head: THREE.Vector3 } => {
+      const pR = hands.socket.R.getWorldPosition(new THREE.Vector3());
+      const pL = hands.socket.L.getWorldPosition(new THREE.Vector3());
+      const axle = new THREE.Vector3(0, 1, 0).applyQuaternion(hands.socket.R.getWorldQuaternion(new THREE.Quaternion())).normalize();
+      return { gap: pL.distanceTo(pR.clone().addScaledVector(axle, LEFT_HANDLE_OFFSET * mw)), head: pR.clone().addScaledVector(axle, RACKET_REACH * mw) };
+    };
+    const DT = 1 / 240;
+    const X = -12.35, contactT = PLAYER.swing.contactSweet;
+    // [altezza, lato, piatto sul bersaglio entro 1 cm]; l'angolo più estremo (1,8 m, -0,55 m) arriva entro ~2 cm.
+    const cases: [number, number, boolean][] = [
+      [0.9, -0.42, true], [1.2, -0.42, true], [1.4, -0.42, true], [1.6, -0.42, true], [1.7, -0.42, true], [1.8, -0.42, true],
+      [1.4, -0.1, true], [1.7, -0.1, true], [1.8, -0.1, true], [1.8, -0.3, true], [1.0, -0.2, true],
+      [1.8, -0.55, false],
+    ];
+    for (const [y, z, exact] of cases) {
+      const d = createMocapDriver(strokes);
+      let t = 0, bx = X + 4;
+      const apply = (r: ReturnType<typeof d.update>): void => {
+        if (!r.frame) return;
+        const aim = r.aim && { ...r.aim, target: r.aim.target ? toModel(r.aim.target[0], r.aim.target[1], r.aim.target[2]) : null };
+        rig.apply(r.frame, { travel: false, aim });
+        model.updateMatrixWorld(true);
+      };
+      // Preparazione: palla in arrivo a 6 m/s, si usa il clip del rovescio a due mani.
+      let frames = 0, worst = 0;
+      for (let i = 0; i < 30; i++) {
+        const r = d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: 2, swingT: -1, serveT: -1, incoming: true, stroke: 'backhand2', ball: { x: (bx -= 6 * DT), y, z } });
+        apply(r);
+        if (!r.frame) continue;
+        frames++;
+        worst = Math.max(worst, measure().gap);
+      }
+      assert.ok(frames > 10, `preparation frames for ball y ${y} z ${z} (${frames})`);
+      // Colpo: dalla preparazione alla fine del movimento, passo 1/240 s come il gioco.
+      const ct = contactTarget(-1, y, z);
+      const goal = new THREE.Vector3(...toModel(ct.x, ct.y, ct.z));
+      const iContact = Math.round(contactT / DT);
+      let headAtContact = Infinity;
+      for (let i = 0; i <= Math.round(0.6 * 240); i++) {
+        const r = d.update({ t: (t += DT), x: X, z: 0, facing: 1, backhand: 2, swingT: i * DT, serveT: -1, incoming: false, stroke: 'backhand2', ball: { x: X + 1, y, z } });
+        apply(r);
+        if (!r.frame) continue;
+        const s = measure();
+        worst = Math.max(worst, s.gap);
+        if (i === iContact) headAtContact = s.head.distanceTo(goal);
+      }
+      assert.ok(worst < 0.012, `left palm on the handle for the whole stroke, ball y ${y} z ${z} (worst gap ${(worst * 100).toFixed(2)} cm)`);
+      assert.ok(headAtContact < (exact ? 0.01 : 0.025), `racket head at the contact target, ball y ${y} z ${z} (${(headAtContact * 100).toFixed(2)} cm)`);
+    }
+  } finally {
+    g.fetch = realFetch; g.Request = RealRequest; g.ProgressEvent = RealProgress;
   }
 });

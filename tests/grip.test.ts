@@ -205,7 +205,7 @@ test('A1 a contatto il centro del piatto colpisce la palla (mira nello spazio de
   const cases: { clip: string; bz: number; twoHand: boolean; ys: number[] }[] = [
     { clip: 'forehand', bz: 0.42, twoHand: false, ys: [0.9, 1.05, 1.4] },
     { clip: 'backhand1', bz: -0.42, twoHand: false, ys: [0.9, 1.0, 1.4] },
-    { clip: 'backhand2', bz: -0.42, twoHand: true, ys: [0.9, 1.0, 1.4] },
+    { clip: 'backhand2', bz: -0.42, twoHand: true, ys: [0.9, 1.0, 1.2, 1.4, 1.6, 1.8] },
     { clip: 'volleyFh', bz: 0.4, twoHand: false, ys: [0.9, 1.3] },
     { clip: 'volleyBh', bz: -0.35, twoHand: false, ys: [0.9, 1.3] },
     { clip: 'smash', bz: 0.3, twoHand: false, ys: [1.7, 1.9] },
@@ -232,11 +232,10 @@ test('A1 a contatto il centro del piatto colpisce la palla (mira nello spazio de
         const sockL = socketPose(bones, 'L');
         const axle = new THREE.Vector3(0, 1, 0).applyQuaternion(sock.q);
         const want = sock.p.clone().addScaledVector(axle, LEFT_HANDLE_OFFSET * SCALE);
-        // Fino a 1,0 m il palmo sinistro sta sul manico; più in alto la posa del mocap (in basso) lascia il braccio
-        // sinistro corto: la mano resta allineata al manico e arriva il più vicino che può (limite noto, A2).
+        // A3: se la clavicola sinistra non basta, il busto si piega verso la palla e la destra si ri-mira: il palmo
+        // sinistro arriva al manico a tutte le altezze (prima restava 3 cm fuori a 1,2 m e ~10 cm a 1,4 m).
         const gapL = sockL.p.distanceTo(want);
-        if (y <= 1.0) assert.ok(gapL < 0.012, `${c.clip} y=${y}: palmo sinistro sul manico (${(gapL * 100).toFixed(1)} cm)`);
-        else assert.ok(gapL < 0.11, `${c.clip} y=${y}: mano sinistra vicina al manico (${(gapL * 100).toFixed(1)} cm)`);
+        assert.ok(gapL < 0.012, `${c.clip} y=${y}: palmo sinistro sul manico (${(gapL * 100).toFixed(2)} cm)`);
         const axleL = new THREE.Vector3(0, 1, 0).applyQuaternion(sockL.q);
         assert.ok(axleL.dot(axle) > 0.97, 'mano sinistra allineata al manico');
         // A2: bevel 6 — la nocca dell'indice sinistro sta dalla parte opposta di quella destra (bevel 2).
