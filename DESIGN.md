@@ -7,6 +7,7 @@ colors:
   ink-700: "#1d3438"
   paper: "#f3eedd"
   ball: "#d9e353"
+  slice: "#5cc8e8"
   clay: "#c95a32"
   clay-deep: "#a2401d"
   blue-point: "#2f6fc4"
@@ -157,3 +158,14 @@ Il video di riferimento (`docs/VIDEO-RIFERIMENTO.md`) fissa la placca della TV i
 - **Banner punto** in alto al centro: etichetta «Vincente» (`paper`) + pastiglia `blue-point` con testo `paper` «Punto NOME».
 - **Scheda replay**: come la scheda colpo, sottotitolo «replay al rallentatore».
 - **In partita** la barra comandi in basso, i suggerimenti e il riquadro QR sono nascosti (tasto `H` o `?comandi=1` per mostrarli; il QR resta in collegamento e in pausa telefono).
+
+## Titoli e sovrimpressioni (dai video 2–3, fuori partita)
+
+Nei trailer del riferimento (`docs/VIDEO-RIFERIMENTO.md` §8–§9) titoli e spiegazioni usano uno stile diverso dalla HUD in partita (che resta quella sopra). Per menu, nostri video e schermate di presentazione:
+
+- **Parole grandi**: maiuscolo corsivo condensato (Anybody), bianco `paper` con ombra netta; seconda riga e parole chiave in `ball`. Una parola per schermata («FOOTWORK.», «SPEED.»).
+- **Timbro**: parallelogramma `ball` con testo `ink-text` (es. «ALPHA», «CLUB»).
+- **Colori dei tre servizi** (solo per spiegazioni e trailer): piatto `paper`, slice `slice` (#5cc8e8), kick `ball`.
+- **Didascalie tecniche**: pannello `ink-900` piatto (82–90%), testo `paper`, numeri grandi, etichette in `muted`.
+- **Transizione**: striscia diagonale `blue-point` + `ball` larga circa un terzo dello schermo, ~0,25–0,3 s.
+- Nessun nome o logo di terzi: i nostri sono Tennis Phone, Fair Play, Club.

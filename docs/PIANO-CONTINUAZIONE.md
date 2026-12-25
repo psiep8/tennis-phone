@@ -1,6 +1,6 @@
 # Tennis Phone — continuazione del documento unico (25/12/2026)
 
-Versione aggiornata al commit `80f5ac3` (25/12, 14:55). Sostituisce il documento importato il 24/12 («Tennis: documento unico delle prossime cose da fare»): riporta **tutto quello che resta da fare** (A3…F11) e aggiunge il **video di riferimento** del 24/12 (analisi completa in `docs/VIDEO-RIFERIMENTO.md`), perché il gioco deve diventare **praticamente così**. Quello che è già fatto è stato tolto e riassunto nella Parte 0.
+Versione aggiornata al commit `80f5ac3` (25/12, 14:55). Sostituisce il documento importato il 24/12 («Tennis: documento unico delle prossime cose da fare»): riporta **tutto quello che resta da fare** (A3…F11) e aggiunge i **tre video di riferimento** del 24–25/12 (analisi completa in `docs/VIDEO-RIFERIMENTO.md`: il punto intero §1–§7, il trailer §8, i servizi a tempo di tamburo §9), perché il gioco deve diventare **praticamente così**. Quello che è già fatto è stato tolto e riassunto nella Parte 0.
 
 ## Regole (valgono per tutto il documento)
 
@@ -9,7 +9,7 @@ Versione aggiornata al commit `80f5ac3` (25/12, 14:55). Sostituisce il documento
 - Non indebolire i test. `ball.ts` e `scoring.ts` si estendono, non si riscrivono.
 - Solo materiale con licenza chiara, scritto in `assets/CREDITS.md`. Niente nomi, marchi, loghi o sosia di atleti veri. Il nome «Tennis Ultra» e i loghi del video **non** si usano.
 - **Niente persone, racchette o pubblico disegnati dal codice o «da cartone»**: devono venire da modelli esterni realistici. Il codice resta solo come riserva se un file non si carica. (Teloni, recinzione e tabellone del circolo possono essere texture nostre.)
-- Ogni tappa si confronta con **una foto o un video vero**: per le tappe V1–V7 i fotogrammi di riferimento sono quelli del video descritti in `docs/VIDEO-RIFERIMENTO.md` (§1–§6, con i tempi). «Sembra bello» non basta.
+- Ogni tappa si confronta con **una foto o un video vero**: per le tappe V1–V7 i fotogrammi di riferimento sono quelli dei video descritti in `docs/VIDEO-RIFERIMENTO.md` (§1–§9, con i tempi). «Sembra bello» non basta.
 - Ogni effetto ha il suo livello di qualità; misura fps, triangoli, draw call e MB prima e dopo.
 - Dove serve un telefono o una TV veri, dillo: non dichiarare provato ciò che non lo è.
 - **Coordina con l'altro processo**: prima di iniziare guarda `git status` e `git log`. Non modificare i file su cui sta lavorando (`src/render/aim.ts`, `tests/mocapBackhand.test.ts`, eventuale `.scratch/`). Metti in commit solo i tuoi file. Lavora nella prima tappa non fatta dell'Ordine di lavoro.
@@ -51,7 +51,7 @@ Obiettivo: a prima vista deve sembrare **una ripresa TV di una partita vera**, c
 
 Dal 24/12: A4 rotazione palla; A5 velocità; A6 spazio; chiusura A3 + R1 footwork; A7 pubblico/arbitro/raccattapalle; G1 terra; G2 erba; G4 cemento/rete/palla; G5 esterno/orizzonte; G6 luce; R2 ritmo; R3 challenge; R4 telecamere; R5 suoni registrati; R6 segni sul campo; R7 POV; F1 menu e QR; F2 tipi di partita; F3 comandi e joystick; F5 servizio; F11 stile dei colpi; rifinitura «ultra».
 
-**Aggiunto dal video (25/12)**: V1 nomi dei colpi e statistiche (km/h, giri/min, tacche); V2 HUD di trasmissione; V3 regia automatica larga/spalla; V4 ritmo del punto, stacco al nero, replay del punto intero, esultanza in primo piano; V5 venue «Club Open»; V6 numeri e colpi del video; V7 confronto finale.
+**Aggiunto dal video (25/12)**: V1 nomi dei colpi e statistiche (km/h, giri/min, tacche); V2 HUD di trasmissione; V3 regia automatica larga/spalla; V4 ritmo del punto, stacco al nero, replay del punto intero, esultanza in primo piano; V5 venue «Club Open»; V6 numeri e colpi del video; V7 confronto finale. I video 2–3 (25/12) aggiungono: stile dei titoli e dei montaggi (dentro V2 e V4), camere in più (V3), dati del servizio — fasi, tempi, traiettorie, rimbalzi, velocità (V6 e F5).
 
 ---
 
@@ -75,7 +75,7 @@ Dal 24/12: A4 rotazione palla; A5 velocità; A6 spazio; chiusura A3 + R1 footwor
 
 # Parte V — Il video di riferimento
 
-Analisi completa: **`docs/VIDEO-RIFERIMENTO.md`** (tempi, tabella dei 19 colpi con km/h e giri/min, HUD, regia, replay, ambiente, audio, cosa prendere e cosa no, distanza dal gioco attuale).
+Analisi completa: **`docs/VIDEO-RIFERIMENTO.md`** (video 1: tempi, tabella dei 19 colpi con km/h e giri/min, HUD, regia, replay, ambiente, audio — §1–§7; video 2: trailer con titoli, vetrina di 8 colpi, tre servizi, punto condensato — §8; video 3: i tre servizi al rallentatore con fasi, misure, traiettorie e rimbalzi — §9; cosa prendere e cosa no — §10; distanza dal gioco attuale — §11).
 
 Il video (X, @AltrudaGoran, 24/12/2026; 45,78 s, 1280×720, 60 fps) mostra un punto intero in un circolo diurno in cemento blu, con HUD italiano da trasmissione: placca a 3 colonne, chip «Diretta TV», scheda del colpo (numero, nome, «blu, vicino»), scheda statistiche (km/h, giri/min, «NOME · tipo», 5 tacche), banner «Vincente | Punto ROSSI», camera larga e camera spalla con tagli automatici, stacco al nero, tre replay al rallentatore con scheda «replay al rallentatore» e primo piano del vincitore che esulta.
 
@@ -87,7 +87,12 @@ I sette pilastri da imitare:
 4. **Tempo del punto**: «Vincente» e punteggio ≈1,5 s dopo il colpo decisivo, 2,0 s di pausa, stacco al nero 0,2 s; replay del punto intero (3 clip da ~4 s a 0,35×, inquadrature diverse); esultanza in primo piano ~2 s; dissolvenza finale.
 5. **Colpi e numeri del video**: servizio slice 143 km/h; diritto/rovescio 90–110; piatto 98–106 (339–420 giri/min); topspin 90–110 (2.099–2.533); tagliato 68 (1.980); pallonetto 68–69 (1.081–1.300); palla corta 41–45 (1.870–1.990); passanti 100–101. Recuperi in corsa e scivolate sul cemento compresi.
 6. **Ambiente «Club Open»**: cemento blu, teloni verdi con scritte nostre, recinzione, pini e alberi alti, sole pieno con ombre delle fronde sul campo, ombrelloni bianchi, panchine con borse, tabellone fisico sincronizzato, raccattapalle in ginocchio ai pali e in piedi al fondo, giudici seduti, pochi spettatori dietro il telone, casetta dal tetto verde.
-7. **Audio**: impatti secchi, ambiente basso, applausi all'inizio del replay e alla fine, nessuna voce.
+7. **Audio**: impatti secchi, ambiente basso, applausi all'inizio del replay e alla fine, nessuna voce. Il trailer e il video dei servizi hanno invece un sottofondo continuo (il video 3 è montato a tempo di tamburo, colpi di racchetta come percussione).
+
+**Gli altri due video (25/12, §8–§9)** completano il quadro:
+
+- **Video 2 — trailer «alpha» (61,85 s)**: quattro parole in apertura (FOOTWORK, SPEED, TOUCH, FOCUS), titolo con timbro «ALPHA», **vetrina di 8 colpi** con km/h (topspin 101, slice 79, palla corta 41, pallonetto 60, volée 90, passante 97, scivolata 73, schiacciata 124), **tre servizi** con scie (204/176/153 km/h), **«ONE POINT. 19 SHOTS.»** (lo stesso punto rimontato in 10,6 s con numero del colpo), passante del colpo 19 in diretta, primo piano, crediti. Stile: maiuscolo corsivo bianco + giallo-palla, timbri, strisce diagonali.
+- **Video 3 — «Three serves» (50,62 s)**: ogni servizio al rallentatore con didascalie: **240 pose a 120 al secondo**, lancio **1,66 m**, ginocchia ~75°, spalle vs anche ~48°, testa della racchetta 41→129 km/h (piatto), 26→46 (slice), 27→75 (kick); **FLAT 211 km/h, 1.300 giri/min** (poco spin); **SLICE 180 km/h, 2.500** (quasi tutto sidespin, contatto 12 cm a destra); **KICK 157 km/h, 3.500** (topspin + sidespin, contatto 13 cm a sinistra); volo ≈ 0,39 s; rimbalzo alla linea di fondo **0,9 / 1,0 / 1,2 m**; tempi delle fasi: TOSS −0,8 s, LOAD −0,5 s, DRIVE −0,2 s, WHIP −0,1 s, IMPACT 0, LANDING +0,2…+0,4 s.
 
 ---
 
@@ -105,6 +110,7 @@ I sette pilastri da imitare:
   - Tacche: 1–5 da `quality` (soglie in `config.ts`, es. ≤0,2 / 0,4 / 0,6 / 0,8 / oltre).
 - Estendere l'evento `hit` di `MatchEvent` con i campi nuovi (`stroke`, `shot`, `name`, `tag`, `spinRpm`, `bars`), **senza togliere** quelli esistenti; aggiungere a `MatchState` l'ultimo colpo (per la scheda statistiche). `ball.ts` e `scoring.ts` non si riscrivono.
 - `src/ui/hud.ts`: esporre i dati delle schede (niente ancora di grafica, quella è V2).
+- **Dal trailer (§8):** la HUD resta in italiano («giri/min», «NOME · tipo»); i nomi inglesi (FOREHAND TOPSPIN, BACKHAND SLICE, DROP SHOT, LOB, VOLLEY, PASSING, STRETCH, SMASH) sono solo i titoli del trailer. Servono anche i tipi «Slice», «Volée», «Schiacciata» e i numeri della vetrina (101, 79, 41, 60, 90, 97, 73, 124 km/h).
 
 **File:** `src/sim/shotName.ts` (nuovo), `src/sim/matchTypes.ts`, `src/sim/match.ts` (solo aggiunte), `src/sim/matchShots.ts`/`ai.ts` se serve il contesto (avversario a rete, velocità), `src/config.ts` (soglie), `src/ui/hud.ts`.
 
@@ -124,6 +130,7 @@ I sette pilastri da imitare:
 - **Banner del punto** in alto al centro (`#point-banner`): «Vincente» + pastiglia blu «Punto NOME». Tempi in V4.
 - **Barra comandi** (`#bottombar`), suggerimenti e riquadro QR: **nascosti in partita** (tasto `H` o `?comandi=1` per mostrarli; QR solo in collegamento e in pausa telefono). Le scorciatoie da tastiera restano.
 - I messaggi «Perfetto!/Presto!/Tardi!» non compaiono più al centro della TV (restano sul telefono); la barra potenza si mostra solo mentre si carica un colpo da tastiera, in basso, discreta.
+- **Fuori partita** (menu, nostri video) si può usare lo stile dei titoli del trailer (§8 e `DESIGN.md`, «Titoli e sovrimpressioni»): maiuscolo corsivo, bianco + giallo-palla, timbri, strisce diagonali. In partita resta solo la HUD del §3.
 
 **File:** `index.html`, `src/style.css`, `src/ui/hud.ts`, `DESIGN.md`, `src/main.ts` solo per i collegamenti.
 
@@ -143,6 +150,7 @@ I sette pilastri da imitare:
 - Calibrare le due camere sui fotogrammi del video: `diretta` ≈ posizione «media» attuale (`-24; 7,5; 0`, fov 36°) ma con base vicina in basso (~83% dell'altezza) e campo largo ~68% dello schermo; `spalla` ≈ «vicina» attuale (dietro il giocatore, ~2 m di altezza, fov ~44–46°), con il giocatore grande ~1/3 del fotogramma.
 - La regia automatica è il **default** (`?regia=tv`); `?regia=manuale` e i tasti `1`–`4`/`C` riportano alle viste fisse (Lontana, Media, Vicina, POV). Chip «Diretta TV» solo in `diretta`.
 - Nuove inquadrature di replay in `applyReplayCamera` (`src/render/cameras.ts`): `lato` (bassa a bordo campo, fuori dalla riga laterale, ~1,2–1,6 m di altezza, segue l'azione), `dietro` (altezza occhi dietro l'avversario), `primoPiano` (davanti al vincitore, ~2,5–3 m, mezza figura, leggero avvicinamento). Ricalibrare `spalla`/`court` esistenti.
+- **Altre camere viste nei video 2–3** (per replay, trailer e R4): bassa dietro il servitore in controluce (verso il cielo), lato a bordo campo con teleobiettivo (mezzo busto), dietro l'avversario a rete, larga alta dietro la linea di fondo, aerea del circolo per i titoli.
 
 **File:** `src/render/director.ts` (nuovo), `src/render/cameras.ts`, `src/config.ts`, `src/main.ts`, `index.html`/`src/style.css` (chip).
 
@@ -165,6 +173,7 @@ I sette pilastri da imitare:
   - Salto: qualsiasi swing o tasto (`Spazio`/`Invio`/`Esc`), il punto dopo riparte normalmente.
 - Sostituire il replay automatico attuale (`autoReplay` in `main.ts`) con questa sequenza; il tasto `R` e il replay manuale restano. `MATCH.pointPause` e i menu restano coerenti.
 - Esultanza: usare `Mood = 'celebrate'` già esistente; in primo piano la posa non deve sembrare rigida (braccio alzato, pugno, sorriso se il modello lo permette; altrimenti posa A3 dedicata).
+- **Dal trailer (§8):** il punto è montato anche in versione condensata «ONE POINT. 19 SHOTS.» (10,6 s, ~12 stacchi, numero grande del colpo in alto a destra, scheda statistiche) e i blocchi sono aperti/chiusi da una **striscia diagonale** blu/giallo-verde (~0,3 s). Usare la striscia come transizione di fine punto/replay; il supercut è per i nostri video, non per la partita.
 
 **File:** `src/main.ts`, `src/render/cameras.ts`, `src/ui/pointShow.ts` (nuovo), `src/config.ts`, `index.html`/`src/style.css` (scheda replay, nero), `src/audio/game-audio.ts` (applausi all'inizio del replay e alla fine).
 
@@ -174,7 +183,7 @@ I sette pilastri da imitare:
 
 ## V5 — Venue «Club Open» (cemento blu diurno di circolo) (con G4)
 
-**Perché:** il video è ambientato in un circolo diurno in cemento, non nel «Grande catino» serale.
+**Perché:** il video è ambientato in un circolo diurno in cemento, non nel «Grande catino» serale. Anche il trailer (§8) e il video dei servizi (§9) sono girati nello stesso circolo.
 
 **Cosa fare** (dettagli in `docs/VIDEO-RIFERIMENTO.md` §5)
 - Rendere il cemento outdoor **«Club Open»**: campo blu con contorno verde scuro, teloni verdi alti con scritte bianche **nostre** («TENNIS PHONE», «FAIR PLAY», «CLUB»), recinzione alta a maglia con pali, pini e alberi alti dietro, casetta dal tetto verde, cielo azzurro con nuvole, **sole pieno** con ombre nette e **macchie d'ombra delle fronde** sul campo, ombrelloni bianchi, panchine in legno con borse/frighetti/asciugamani, **tabellone fisico** su palo sincronizzato col punteggio, **2 raccattapalle in ginocchio** ai pali + raccattapalle in piedi al fondo, **giudici di linea seduti**, 4–10 spettatori dietro il telone. Nessuna tribuna.
@@ -192,6 +201,9 @@ I sette pilastri da imitare:
 
 **Cosa fare**
 - **Numeri** (tabella completa in `docs/VIDEO-RIFERIMENTO.md` §2): servizio slice **143 km/h, 2.192 giri/min**; piatto **98–106, 339–420**; topspin **90–110, 2.099–2.533**; tagliato **68, 1.980**; pallonetto **68–69, 1.081–1.300**; palla corta **41–45, 1.870–1.990**; passanti **100–101**. Rivedere `SHOT_TABLE` e il servizio (F5: piatto 140, slice 120, kick 105, contatto più alto) e lo script `tools/shot-report.mjs` di A5; intervalli fissati nei test.
+- **Servizi** (§9): piatto **211 km/h, 1.300 giri/min** (poco spin); slice **180 km/h, 2.500** (quasi tutto sidespin); kick **157 km/h, 3.500** (topspin + sidespin). Rimbalzo alla linea di fondo: **0,9 / 1,0 / 1,2 m**. Nel trailer (§8) gli stessi servizi danno 204/1.260, 176/2.400, 153/3.380: differenze piccole, prendere il §9 come riferimento e lasciare tolleranza nei test. Oggi il nostro servizio è 61–85 km/h: è il colpo da rifare (F5).
+- **Vetrina dei colpi** (§8): topspin **101**; slice **79**; palla corta **41**; pallonetto **60**; volée **87–90**; passante **97–101**; colpo in scivolata («stretch») **73**; schiacciata **124**.
+- **Animazione del servizio** (§9): 240 pose riprodotte a 120 al secondo (metà velocità); lancio fino a **1,66 m**; fasi con i tempi del §9 (TOSS −0,8 s, LOAD −0,5 s, DRIVE −0,2 s, WHIP −0,1 s, IMPACT 0, LANDING +0,2…+0,4 s); ginocchia ~75°, spalle vs anche ~48°; testa della racchetta 41→129 km/h (piatto), 26→46 (slice), 27→75 (kick). Per il nostro replay a 0,35× servono passi fitti registrati (la sim gira a 240 Hz).
 - **A4** rotazione visibile della palla + giri/min veri in HUD (V1).
 - **Colpi da imitare** (A3/R1): servizio slice; rovescio a due mani; recupero di rovescio in scivolata sul cemento (#11); palla corta; pallonetto con arretramento; volée e palla corta di volo (#17); recupero in avanti tagliato (#18); passante di rovescio in corsa con finale sopra la spalla (#19); esultanza a pugno.
 - **Footwork** (R1): split step, primi passi, passi accostati/incrociati, scivolate sul cemento, recupero al centro.
@@ -228,6 +240,8 @@ I sette pilastri da imitare:
 20. Tutto quello che è cambiato è documentato in `docs/` e `assets/CREDITS.md`, con i test aggiornati.
 
 **Fatto quando:** i 20 punti sono spuntati con screenshot/tempi misurati e il clip è approvato dal proprietario.
+
+**In più (dai video 2–3, facoltativo per il trailer):** un nostro video di presentazione con lo schema del §8 (parole in apertura, vetrina di 8 colpi con km/h, tre servizi con scie e rimbalzi 0,9/1,0/1,2 m, punto condensato, stile dei titoli di `DESIGN.md`) e un filmato dei tre servizi nello schema del §9 (fasi, numeri, grafico «ball height»).
 
 ---
 
@@ -800,7 +814,7 @@ Mostra le icone dei tasti del dispositivo usato ([Kenney Input Prompts](https://
 
 ## F5 — Servizio
 
-> **Dal video (25/12):** il servizio del video è uno slice a 143 km/h e 2.192 giri/min, con la palla lanciata in alto: conferma i tre tipi e il lancio di questa tappa.
+> **Dal video (25/12):** il servizio del video è uno slice a 143 km/h e 2.192 giri/min, con la palla lanciata in alto: conferma i tre tipi e il lancio di questa tappa. Il video 3 (§9) dà i bersagli: piatto **211 km/h, 1.300 giri/min**, rimbalzo 0,9 m alla linea di fondo; slice **180 km/h, 2.500**, 1,0 m; kick **157 km/h, 3.500**, 1,2 m; lancio a 1,66 m; fasi e tempi del servizio (TOSS −0,8 s → LANDING +0,2…+0,4 s). I valori della tabella sotto (140 / 120 / 105) si alzano in V6.
 
 1. **Rimbalzi:** il giocatore palleggia a terra finché non parti.
 2. **Lancio** (primo tasto): la mano alza la palla, che sale e scende con fisica vera.
@@ -846,6 +860,7 @@ Lo stile cambia solo l'aspetto, non la forza del colpo. Licenza CC BY-SA 3.0 (gi
 - **HUD TV**: confermare placca a 3 colonne senza orologio/stamina/servizio sulla TV (stamina e feedback restano sul telefono) e barra comandi nascosta in partita (tasto `H` per mostrarla).
 - **Regia**: confermare regia automatica larga/spalla come default, con le viste manuali sui tasti `1`–`4`.
 - **Replay**: confermare replay del punto intero (~12–15 s) dopo ogni punto, saltabile con uno swing o un tasto; punti brevi con una sola clip.
+- **Trailer e filmati**: quando il gioco è pronto, vuoi anche un nostro trailer con lo schema del §8 (4 parole, vetrina 8 colpi, tre servizi, punto condensato, titoli nostri) e un filmato dei tre servizi come §9? Si preparano in V7; non sono tappe di gioco.
 
 ## Non verificato
 
@@ -856,3 +871,5 @@ Lo stile cambia solo l'aspetto, non la forza del colpo. Licenza CC BY-SA 3.0 (gi
 - Velocità e margini proposti per il gioco sono punti di partenza, da regolare giocando.
 - I tempi del video (contatti dei 19 colpi, tagli di camera) sono misurati a ±0,1–0,2 s da fotogrammi a 10 fps; il rallentatore delle clip è stimato a ~0,35×.
 - Il significato del sottotitolo «blu, vicino» / «bianco, lontano» è dedotto (colore maglia + metà campo).
+- Nei due video più recenti i numeri del servizio cambiano (trailer 204/176/153 km/h; video 3 211/180/157 km/h) e salgono frame per frame: sono letture del simulatore in momenti o build diversi. I tempi di §8–§9 sono letti a 0,5–1 fotogramma al secondo (±0,1–0,2 s). Le velocità della testa della racchetta e i gradi delle didascalie sono del video, non misure nostre.
+- I crediti del riferimento citano CMU Motion Capture Database e 100STYLE (Mason et al., CC BY 4.0): non verificati né usati da noi.
