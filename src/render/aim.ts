@@ -69,12 +69,11 @@ const CLAV_STEP = 0.036; // unità del modello per giro (~4 cm sul giocatore)
 const TORSO_STEP = 0.05; // unità del modello per giro (~5 cm sul giocatore)
 const SPINE = ['Spine02', 'Spine01', 'Spine'] as const;
 const ABOVE_HIPS = ['neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
-// Rollio naturale: peso 0 quando l'avambraccio è quasi parallelo al manico (proiezione < 0.10), peso 1 oltre 0.40.
-const ROLL_LO = 0.1, ROLL_HI = 0.4;
 // Gomiti: quando la direzione desiderata è quasi parallela alla linea spalla-polso (gomito indefinito) vale
 // quella portata dal frame prima; la rotazione è limitata a ELBOW_TURN per passo.
 const ELBOW_LO = 0.25, ELBOW_HI = 0.65;
 const ELBOW_TURN = 0.2; // rad (~11°) per passo di 1/240 s (~5 cm di gomito)
+const ROLL_TURN = 0.3; // rad (~17°): passo massimo del rollio della mano verso quello naturale
 // Mira piena già a w = U_FULL (un passo di simulazione prima del contatto): al contatto la posa mirata è esatta.
 const U_FULL = 0.96;
 
@@ -100,6 +99,17 @@ function elbowDir(dir: THREE.Vector3, want: THREE.Vector3, prev: THREE.Vector3 |
   return p;
 }
 
+// Direzione da `a` a `b` a peso t lungo l'arco più corto, stabile anche quando a e b sono quasi opposti: il
+// quarto di giro a -> (a+b) ha sempre ampiezza ≤ 90°, quindi asse e angolo non si ribaltano.
+function aimPath(a: THREE.Vector3, b: THREE.Vector3, t: number): THREE.Vector3 {
+  const m = a.clone().add(b);
+  if (m.lengthSq() < 1e-8) return a.clone();
+  const q = new Q().setFromUnitVectors(a, m.normalize());
+  const s = Math.hypot(q.x, q.y, q.z);
+  if (s < 1e-8) return a.clone();
+  return a.clone().applyAxisAngle(new V(q.x, q.y, q.z).divideScalar(s), 4 * Math.atan2(s, q.w) * t);
+}
+
 /** Restituisce la funzione di mira `aim(a)` legata alle ossa del retargeter. */
 export function createAimer(rig: AimRig): (a: AimTarget) => void {
   const posM = (n: string): THREE.Vector3 => rig.model.worldToLocal(rig.bone(n).getWorldPosition(new V()));
@@ -117,7 +127,7 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
   };
   const shaftOf = (d: Q): THREE.Vector3 => v3(hR).applyQuaternion(frameOf(d, 'Right')).normalize();
   // Stato tra un frame e l'altro: verso del giro del manico, rollio naturale, direzioni dei gomiti.
-  const prev: { turn: Q | null; roll: number | null; elbowR: THREE.Vector3 | null; elbowL: THREE.Vector3 | null } = { turn: null, roll: null, elbowR: null, elbowL: null };
+  const prev: { turn: Q | null; rollAng: number | null; rollRaw: number; rollOff: number; rollU: number; elbowR: THREE.Vector3 | null; elbowL: THREE.Vector3 | null } = { turn: null, rollAng: null, rollRaw: 0, rollOff: 0, rollU: 0, elbowR: null, elbowL: null };
   let open = false, prevW = 0, prevT: THREE.Vector3 | null = null;
   return (a: AimTarget): void => {
     if (!rig.hand) return;
@@ -147,12 +157,19 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       const ang = Math.atan2(new V().crossVectors(yp, up).dot(s), yp.dot(up));
       return new Q().setFromAxisAngle(s, ang).multiply(d);
     };
+    // Stato della mira all'inizio del frame (letto dalla destra a ogni ri-mira).
+    const st0 = { turn: prev.turn, rollAng: prev.rollAng, rollRaw: prev.rollRaw, rollOff: prev.rollOff, rollU: prev.rollU, elbowR: prev.elbowR, open, prevW, prevT };
     // Destra: mira piena (w=1) con la solita iterazione dalla posa del mocap col busto già piegato: polso verso
     // il punto che porta il centro del piatto sul bersaglio, manico puntato lì, polso naturale. Sotto U_FULL la
-    // mira entra per gradi (polso, gomito, manico e mano dalla posa del mocap a quella mirata); da U_FULL in su
-    // vale la posa mirata esatta.
+    // mira entra per gradi (polso, gomito, manico e mano dal mocap alla posa mirata); da U_FULL in su vale
+    // la posa mirata esatta.
     const aimRight = (): void => {
       if (!T || w <= 0) return;
+      // La destra si ri-mira più volte nello stesso frame (busto piegato): lo stato portato avanti nel tempo
+      // riparte ogni volta da quello del frame prima, così avanza di un passo per frame.
+      prev.turn = st0.turn; prev.rollAng = st0.rollAng; prev.rollRaw = st0.rollRaw; prev.rollOff = st0.rollOff; prev.rollU = st0.rollU;
+      prev.elbowR = st0.elbowR;
+      open = st0.open; prevW = st0.prevW; prevT = st0.prevT; carryR = prev.elbowR;
       const target = T;
       const bArm = torsoQ.clone().multiply(dArm0), bFore = torsoQ.clone().multiply(dFore0), bHand = torsoQ.clone().multiply(dHand0);
       rig.set('RightArm', bArm); rig.set('RightForeArm', bFore); rig.set('RightHand', bHand); update();
@@ -182,21 +199,40 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
         aArm = dArmN; aFore = dForeN; aHand = dHandN;
         update();
       }
-      if (w >= U_FULL) { dArm = aArm; dFore = aFore; dHand = aHand; return; }
+      if (w >= U_FULL) {
+        prev.elbowR = posM('RightForeArm').sub(S).normalize(); // la direzione portata resta quella mirata
+        prev.rollAng = null; // il rollio riparte dalla posa mirata quando la mira scende
+        dArm = aArm; dFore = aFore; dHand = aHand; return;
+      }
       const WF = posM('RightHand'), EF = posM('RightForeArm');
       const sF = shaftOf(aHand);
-      if (!open || !prevT || prevT.distanceTo(T) > 0.6 || Math.abs(w - prevW) > 0.5) {
-        prev.turn = null; prev.roll = null; prev.elbowR = null; prev.elbowL = null;
+      const fresh = !open || !prevT || prevT.distanceTo(T) > 0.6 || Math.abs(w - prevW) > 0.5;
+      if (fresh) {
+        prev.turn = null; prev.rollAng = null; prev.elbowR = null; prev.elbowL = null;
         carryR = null; carryL = null;
       }
       open = true; prevT = T.clone(); prevW = w;
       const u = Math.min(1, w / U_FULL);
-      // Polso dalla posa del mocap a quella mirata; direzione del gomito lungo l'arco più corto, per u, con
-      // rotazione limitata a ELBOW_TURN per passo (niente scatto all'apertura).
-      const Wc = W0.clone().lerp(WF, u);
+      const du = fresh ? 0 : u - prev.rollU; // passo di u (0 all'apertura: il limite resta quello base)
+      const rem = du > 1e-4 ? Math.max(1, (1 - u) / du) : 1e9; // passi che restano fino a mira piena
       const e0d = E0.clone().sub(S).normalize(), eFd = EF.clone().sub(S).normalize();
-      const wantDir = e0d.clone().applyQuaternion(new Q().slerpQuaternions(new Q(), new Q().setFromUnitVectors(e0d, eFd), u));
-      const poleC = elbowDir(Wc.clone().sub(S).normalize(), wantDir, carryR, ELBOW_TURN);
+      // Polso: dal mocap alla posa mirata in linea retta (corda), ma mai a meno di 0.4·L1 da S: con i polsi quasi
+      // opposti la corda passa a pochi cm dalla spalla, il braccio si ripiega e S->polso gira di 180° in pochi
+      // passi. (Un arco attorno a S allontanava il palmo sinistro dal manico a inizio salita: busto in aiuto.)
+      const dirW = W0.clone().lerp(WF, u).sub(S);
+      const rW = dirW.length();
+      dirW.divideScalar(rW || 1e-6);
+      const Wc = S.clone().addScaledVector(dirW, Math.max(rW, 0.4 * L1)); // corda, ma mai addosso alla spalla
+      const wantDir = aimPath(e0d, eFd, u);
+      // Gomito: la direzione mirata è aimPath(e0d, eFd, u) (stabile anche quasi opposta); il gomito la insegue
+      // con passo limitato, e vicino a mira piena il limite cresce quanto basta a raggiungerla entro u = 1.
+      let gap = 0;
+      if (carryR) {
+        const b = carryR.clone().addScaledVector(dirW, -carryR.dot(dirW)), c = wantDir.clone().addScaledVector(dirW, -wantDir.dot(dirW));
+        if (b.length() > 0.2 && c.length() > 0.2) gap = b.normalize().angleTo(c.normalize());
+      }
+      const cap = Math.max(ELBOW_TURN, gap / rem);
+      const poleC = elbowDir(dirW, wantDir, carryR, cap);
       prev.elbowR = poleC.clone();
       const ikC = twoBone(S, Wc, L1, L2, Wc.clone().addScaledVector(poleC, 0.5));
       // Manico: rotazione minima s0 -> sF, verso continuo, applicata per u.
@@ -206,21 +242,36 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       const vS = new V(qS.x, qS.y, qS.z), sS = vS.length();
       const turnQ = sS > 1e-8 ? new Q().setFromAxisAngle(vS.divideScalar(sS), 2 * Math.atan2(sS, qS.w) * u) : new Q();
       const sC = s0.clone().applyQuaternion(turnQ).normalize();
-      // Mano: il manico gira per turnQ; il rollio va da quello del mocap a quello naturale (dita nel piano
-      // dell'avambraccio), fermandosi dove l'avambraccio è parallelo al manico (rollio indefinito).
+      // Mano: il manico gira per turnQ; il rollio (angolo attorno al manico) va da quello del mocap a quello
+      // naturale (dita nel piano dell'avambraccio mirato). `rollAng` insegue il rollio naturale a passi limitati
+      // (ROLL_TURN, e verso fine salita quanto basta a raggiungerlo entro u = 1): un rollio naturale che in un
+      // passo gira molto (avambraccio quasi parallelo al manico) non fa saltare la mano. In salita lo scarto
+      // iniziale (1-u)·rollOff si annulla a mira piena; in discesa la mano torna indietro a u·rollAng.
       let h = turnQ.clone().multiply(bHand);
       const fH = frameOf(h, 'Right');
       const hy = new V(0, 1, 0).applyQuaternion(fH);
       const yp = hy.addScaledVector(sC, -hy.dot(sC));
       const uF = WF.clone().sub(EF).normalize();
       const up = uF.addScaledVector(sC, -uF.dot(sC));
-      const upLen = up.length();
-      if (upLen > 0.02 && yp.lengthSq() > 1e-4) {
+      let phi: number | null = null;
+      if (up.length() > 0.02 && yp.lengthSq() > 1e-4) {
         const ang = Math.atan2(new V().crossVectors(yp, up).dot(sC), yp.dot(up));
-        const k = THREE.MathUtils.smoothstep(upLen, ROLL_LO, ROLL_HI);
-        prev.roll = prev.roll === null ? ang : prev.roll + k * Math.atan2(Math.sin(ang - prev.roll), Math.cos(ang - prev.roll));
+        if (prev.rollAng === null) {
+          prev.rollAng = ang; prev.rollRaw = ang;
+          prev.rollOff = Math.atan2(Math.sin(-ang), Math.cos(-ang));
+        } else {
+          const raw = prev.rollRaw + Math.atan2(Math.sin(ang - prev.rollRaw), Math.cos(ang - prev.rollRaw));
+          prev.rollRaw = raw;
+          const lag = raw - prev.rollAng;
+          const cap = du > 1e-4 ? Math.max(ROLL_TURN, Math.abs(lag) / Math.max(1, (1 - u) / du)) : ROLL_TURN;
+          prev.rollAng += Math.max(-cap, Math.min(cap, lag));
+        }
+        phi = du >= 0 ? prev.rollAng + (1 - u) * prev.rollOff : u * prev.rollAng;
+      } else if (prev.rollAng !== null) {
+        phi = du < 0 ? u * prev.rollAng : prev.rollAng + (1 - u) * prev.rollOff;
       }
-      if (prev.roll !== null) h = new Q().setFromAxisAngle(sC, prev.roll * u).multiply(h);
+      if (phi !== null) h = new Q().setFromAxisAngle(sC, phi).multiply(h);
+      prev.rollU = u;
       const cArm = new Q().setFromUnitVectors(rig.dir('RightArm', 'RightForeArm').applyQuaternion(bArm), ikC.elbow.clone().sub(S).normalize()).multiply(bArm);
       const cFore = new Q().setFromUnitVectors(rig.dir('RightForeArm', 'RightHand').applyQuaternion(bFore), ikC.wrist.clone().sub(ikC.elbow).normalize()).multiply(bFore);
       rig.set('RightArm', cArm); rig.set('RightForeArm', cFore); rig.set('RightHand', h); update();

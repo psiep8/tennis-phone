@@ -284,8 +284,11 @@ test('mocap backhand two hands: on the real rig the left palm stays on the handl
 
 // A3: la mira entra gradualmente. All'apertura della finestra (w≈0) mano e gomiti non saltano; lungo la salita i
 // gomiti si muovono a piccoli passi. Prima: mano 103-179°, gomiti 7-27 cm in un solo passo di 1/240 s, e il
-// gomito sinistro fino a 40 cm lungo la salita. Lungo la salita restano i ribaltamenti del rollio naturale
-// (avambraccio parallelo al manico) e della posa mirata, che c'erano già prima: qui si fermano a 155° e 16 cm.
+// gomito sinistro fino a 40 cm lungo la salita. Soglie sul misurato (12 palle): apertura mano 3.6-6.5°, gomito
+// destro 5.1-7.0 cm, sinistro 1.4-2.9 cm. Finestra: mano 32-65°, tranne i 138.7° di 1.8/-0.55 (la posa mirata
+// vicino al contatto si ribalta di 133° nel solver, che non si tocca; la discesa la segue); gomito destro fino a
+// 14.7 cm su 1.7/-0.1 e 12.5 cm su 1.8/-0.1 (la corda passa a ~10 cm dalla spalla: c'era già, 14.8 e 13.3),
+// altrimenti ≤ 10.3 cm; gomito sinistro ≤ 7.1 cm.
 test('mocap backhand two hands: the aim enters without a jump (hand and elbows) on the real rig', async () => {
   const base = 'http://local.test/';
   const files: Record<string, ArrayBuffer> = {
@@ -358,12 +361,12 @@ test('mocap backhand two hands: the aim enters without a jump (hand and elbows) 
       }
       const at = `ball y ${y} z ${z}`;
       assert.ok(win.rot > 0, `aim window seen, ${at}`);
-      assert.ok(open.rot < 20, `hand rotation at the aim opening, ${at} (${open.rot.toFixed(1)}°)`);
-      assert.ok(open.eR < 0.1, `right elbow step at the aim opening, ${at} (${(open.eR * 100).toFixed(1)} cm)`);
-      assert.ok(open.eL < 0.08, `left elbow step at the aim opening, ${at} (${(open.eL * 100).toFixed(1)} cm)`);
+      assert.ok(open.rot < 10, `hand rotation at the aim opening, ${at} (${open.rot.toFixed(1)}°)`);
+      assert.ok(open.eR < 0.08, `right elbow step at the aim opening, ${at} (${(open.eR * 100).toFixed(1)} cm)`);
+      assert.ok(open.eL < 0.04, `left elbow step at the aim opening, ${at} (${(open.eL * 100).toFixed(1)} cm)`);
       assert.ok(win.eR < 0.16, `right elbow steps through the aim window, ${at} (${(win.eR * 100).toFixed(1)} cm)`);
-      assert.ok(win.eL < 0.12, `left elbow steps through the aim window, ${at} (${(win.eL * 100).toFixed(1)} cm)`);
-      assert.ok(win.rot < 155, `hand rotation through the aim window, ${at} (${win.rot.toFixed(0)}°)`);
+      assert.ok(win.eL < 0.09, `left elbow steps through the aim window, ${at} (${(win.eL * 100).toFixed(1)} cm)`);
+      assert.ok(win.rot < 145, `hand rotation through the aim window, ${at} (${win.rot.toFixed(0)}°)`);
     }
   } finally {
     g.fetch = realFetch; g.Request = RealRequest; g.ProgressEvent = RealProgress;
