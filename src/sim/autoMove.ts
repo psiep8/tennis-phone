@@ -4,7 +4,7 @@
 // once the ball is hit (or out of reach) he walks back to the baseline spot.
 // Arrow keys, when pressed, always win (manual movement). Pure TS: no DOM, no three.js.
 import { DT, type SurfaceName } from './ball.ts';
-import { AI, FOOTWORK, NET_SPEC, PLAYER } from '../config.ts';
+import { AI, FOOTWORK, NET_SPEC, PLAYER, spaceOf, type PlayerSpace } from '../config.ts';
 import { AI_X, predictArrival, predictLanding, type AiView } from './ai.ts';
 import { farDistance, lateralAccel, planSlide, slipsOnCut } from './footwork.ts';
 import type { Player } from './scoring.ts';
@@ -73,9 +73,10 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  */
 export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 | 1, v: AutoMoveView, dt = DT, side: Player = 0): number {
   const cfg = PLAYER.auto;
+  const zLim = spaceOf(v.surface).zLimit; // A6: per-venue sideways limit
   if (move !== 0) {
     auto.vz = 0;
-    return clamp(playerZ + move * PLAYER.speed * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    return clamp(playerZ + move * PLAYER.speed * dt, -zLim, zLim);
   }
 
   if (!v.incoming) {
@@ -100,12 +101,12 @@ export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 
       if (auto.repredictT <= 0) {
         auto.repredictT = 0.2; // refresh while the ball flies (the bounce changes the path)
         const hp = predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side);
-        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= PLAYER.zLimit + cfg.offset) {
+        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + cfg.offset) {
           if (!auto.hasTarget) {
             auto.side = hp.z >= 0 ? 1 : -1; // latch the side per ball: a centre ball does not flip sides
             auto.hasTarget = true;
           }
-          auto.targetZ = clamp(hp.z - auto.side * cfg.offset, -PLAYER.zLimit, PLAYER.zLimit);
+          auto.targetZ = clamp(hp.z - auto.side * cfg.offset, -zLim, zLim);
         } else {
           auto.hasTarget = false;
           auto.targetZ = 0; // out or unplayable: let it go and wait in the middle
@@ -125,38 +126,68 @@ export function stepAutoMove(auto: AutoMoveState, playerZ: number, move: -1 | 0 
     auto.vz = 0;
     return wantZ;
   }
-  return clamp(playerZ + auto.vz * dt, -PLAYER.zLimit, PLAYER.zLimit);
+  return clamp(playerZ + auto.vz * dt, -zLim, zLim);
 }
 
 const homeXOf = (side: Player): number => (side === 0 ? PLAYER.x : AI_X);
 /** Racket contact point ahead of the player along x (toward the net). */
 const planeOffsetOf = (side: Player): number => (side === 0 ? PLAYER.contactX : -PLAYER.contactX);
 
-/** Pick the stance for a short rally ball: the most forward point behind the bounce the player can reach in time. */
-function planShortStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, side: Player, homeX: number, planeOff: number): void {
+/**
+ * Pick the depth stance for the incoming ball (A6):
+ * - short rally ball: the most forward point behind the bounce the player can reach in time (steps in);
+ * - anything else (deep drive, skidding slice, kick serve): stay on the baseline when the ball arrives in the
+ *   racket zone there, otherwise back up step by step inside the run-off (xMin per venue) until it does.
+ */
+function planStance(auto: AutoMoveState, playerX: number, v: AutoMoveView, side: Player, homeX: number, planeOff: number, space: PlayerSpace): void {
   const cfg = PLAYER.auto;
   auto.stanceX = homeX;
-  if (v.isServe || v.bounces > 0) return; // serves are returned from the baseline; a bounced ball is handled as it is
   const landing = predictLanding(v.ball, v, NET_SPEC, 5, v.surface, side);
   if (!landing) return; // out or into the net: let it go
-  // Short only on the player's own side, nearer the net than auto.shortX.
-  if (side === 0 ? landing.x >= 0 || -landing.x >= cfg.shortX : landing.x <= 0 || landing.x >= cfg.shortX) return;
+  if (side === 0 ? landing.x >= 0 : landing.x <= 0) return; // bounces on the other side
   const sgn = side === 0 ? -1 : 1; // the incoming ball travels along this x sign after the bounce
   const accelT = cfg.speed / (2 * cfg.accel); // extra time to accelerate from rest (s)
   const fwd = side === 0 ? PLAYER.xMax : AI.net.minX;
-  for (let m = cfg.shortMarginMin; m <= cfg.shortMarginMax + 1e-9; m += cfg.shortMarginStep) {
-    const raw = landing.x + sgn * m - planeOff; // stance so the racket meets the ball m metres after the bounce
-    const stance = side === 0 ? clamp(raw, homeX, fwd) : clamp(raw, fwd, homeX);
+  const back = side === 0 ? space.xMin : -space.xMin; // far human may retreat as far as the near one
+  // Where the ball crosses the racket plane when the player stands at `stance`, and whether he can get there in time.
+  const arrivalAt = (stance: number): { y: number } | null => {
     const hp = predictArrival(v.ball, v, NET_SPEC, 3, v.surface, side, stance + planeOff, false);
-    if (!hp) continue;
-    if (hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) continue;
-    if (Math.abs(hp.z) > PLAYER.zLimit + cfg.offset) continue;
+    if (!hp) return null;
+    if (hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) return null;
+    if (Math.abs(hp.z) > space.zLimit + cfg.offset) return null;
     const dist = Math.abs(stance - playerX);
     const fromRest = dist > 0.3 && Math.abs(auto.vx) < 0.5;
-    if (dist / cfg.speed + (fromRest ? accelT : 0) > hp.t + 0.05) continue; // cannot get there before the ball
-    auto.stanceX = stance;
+    return dist / cfg.speed + (fromRest ? accelT : 0) <= hp.t + 0.05 ? hp : null;
+  };
+  const comfy = (y: number): boolean => y >= cfg.comfortMin && y <= cfg.comfortMax;
+  const short = side === 0 ? -landing.x < cfg.shortX : landing.x < cfg.shortX;
+  if (short && !v.isServe) {
+    for (let m = cfg.shortMarginMin; m <= cfg.shortMarginMax + 1e-9; m += cfg.shortMarginStep) {
+      const raw = landing.x + sgn * m - planeOff; // stance so the racket meets the ball m metres after the bounce
+      const stance = side === 0 ? clamp(raw, homeX, fwd) : clamp(raw, fwd, homeX);
+      if (arrivalAt(stance)) {
+        auto.stanceX = stance;
+        return;
+      }
+    }
     return;
   }
+  const home = arrivalAt(homeX);
+  if (home && comfy(home.y)) return; // comfortable on the baseline: stay home in depth
+  // Deep, skidding or kick ball: back up in small steps inside the run-off. Take the first comfortable stance,
+  // or the first playable one when the ball never gets comfortable (the baseline would not be playable at all).
+  let fallback = 0;
+  for (let d = cfg.stanceStep; d <= Math.abs(back - homeX) + 1e-9; d += cfg.stanceStep) {
+    const stance = clamp(homeX + sgn * d, Math.min(back, homeX), Math.max(back, homeX));
+    const hp = arrivalAt(stance);
+    if (!hp) continue;
+    if (comfy(hp.y)) {
+      auto.stanceX = stance;
+      return;
+    }
+    if (!home && !fallback) fallback = stance;
+  }
+  if (!home && fallback) auto.stanceX = fallback;
 }
 
 /**
@@ -177,6 +208,8 @@ export function stepAutoMoveAll(
   vig = 1,
 ): { x: number; z: number } {
   const cfg = PLAYER.auto;
+  const space = spaceOf(v.surface); // A6: per-venue limits (xMin, zLimit)
+  const zLim = space.zLimit;
   const homeX = homeXOf(side);
   const planeOff = planeOffsetOf(side);
 
@@ -211,18 +244,18 @@ export function stepAutoMoveAll(
         auto.repredictT = 0.2;
         if (!auto.shortDecided) {
           auto.shortDecided = true;
-          planShortStance(auto, playerX, v, side, homeX, planeOff);
+          planStance(auto, playerX, v, side, homeX, planeOff, space);
         }
         const plane = auto.stanceX + planeOff;
         let hp = predictArrival(v.ball, v, NET_SPEC, 5, v.surface, side, plane, false);
         const past = side === 0 ? v.ball.p.x < plane : v.ball.p.x > plane; // already bounced behind the racket plane
         if (v.bounces >= 1 && past) hp = null;
-        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= PLAYER.zLimit + cfg.offset) {
+        if (hp && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + cfg.offset) {
           if (!auto.hasTarget) {
             auto.side = hp.z >= 0 ? 1 : -1;
             auto.hasTarget = true;
           }
-          auto.targetZ = clamp(hp.z - auto.side * cfg.offset, -PLAYER.zLimit, PLAYER.zLimit);
+          auto.targetZ = clamp(hp.z - auto.side * cfg.offset, -zLim, zLim);
           auto.targetX = auto.stanceX;
           // F9: far ball = the ball line is far to the side of where the player stands (hard needs a real stretch).
           if (Math.abs(hp.z - playerZ) > farDistance(v.surface)) auto.farChase = true;
@@ -251,7 +284,7 @@ export function stepAutoMoveAll(
     auto.slideT = 0;
     auto.slideV0 = 0;
     auto.slipT = 0;
-    nextZ = clamp(playerZ + move * PLAYER.speed * slow * vig * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    nextZ = clamp(playerZ + move * PLAYER.speed * slow * vig * dt, -zLim, zLim);
   } else {
     const gap = wantZ - playerZ;
     // F9 slide: toward a far ball, faster than 4 m/s, once per ball; the slide coasts to a stop over its glide.
@@ -269,7 +302,7 @@ export function stepAutoMoveAll(
     if (auto.slideT > 0) {
       const v = auto.slideDur > 0 ? auto.slideV0 * (auto.slideT / auto.slideDur) : 0;
       auto.vz = v;
-      nextZ = clamp(playerZ + v * dt, -PLAYER.zLimit, PLAYER.zLimit);
+      nextZ = clamp(playerZ + v * dt, -zLim, zLim);
       auto.slideT = Math.max(0, auto.slideT - dt);
       if (auto.slideT === 0) {
         auto.vz = 0;
@@ -292,13 +325,13 @@ export function stepAutoMoveAll(
         auto.vz = 0;
         nextZ = wantZ;
       } else {
-        nextZ = clamp(playerZ + auto.vz * dt, -PLAYER.zLimit, PLAYER.zLimit);
+        nextZ = clamp(playerZ + auto.vz * dt, -zLim, zLim);
       }
     }
   }
   // Depth: manual keys win; otherwise proportional speed toward wantX (stance or home).
-  const lo = side === 0 ? PLAYER.xMin : AI.net.minX;
-  const hi = side === 0 ? PLAYER.xMax : AI_X;
+  const lo = side === 0 ? space.xMin : AI.net.minX;
+  const hi = side === 0 ? PLAYER.xMax : -space.xMin; // A6: the far human may also retreat into the run-off
   let nextX: number;
   if (moveX !== 0) {
     auto.vx = 0;

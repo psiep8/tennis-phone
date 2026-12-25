@@ -1,8 +1,9 @@
-// Tennis net (G4): two posts with a crank, a white tape with soft folds, a centre strap and a fine mesh
-// drawn as an alpha texture with mipmaps (transparent, no depth write) so the cords stay thin up close and
-// melt into a light dark veil far away. The mesh follows the catenary of the tape bottom and, together with
-// tape and posts, bends when the ball hits it (netMotion.ts). Everything is built in code; the old
-// arena-net.glb had a 6-12 cm gap under the tape at the centre and weighed 8.3 MB.
+// Tennis net (G4, Tappa 2): two posts with a crank, a white tape with soft folds (cloth sheen), a centre strap
+// and a fine mesh drawn as an alpha-tested texture with mipmaps (crisp cords up close, depth written, no sorting;
+// far away the alpha threshold drops so the averaged mip fades to a soft dark veil instead of a solid wall).
+// The mesh follows the catenary of the tape bottom and, together with tape and posts, bends when the ball hits
+// it (netMotion.ts). Posts are brushed steel with anisotropy. Everything is built in code; the old arena-net.glb
+// had a 6-12 cm gap under the tape at the centre and weighed 8.3 MB.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COURT, NET_SPEC } from '../config.ts';
@@ -26,13 +27,13 @@ const cordY = (z: number): number => COURT.netCentre + (COURT.netPost - COURT.ne
 
 /** Fine diamond mesh on a transparent tile: two diagonal families, tileable, white (tinted by the material). */
 function meshTexture(): THREE.CanvasTexture {
-  const S = 128;
+  const S = 512;
   const cv = document.createElement('canvas');
   cv.width = S;
   cv.height = S;
   const g = cv.getContext('2d')!;
   g.strokeStyle = 'rgba(255,255,255,1)';
-  g.lineWidth = 2.1;
+  g.lineWidth = 9;
   g.lineCap = 'square';
   const step = S / 4; // four diamond cells per tile side
   for (let k = -S; k <= S; k += step) {
@@ -171,6 +172,8 @@ export type NetView = {
   update(dt: number): void;
   /** Shift along x for the ball while it presses into the net pocket (0 otherwise). */
   ballOffsetX(y: number, z: number): number;
+  /** Camera distance from the net plane (m): close up the cords are alpha-tested and crisp, far away the mesh fades to a soft veil. */
+  setDistance(d: number): void;
 };
 
 export function createNet(): NetView {
@@ -181,12 +184,26 @@ export function createNet(): NetView {
   // distance instead of a solid black wall (castShadow off: a transparent sheet would shade as a full rectangle).
   const netGeo = buildNet();
   const netPos = netGeo.attributes.position as THREE.BufferAttribute;
-  const netMesh = new THREE.Mesh(
-    netGeo,
-    new THREE.MeshStandardMaterial({ color: 0x141a1e, map: meshTexture(), roughness: 0.86, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-  );
+  // Tappa 2: the mesh is alpha-tested close up (crisp cords, depth written, no sorting) and fades to the old
+  // transparent veil far away, where the cords are thinner than a pixel and a binary alpha test would either
+  // kill them or draw a solid black sheet. Both meshes share the geometry and the cord texture; setDistance()
+  // cross-fades them between 9 and 14 m from the net plane.
+  const netMap = meshTexture();
+  const netMat = new THREE.MeshStandardMaterial({
+    color: 0x141a1e, map: netMap, alphaTest: 0.35, roughness: 0.86, metalness: 0, side: THREE.DoubleSide,
+  });
+  const veilMat = new THREE.MeshStandardMaterial({
+    color: 0x141a1e, map: netMap, roughness: 0.86, metalness: 0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const netMesh = new THREE.Mesh(netGeo, netMat);
+  const veilMesh = new THREE.Mesh(netGeo, veilMat);
+  veilMesh.name = 'netVeil';
+  veilMesh.renderOrder = 1;
+  veilMesh.castShadow = false;
+  veilMesh.receiveShadow = false;
+  veilMesh.visible = false;
+  group.add(veilMesh);
   netMesh.name = 'netMesh';
-  netMesh.renderOrder = 1;
   netMesh.castShadow = false;
   netMesh.receiveShadow = false;
   group.add(netMesh);
@@ -208,7 +225,8 @@ export function createNet(): NetView {
   group.add(strap);
 
   // Posts: pivot at the foot so a hit can tilt them.
-  const postMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.42 });
+  // Tappa 2: brushed steel posts, anisotropic metal.
+  const postMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.55, anisotropy: 0.55 });
   const postGeo = buildPost();
   const posts: { z: number; pivot: THREE.Group }[] = [];
   for (const side of [-1, 1]) {
@@ -284,6 +302,14 @@ export function createNet(): NetView {
     },
     ballOffsetX(y, z) {
       return imps.length === 0 ? 0 : ballPocketX(imps, z, y);
+    },
+    setDistance(d) {
+      const t = Math.min(1, Math.max(0, (d - 9) / 5));
+      const fade = t * t * (3 - 2 * t);
+      netMat.alphaTest = 0.35 + 0.8 * fade; // fade 1: threshold above 1, every cord texel is discarded
+      netMesh.visible = fade < 1;
+      veilMat.opacity = 0.88 * fade;
+      veilMesh.visible = fade > 0;
     },
   };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT } from '../src/sim/ball.ts';
-import { FEED, PLAYER } from '../src/config.ts';
+import { COURT, FEED, PLAYER, spaceOf } from '../src/config.ts';
 import { awardPoint, drainMatchEvents, launchServe, newMatchState, stepMatch, type MatchState } from '../src/sim/match.ts';
 
 /** Keyboard alone: no autopilot, no keys pressed. */
@@ -76,15 +76,25 @@ test('keys move the player sideways and forward/back at PLAYER.speed and stop at
   // Clamps: forward one metre from the net, back behind the baseline, sideways at zLimit.
   for (let i = 0; i < 480; i++) stepMatch(s, { ...MANUAL, moveX: 1 }, DT); // 2 s = 14 m: from the baseline to the net limit
   assert.equal(s.playerX, PLAYER.xMax);
+  const space = spaceOf('hard'); // A6: the limits depend on the venue (the default match surface is cement)
   for (let i = 0; i < 600; i++) stepMatch(s, { ...MANUAL, moveX: -1 }, DT); // 2.5 s = 17.5 m: enough to reach the back limit
-  assert.equal(s.playerX, PLAYER.xMin);
-  for (let i = 0; i < 180; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
-  assert.equal(s.playerZ, PLAYER.zLimit);
-  for (let i = 0; i < 400; i++) stepMatch(s, { ...MANUAL, move: -1 }, DT);
-  assert.equal(s.playerZ, -PLAYER.zLimit);
-  // Limits are where the design says: one metre from the net in front, a bit more than 2 m behind the baseline.
+  assert.equal(s.playerX, space.xMin);
+  for (let i = 0; i < 300; i++) stepMatch(s, { ...MANUAL, move: 1 }, DT);
+  assert.equal(s.playerZ, space.zLimit);
+  for (let i = 0; i < 700; i++) stepMatch(s, { ...MANUAL, move: -1 }, DT);
+  assert.equal(s.playerZ, -space.zLimit);
+  // Limits are where the design says: one metre from the net in front, 6-6.5 m behind the baseline (A6: 18 m on cement,
+  // 19 m on clay), 7.5 m sideways: the doubles line (5.485 m) stays inside the run-off.
   assert.equal(PLAYER.xMax, -1.0);
-  assert.equal(PLAYER.xMin, -14.5);
+  assert.equal(space.xMin, -18.0);
+  assert.equal(space.zLimit, 7.5);
+  assert.equal(spaceOf('clay').xMin, -19.0);
+  for (const surf of ['hard', 'clay', 'grass', 'indoor'] as const) {
+    // at least 0.8 m from the tarpaulin (COURT.tarpGap inside the front wall) and from the court's run-off table
+    assert.ok(Math.abs(spaceOf(surf).xMin) <= COURT.length / 2 + COURT.runBack[surf] - COURT.tarpGap - 0.8, `${surf}: xMin too close to the tarp`);
+    assert.ok(spaceOf(surf).zLimit <= COURT.doublesWidth / 2 + COURT.runSide[surf] - COURT.tarpGap - 0.8, `${surf}: zLimit too close to the tarp`);
+    assert.ok(spaceOf(surf).zLimit > COURT.doublesWidth / 2, `${surf}: the doubles line is inside the run-off`);
+  }
 });
 
 test('with a phone the player walks back home; on the keyboard he stays; a new point resets him', () => {

@@ -1,141 +1,93 @@
-// Courtside layouts per venue (MD 3.4, step S3): where benches, umbrellas, planters, palms, monsteras, cameras
-// and the free-standing ad boards stand on the apron. Every venue has its own because the bowl shapes differ:
-// the oval Grande catino curves in at the corners, the horse-shoe Palazzetto has its rounded far corners,
-// the Arena antica octagon and the rectangular Club del giardino keep roomy corners.
+// Courtside layouts per venue (MD 3.4, step S3; redone in A6 with the wider run-off). Every prop stays OUT of
+// the running lanes: benches, umbrellas, ball kids, line judges and ad boards stand in a narrow band inside the
+// tarpaulin (within 1 m of it, beside the net and along the long sides); planters, palms, monsteras and the TV
+// cameras stand behind the tarpaulin or at the ends, leaving the whole run-off (config.ts PLAYER.space) free.
+// The tarpaulin line comes from bowlPlan (front wall of each bowl minus COURT.tarpGap), so the layouts follow
+// the oval, octagon, rectangle and horseshoe shapes.
 import type { SurfaceName } from '../sim/ball.ts';
+import { tarpLine } from './tarps.ts';
 
 export type At = { x: number; z: number; yaw: number };
 export type Prop = 'bench' | 'umbrella' | 'planter' | 'palm' | 'monstera' | 'camera' | 'ballkid-a' | 'ballkid-b';
 export type Layout = Record<Prop, At[]> & { boards: At[] };
 
-// Arena antica (terra, octagon): the chamfered corners cut in at x + z = 23.15 m, so the corner props sit inside
-// that diagonal; the strip behind the umpire chair stays free.
-const CLAY: Layout = {
-  bench: [
-    { x: 13.2, z: 8.25, yaw: Math.PI },
-    { x: -13.2, z: -8.25, yaw: 0 },
-  ],
-  umbrella: [
-    { x: 13.5, z: 9.05, yaw: 0 },
-    { x: -13.5, z: -9.05, yaw: 0 },
-  ],
-  planter: [
-    { x: 16.0, z: 6.4, yaw: 0.4 },
-    { x: -16.0, z: -6.4, yaw: 2.2 },
-  ],
-  palm: [
-    { x: 16.6, z: -5.4, yaw: 0.6 },
-    { x: -16.6, z: 5.4, yaw: 1.9 },
-  ],
-  monstera: [
-    { x: -2.2, z: 8.95, yaw: 0.4 },
-    { x: 3.7, z: 8.95, yaw: -0.3 },
-  ],
-  camera: [{ x: 15.05, z: -6.75, yaw: 0 }],
-  'ballkid-a': [{ x: -1.2, z: -6.7, yaw: 0 }],
-  'ballkid-b': [{ x: 1.2, z: 6.7, yaw: 0 }],
-  boards: [
-    { x: 10.5, z: 8.95, yaw: Math.PI },
-    { x: -10.5, z: -8.95, yaw: 0 },
-  ],
+/** Per-venue tuning (metres): bench x, the two board rows, and the props behind the tarpaulin. */
+type Tune = { benchX: number; board1: number; board2: number; planterX: number; palmX: number; camX: number; camZ: number };
+
+const TUNE: Record<SurfaceName, Tune> = {
+  // Grande catino (oval): the curve cuts in at the corners, so the behind-tarp props sit on the straights.
+  hard: { benchX: 2.6, board1: 5.4, board2: 8.8, planterX: 5.0, palmX: 6.0, camX: 20.1, camZ: 2.0 },
+  // Arena antica (octagon): roomy corners; camera at the +x end behind the tarpaulin.
+  clay: { benchX: 3.4, board1: 7.2, board2: 11.2, planterX: 12.5, palmX: 16.0, camX: 20.95, camZ: 2.0 },
+  // Club del giardino (rectangle): full-width ends.
+  grass: { benchX: 3.4, board1: 7.2, board2: 11.2, planterX: 13.5, palmX: 16.4, camX: 19.45, camZ: 2.0 },
+  // Palazzetto (horseshoe, no tarpaulins): the band follows the 1.2 m strip along the front wall.
+  indoor: { benchX: 3.4, board1: 7.2, board2: 11.2, planterX: 12.5, palmX: 15.5, camX: 19.45, camZ: 2.0 },
 };
 
-// Grande catino (cemento, oval): the front row sweeps in from (19, 0.5) to (13.3, 7.9) and (12.1, 8.45),
-// so the corner props sit well inside that curve and the benches face the court centre.
-const HARD_BENCH_YAW = Math.atan2(-12.2, -6.6); // facing the court centre
-const HARD: Layout = {
-  bench: [
-    { x: 12.2, z: 6.6, yaw: HARD_BENCH_YAW },
-    { x: -12.2, z: -6.6, yaw: HARD_BENCH_YAW + Math.PI },
-  ],
-  umbrella: [
-    { x: 13.0, z: 7.05, yaw: 0 },
-    { x: -13.0, z: -7.05, yaw: 0 },
-  ],
-  planter: [
-    { x: 15.4, z: 4.3, yaw: 0.4 },
-    { x: -15.4, z: -4.3, yaw: 2.2 },
-  ],
-  palm: [
-    { x: 15.4, z: -4.3, yaw: 0.6 },
-    { x: -15.4, z: 4.3, yaw: 1.9 },
-  ],
-  monstera: [
-    { x: -2.2, z: 8.95, yaw: 0.4 },
-    { x: 3.7, z: 8.95, yaw: -0.3 },
-  ],
-  camera: [{ x: 14.6, z: -5.6, yaw: 0 }],
-  'ballkid-a': [{ x: -1.2, z: -6.7, yaw: 0 }],
-  'ballkid-b': [{ x: 1.2, z: 6.7, yaw: 0 }],
-  boards: [
-    { x: 10.2, z: 7.9, yaw: Math.atan2(-10.2, -7.9) },
-    { x: -10.2, z: -7.9, yaw: Math.atan2(10.2, 7.9) },
-  ],
-};
+const face = (x: number, z: number): number => Math.atan2(-x, -z); // yaw so the local +z looks at the court centre
 
-// Club del giardino (erba, rectangle): the corner stand pieces come closer to the court on the -x side and at
-// +x/+z, so props sit tighter; both benches are on the +x side.
-const GRASS: Layout = {
-  bench: [
-    { x: 13.9, z: 7.65, yaw: Math.PI },
-    { x: 13.9, z: -7.65, yaw: 0 },
-  ],
-  umbrella: [
-    { x: 14.8, z: 8.25, yaw: 0 },
-    { x: 14.8, z: -8.25, yaw: 0 },
-  ],
-  planter: [
-    { x: 17.6, z: 7.5, yaw: 0.4 },
-    { x: 17.6, z: -7.5, yaw: 2.2 },
-  ],
-  palm: [
-    { x: 11.5, z: -8.15, yaw: 0.6 },
-    { x: -14.6, z: 6.15, yaw: 1.9 },
-  ],
-  monstera: [
-    { x: -2.2, z: 8.9, yaw: 0.4 },
-    { x: 3.7, z: 8.9, yaw: -0.3 },
-  ],
-  camera: [{ x: 14.1, z: -6.2, yaw: 0 }],
-  'ballkid-a': [{ x: -1.2, z: -6.7, yaw: 0 }],
-  'ballkid-b': [{ x: 1.2, z: 6.7, yaw: 0 }],
-  boards: [
-    { x: 9.9, z: 9.05, yaw: Math.PI },
-    { x: -8.7, z: -9.05, yaw: 0 },
-  ],
-};
+function make(surface: SurfaceName): Layout {
+  const t = TUNE[surface];
+  const tz = tarpLine(surface).z;
+  const benchZ = tz - 0.55; // inside the tarpaulin, 0.55 m from the cloth
+  return {
+    // Beside the net, facing the court: one bench on each side, umbrellas at their end.
+    bench: [
+      { x: t.benchX, z: benchZ, yaw: Math.PI },
+      { x: t.benchX, z: -benchZ, yaw: 0 },
+    ],
+    umbrella: [
+      { x: t.benchX + 1.15, z: benchZ, yaw: 0 },
+      { x: t.benchX + 1.15, z: -benchZ, yaw: 0 },
+    ],
+    // Behind the tarpaulin: planters and palms on the long sides, monsteras beside the net.
+    planter: [
+      { x: t.planterX, z: tz + 0.5, yaw: 0.4 },
+      { x: -t.planterX, z: -(tz + 0.5), yaw: 2.2 },
+    ],
+    palm: [
+      { x: -t.palmX, z: tz + 0.4, yaw: 0.6 },
+      { x: t.palmX, z: -(tz + 0.4), yaw: 1.9 },
+    ],
+    monstera: [
+      { x: -1.8, z: tz + 0.45, yaw: 0.4 },
+      { x: 1.8, z: -(tz + 0.45), yaw: -0.3 },
+    ],
+    camera: [{ x: t.camX, z: t.camZ, yaw: face(t.camX, t.camZ) }],
+    // Ball kids at the two net posts, against the tarpaulin (clear of the run-off).
+    'ballkid-a': [{ x: -1.0, z: tz - 0.5, yaw: 0 }],
+    'ballkid-b': [{ x: -1.0, z: -(tz - 0.5), yaw: 0 }],
+    // Four neutral boards in front of the tarpaulin along both long sides.
+    boards: [
+      { x: t.board1, z: tz - 0.22, yaw: Math.PI },
+      { x: -t.board1, z: -(tz - 0.22), yaw: 0 },
+      { x: -t.board2, z: tz - 0.22, yaw: Math.PI },
+      { x: t.board2, z: -(tz - 0.22), yaw: 0 },
+    ],
+  };
+}
 
-// Palazzetto notturno (indoor, horse-shoe): long straight sides, rounded far corners; the umbrella, planter
-// and palm sit a little further in than on clay so they stay on the apron of the curved corner.
-const INDOOR: Layout = {
-  bench: [
-    { x: 13.6, z: 8.55, yaw: Math.PI },
-    { x: -13.6, z: -8.55, yaw: 0 },
-  ],
-  umbrella: [
-    { x: 14.75, z: 8.3, yaw: 0 },
-    { x: -14.75, z: -8.3, yaw: 0 },
-  ],
-  planter: [
-    { x: 16.2, z: 5.8, yaw: 0.4 },
-    { x: -16.2, z: -5.8, yaw: 2.2 },
-  ],
-  palm: [
-    { x: 16.0, z: -5.6, yaw: 0.6 },
-    { x: -16.0, z: 5.6, yaw: 1.9 },
-  ],
-  monstera: [
-    { x: -2.2, z: 8.95, yaw: 0.4 },
-    { x: 3.7, z: 8.95, yaw: -0.3 },
-  ],
-  camera: [{ x: 15.05, z: -6.75, yaw: 0 }],
-  'ballkid-a': [{ x: -1.2, z: -6.7, yaw: 0 }],
-  'ballkid-b': [{ x: 1.2, z: 6.7, yaw: 0 }],
-  boards: [
-    { x: 10.5, z: 8.95, yaw: Math.PI },
-    { x: -10.5, z: -8.95, yaw: 0 },
-  ],
+export const LAYOUTS: Record<SurfaceName, Layout> = {
+  hard: make('hard'),
+  clay: make('clay'),
+  grass: make('grass'),
+  indoor: make('indoor'),
 };
-
-export const LAYOUTS: Record<SurfaceName, Layout> = { hard: HARD, clay: CLAY, grass: GRASS, indoor: INDOOR };
 export const layoutFor = (surface: SurfaceName): Layout => LAYOUTS[surface];
+
+/** Line judges: one behind the far baseline centre (out of the AI's reach), one on each long side at the tarp. */
+export function judgeSpotsFor(surface: SurfaceName): At[] {
+  const z = tarpLine(surface).z - 0.45;
+  return [
+    { x: 14.5, z: 0, yaw: -Math.PI / 2 },
+    { x: -3.2, z, yaw: face(-3.2, z) },
+    { x: -3.2, z: -z, yaw: face(-3.2, -z) },
+  ];
+}
+
+/** Extra copy of the first TV camera on the opposite side (Style.court.camera2). */
+export function cameraSpots(surface: SurfaceName, camera2: boolean): At[] {
+  const first = layoutFor(surface).camera[0]!;
+  return camera2 ? [first, { ...first, z: -first.z, yaw: face(first.x, -first.z) }] : [first];
+}

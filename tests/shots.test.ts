@@ -121,7 +121,8 @@ test('the shot type is latched at swing start and survives a phone rewind', () =
   assert.equal(f.swingShot, 'flat');
 
   // Rewind: a phone swing at the ball with 'slice' is replayed and hits a slice, not a topspin.
-  const s = newMatchState(21, 'normal');
+  // Seed 2: after A6 (wider AI reach and autopilot space) the seeded rally of seed 21 no longer reached this contact box.
+  const s = newMatchState(2, 'normal');
   const buf = new MatchRewindBuffer();
   const T0 = 5_000_000;
   const wall = (i: number) => T0 + i * DT * 1000;

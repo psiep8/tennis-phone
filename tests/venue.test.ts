@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { COURT } from '../src/config.ts';
 import { VENUES, venueFor, type SideName } from '../src/render/venues/index.ts';
-import { INNER, RECT_GAP, loop, ovalPoint, type E } from '../src/render/bowlPlan.ts';
+import { INNERS, RECT_GAP, innerOf, loop, ovalPoint, type E } from '../src/render/bowlPlan.ts';
 import { applyReplayCamera } from '../src/render/cameras.ts';
 import { seatGeometry } from '../src/render/seat.ts';
 import { tube } from '../src/render/bowlSweep.ts';
@@ -43,9 +44,19 @@ test('Grande catino (cemento): oval, three high rings, cantilever roof on one lo
   assert.ok(!VENUES.indoor.landmarks.includes('screen'));
 });
 
-test('wall line and plan: wall just outside the court surround, oval loop closed and outward', () => {
-  assert.ok(INNER.x >= 18.2 && INNER.x <= 19, 'wall line at x +-18.5 (players reach x = 14.5)');
-  assert.ok(INNER.z >= 10 && INNER.z <= 10.5, 'wall line at z +-10');
+test('wall line per venue (A6): the front wall sits runBack / runSide beyond the playing rectangle', () => {
+  // The run-off table of the plan (A6): Arena antica 9.75 x 6.4, Club del giardino 8.23 x 6.5, Grande catino 9.0 x 5.8,
+  // Palazzetto 8.23 x 4.6. The front wall line of each bowl equals the court world of court.ts and nature.ts.
+  assert.deepEqual(INNERS.octagon, { x: 21.6, z: 11.9 });
+  assert.deepEqual(INNERS.rectangle, { x: 20.1, z: 12.0 });
+  assert.deepEqual(INNERS.oval, { x: 20.9, z: 11.3 });
+  assert.deepEqual(INNERS.horseshoe, { x: 20.1, z: 10.05 });
+  for (const s of SURFACES) {
+    const inner = innerOf(venueFor(s).plan);
+    assert.ok(Math.abs(inner.x - (COURT.length / 2 + COURT.runBack[s])) < 0.06, `${s}: wall x matches runBack ${COURT.runBack[s]}`);
+    assert.ok(Math.abs(inner.z - (COURT.doublesWidth / 2 + COURT.runSide[s])) < 0.06, `${s}: wall z matches runSide ${COURT.runSide[s]}`);
+  }
+  const INNER = INNERS.oval;
   const ring: E[] = loop('oval', 0);
   assert.equal(ring.length, 72);
   for (let i = 0; i < ring.length; i++) {
@@ -86,6 +97,7 @@ test('Palazzetto notturno (indoor): horseshoe with two rings, glass suites, cube
   assert.equal(g.style.flashes, true, 'camera flashes in the stands');
   assert.ok(g.overview && g.overview.r >= 20 && g.overview.r <= 30, 'replay orbit inside the hall');
   // Horseshoe loop: closed chain of 6 edges; far end with 2 chamfered corners, two long sides, near edge open.
+  const INNER = INNERS.horseshoe;
   const ring: E[] = loop('horseshoe', 0);
   assert.equal(ring.length, 6);
   for (let i = 0; i < ring.length; i++) {
@@ -122,6 +134,7 @@ test('Club del giardino (erba): rectangle with open corners, low unequal stands,
   assert.ok(!g.style.led && !g.style.glassRail && !g.style.bench, 'plastic seats, printed boards, steel railings');
   assert.ok(g.overview && g.overview.r > 40 && g.overview.y > 18, 'replay orbit outside the hedges');
   // Rectangle loop: closed chain of 12 edges; per side one straight stand edge shortened by the corner gap.
+  const INNER = INNERS.rectangle;
   const ring: E[] = loop('rectangle', 0);
   assert.equal(ring.length, 12);
   let perim = 0;

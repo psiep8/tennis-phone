@@ -14,6 +14,14 @@ Documento di ricerca e piano. **Nessuna modifica al codice** in questa tappa: se
 - **Librerie esterne**: solo dopo il consenso del proprietario (vedi § 6). Quelle già dentro three.js si possono usare.
 - `tests/diet.test.ts` non si cambia senza decisione del proprietario.
 
+### Aggiornamento 25/12 sera (controllato al commit `11a030a`)
+
+- **Fatte** le Tappe 0 e 1 (`docs/REALISMO-TAPPE.md`). **Prossima: Tappa 2.** I §§ 1 e 6 descrivono la situazione di prima: per le decisioni vale `REALISMO-TAPPE.md`.
+- Fatti anche impugnatura e mani (A1, A2 mani) e parte dei colpi (A3).
+- `npm test`: 209 su 209.
+- **Da sistemare subito:** in un clone pulito `npm ci` fallisce (`ERESOLVE`: `n8ao` chiede `postprocessing`, che vuole `three < 0.188`). Con `npm ci --legacy-peer-deps` funziona, build compresa. Correzione proposta: un file `.npmrc` con `legacy-peer-deps=true`, poi prova con `npm ci` da zero.
+- Il § 9 dice cosa il video chiede come **livello** e cosa mancava in questo piano.
+
 ## 1. Stato di partenza (controllato nel codice il 25/12)
 
 - three.js **0.188.0**, `WebGLRenderer`, TypeScript, Vite. Nessun motore di gioco, nessuna libreria di post-produzione esterna.
@@ -137,22 +145,29 @@ L'ordine va dal guadagno maggiore al costo minore, e mette per ultime le tappe c
 
 ### Tappa 2 — Materiali e campo
 - **Cosa**: basi CC0 + maschere nostre per cemento, terra, erba; materiali fisici per teloni (sheen), legno (clearcoat), metalli (anisotropy); maglia della rete in `alphaTest`; righe e usura; mappe di stato legate agli appoggi veri; KTX2 per le texture pesanti; filtro anisotropo su campo e righe; luce indiretta/lucidità indoor.
+- **Aggiunte dal confronto col video** (§ 9): la grana del cemento non deve leggersi come un disegno dalla vista di gioco; colori di campo e contorno meno saturi; teloni con pieghe e grinze; ogni arredo con la sua ombra di contatto.
+- **Spazio attorno al campo:** oggi il giocatore arretra al massimo 2,6 m dietro la linea (`xMin −14,5`, `zLimit 4,6`). Valori per stadio in `FLUSSO-TASK.md`, Passo 7 (A6): conviene farli qui, prima di rifare arredi e telecamere.
 - **Verifica**: primi piani e vista Vicina affiancati a foto vere; triangoli, chiamate, MB prima/dopo.
 
 ### Tappa 3 — Telecamera e regia
 - **Cosa**: modello generale di telecamera TV (alta fissa dietro il fondo, basse a 1 m, spalla bassa) con movimenti smorzati, zoom sul campo visivo, leggero scuotimento; niente ricalco del video; stile di ripresa valido per tutti gli stadi.
+- **Aggiunte dal video:** in partita la TV non mostra barra comandi, pastiglia «Telefono», orologio né suggerimenti (si richiamano con un tasto); il giocatore vicino deve potersi vedere grande nello scambio. Posizioni e tagli si decidono su riprese vere, non copiando il video.
 - **Verifica**: regole ATP rispettate (inquadratura completa, nessun taglio durante lo scambio); video di 20 s giudicato da chi gioca; confronto con riprese TV vere generiche.
 
 ### Tappa 4 — Immagine
 - **Cosa**: catena di post-produzione per livello (MSAA/SMAA, `OutputPass`, LUT di correzione colore, grana e vignettatura minime); bloom solo dove motivato; DOF e motion blur solo nei replay; risoluzione dinamica se serve.
+- **Aggiunte dal video:** saturazione più bassa, leggera foschia sugli alberi lontani, neri non schiacciati.
 - **Verifica**: fotogrammi affiancati a una foto vera; fps invariati o misurati; nessun artefatto di ghosting.
 
 ### Tappa 5 — Umani (dipende dalle decisioni del § 6)
 - **Cosa**: scelto il percorso (Rocketbox per il pubblico e base rapida; MPFB2 con Blender per il protagonista), costruire **un solo** giocatore completo: corpo realistico, scheletro con dita, presa, completo tennis, pelle con ruvidità variabile (sottosuperficie solo in primo piano), capelli a cartoncini, occhi con riflesso; poi gli altri e il pubblico. Sostituire le persone disegnate dal codice.
+- **Aggiunte dal video:** il primo piano dell'esultanza è la prova finale: viso con espressione, corde visibili una per una, due mani chiuse bene sul manico. Poche persone credibili (giudici seduti, raccattapalle in ginocchio) valgono più di una folla.
+- **Pubblico:** l'atlante dei cartoncini ha ancora solo 4 persone × 3 angoli. Rigenerarlo con tutte le scansioni già nel progetto costa poco e non richiede di scaricare nulla: si può fare anche prima di questa tappa.
 - **Verifica**: primo piano affiancato a una foto vera; nessuna piega rotta; peso dei file entro il budget concordato.
 
 ### Tappa 6 — Ambiente e orizzonte
 - **Cosa**: alberi e oggetti veri (Poly Haven, EZ-Tree), anelli esterni con sagome lontane, HDRI con paesaggio; via le forme elementari.
+- **Aggiunte dal video:** macchie d'ombra delle fronde sul campo negli stadi all'aperto con alberi (maschera di luce o chiome vere che proiettano ombra).
 - **Verifica**: giro di 360° senza bordi, vuoti o oggetti sospesi; confronto con foto vere.
 
 ### Tappa 7 — Rifinitura e prestazioni
@@ -190,3 +205,48 @@ Altre decisioni già previste da `docs/FLUSSO-TASK.md`: regia automatica default
 - Compatibilità di N8AO con three 0.188: da provare al momento dell'installazione.
 - Qualità e licenze dei modelli MPFB2, Rocketbox e Cosindra: da controllare aprendoli.
 - Altezza esatta in metri e focale della telecamera TV principale: il regolamento ATP dà solo le posizioni relative e gli zoom; i valori vanno calibrati con misura.
+
+## 9. Il video «Club Open» come livello di realismo (integrazione del 25/12 sera)
+
+Fotogrammi, tempi e numeri sono già in `docs/VIDEO-RIFERIMENTO.md` (§1–§7: è lo stesso filmato da 46 s). Qui c'è solo **che cosa lo fa sembrare vero**, tradotto in prove valide per tutti i nostri stadi.
+Dove `FLUSSO-TASK.md` (Passo 1) e `VIDEO-RIFERIMENTO.md` chiedono di rifare il Club Open «come nel video», vale il § 0 di questo piano: **non si copia**.
+
+### 9.1 Confronto col gioco di oggi (`tappa1/dopo-hard-alta.png`, Grande catino)
+Sono stadi e inquadrature diversi: si confrontano le qualità, non la disposizione.
+
+| Nel video | Da noi | Tappa |
+| --- | --- | --- |
+| Una luce dominante: ombre lunghe e macchie sul campo che danno profondità | campo illuminato quasi in modo uniforme | 1 (ritocco), 6 |
+| Colori smorzati | contorno arancione e cartelloni molto saturi | 2, 4 |
+| Superficie opaca, grana quasi invisibile | grana che si legge come un motivo | 2 |
+| Poche persone, pose naturali | pubblico a coriandoli, addetti rigidi | 5 |
+| Giocatore adulto in completo sportivo | ragazzo in abiti da strada | 5 |
+| Nello scambio il giocatore è grande e leggibile | piccolo, lontano | 3 |
+| Solo punteggio e schede del colpo | barra viste, riga comandi, «Telefono», orologio | 3 |
+
+### 9.2 Il movimento (conta quanto la grafica)
+Il video ammette di avere un footwork ancora debole: quello è il minimo.
+1. **Preparazione presto:** la racchetta va indietro mentre ci si sposta, non all'ultimo.
+2. **Peso:** nel recupero largo (colpo 11) la gamba si allunga, il busto scende, il braccio libero fa da contrappeso, poi si risale e si torna al centro.
+3. **Appoggi:** split step e passetti; piedi che non scivolano se non in scivolata.
+4. **Finale completo** dopo ogni colpo, senza scatto verso l'attesa.
+
+Prova: rallentatore di lato a 0,35× di un recupero largo e di un passante in corsa, approvato da chi gioca. Specifiche: `FLUSSO-TASK.md` Passo 7 (R1, chiusura A3).
+
+### 9.3 Cose che questo piano grafico non copriva
+| Cosa | Stato al `11a030a` | Proposta |
+| --- | --- | --- |
+| Rotazione visibile della palla (A4) | `ball.ts` aggiorna solo la posizione | subito dopo la Tappa 2: piccola e molto visibile |
+| Ritmo di gioco (A5): scala del tempo 1,0 / 0,88 / 0,78 | assente | insieme ad A4 |
+| Footwork (R1) | assente | insieme alla Tappa 3 |
+| Servizio (F5) | circa 61–85 km/h; nel video il servizio slice segna 143 | dopo A5 |
+| Suoni veri (R5): silenzio nello scambio, impatti secchi, applausi a fine punto | sintetizzati | dopo la Tappa 5 |
+
+Nei colpi da fondo il video segna 90–110 km/h, il nostro piatto 93 e il topspin 86: la distanza grande è nel servizio.
+
+### 9.4 Prossimo incarico da dare all'AI
+> Leggi `AGENTS.md` e `docs/REALISMO-PIANO.md` (§ 0, aggiornamento del 25/12 sera e § 9). Prima correggi `npm ci` in un clone pulito. Poi fai **solo la Tappa 2**, con le aggiunte indicate. Il video è il livello di realismo: non copiarne disposizione, colori, inquadrature o nomi. Mostra schermate affiancate a foto vere, misure prima e dopo, `npm test` e `npm run build`, aggiorna `REALISMO-TAPPE.md` e fermati.
+
+### 9.5 Limiti
+- Il confronto usa una schermata salvata nel progetto: non ho riprovato il gioco in movimento, su TV o telefono.
+- Anche il video ha volti un po' artificiali: in un browser il fotorealismo pieno non è garantito.

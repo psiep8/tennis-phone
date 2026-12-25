@@ -4,8 +4,31 @@
 // far end and both long sides wrap the court, the near end stays open behind the cameras).
 import type { Plan, SideName } from './venues/types.ts';
 
-// Front wall round the court: just outside the court surround (players reach x = 14.5; the wall stays at 18.5 / 10.05).
-export const INNER = { x: 18.5, z: 10.05 };
+// Front wall round the court (first row of stands), per plan = venue (A6). The run-off around the playing
+// rectangle is the wall line minus the court: clay 9.75 x 6.4 m behind / beside, grass 8.23 x 6.5, cement 9.0 x 5.8,
+// indoor 8.23 x 4.6 (config.ts COURT.runBack / runSide, in the same per-venue order).
+export type Inner = { x: number; z: number };
+export type BowlPlan = Exclude<Plan, 'rounded'>;
+export const INNERS: Record<BowlPlan, Inner> = {
+  oval: { x: 20.9, z: 11.3 }, // Grande catino (hard)
+  octagon: { x: 21.6, z: 11.9 }, // Arena antica (clay)
+  rectangle: { x: 20.1, z: 12.0 }, // Club del giardino (grass)
+  horseshoe: { x: 20.1, z: 10.05 }, // Palazzetto (indoor)
+};
+export const innerOf = (plan: Plan): Inner => INNERS[plan as BowlPlan];
+
+/** True when a round prop of radius r at (x, z) stays inside the front wall line of the bowl (A6 layout check). */
+export function insideBowl(plan: Plan, x: number, z: number, r = 0): boolean {
+  const inner = innerOf(plan);
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  if (ax + r > inner.x || az + r > inner.z) return false;
+  const diag = Math.SQRT2 * r;
+  if (plan === 'oval') return ((ax + r) / inner.x) ** OVAL_P + ((az + r) / inner.z) ** OVAL_P <= 1 + 1e-9;
+  if (plan === 'octagon') return ax + az + diag <= inner.x + inner.z - CHAMFER + 1e-9;
+  if (plan === 'horseshoe' && ax + az > inner.x + inner.z - HS_CHAMFER) return ax + az + diag <= inner.x + inner.z - HS_CHAMFER + 1e-9;
+  return true; // rectangle and the straight parts of the other plans
+}
 const CHAMFER = 5.4; // corner cut of the octagon
 export const RECT_GAP = 4.2; // open corner: metres each stand stops short of the rectangle corner
 const HS_CHAMFER = 5.0; // corner cut of the two far corners of the horseshoe
@@ -27,8 +50,8 @@ export type E = {
 
 /** Point on the oval at offset `off` (m from the wall line) and angle `th`: 0 = far end (+x), PI/2 = left (+z). */
 export function ovalPoint(off: number, th: number): [number, number] {
-  const a = INNER.x + off;
-  const b = INNER.z + off;
+  const a = INNERS.oval.x + off;
+  const b = INNERS.oval.z + off;
   const c = Math.cos(th);
   const s = Math.sin(th);
   return [Math.sign(c) * Math.abs(c) ** (2 / OVAL_P) * a, Math.sign(s) * Math.abs(s) ** (2 / OVAL_P) * b];
@@ -80,11 +103,12 @@ export function loop(plan: Plan, off: number): E[] {
     }
     return out;
   }
+  const inner = innerOf(plan);
   if (plan === 'rectangle') {
     // Rectangle: per side a middle straight stand edge (straight: true) between two short corner arms
     // (straight: false) that belong to the front wall and ad ribbon. 12 edges, closed loop.
-    const hx = INNER.x + off;
-    const hz = INNER.z + off;
+    const hx = inner.x + off;
+    const hz = inner.z + off;
     const g = RECT_GAP;
     const raw: [number, number, number, number, number, number, boolean][] = [
       [hx, -hz, hx, -hz + g, 1, 0, false], [hx, -hz + g, hx, hz - g, 1, 0, true], [hx, hz - g, hx, hz, 1, 0, false],
@@ -105,8 +129,8 @@ export function loop(plan: Plan, off: number): E[] {
   if (plan === 'horseshoe') {
     // Horseshoe: far straight, two chamfered far corners, both long sides, and the near side (front wall only:
     // bowl.ts builds no stands there). 6 edges, closed loop.
-    const hx = INNER.x + off;
-    const hz = INNER.z + off;
+    const hx = inner.x + off;
+    const hz = inner.z + off;
     const c = HS_CHAMFER + (2 - Math.SQRT2) * off;
     const s = Math.SQRT1_2;
     const raw: [number, number, number, number, number, number, boolean][] = [
@@ -128,8 +152,8 @@ export function loop(plan: Plan, off: number): E[] {
     return out;
   }
   // Octagon: four straights and four chamfered corners.
-  const hx = INNER.x + off;
-  const hz = INNER.z + off;
+  const hx = inner.x + off;
+  const hz = inner.z + off;
   const c = CHAMFER + (2 - Math.SQRT2) * off;
   const s = Math.SQRT1_2;
   const raw: [number, number, number, number, number, number, boolean][] = [

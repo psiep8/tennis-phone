@@ -10,10 +10,32 @@ import type { SurfaceName } from '../sim/ball.ts';
 import { drawAdPanel, panelMaterial } from './ads.ts';
 import { venueFor } from './venues/index.ts';
 import { addCourtKit } from './courtsideKit.ts';
-import { layoutFor, type At } from './courtsideLayouts.ts';
+import { cameraSpots, judgeSpotsFor, layoutFor, type At } from './courtsideLayouts.ts';
+import { bagSpots } from './courtsideKit.ts';
+import { addContactShadows, type BlobSpot } from './contactShadow.ts';
+import { addTarps } from './tarps.ts';
 
 export { layoutFor } from './courtsideLayouts.ts';
 export type { At, Layout } from './courtsideLayouts.ts';
+
+/** Soft contact shadow radii (m) of each courtside prop: every prop stands on its own shadow (A6, Tappa 2). */
+const BLOB: Record<Prop, [number, number]> = {
+  bench: [1.0, 0.42],
+  umbrella: [0.34, 0.34],
+  planter: [0.48, 0.48],
+  palm: [0.45, 0.45],
+  monstera: [0.5, 0.5],
+  camera: [0.45, 0.45],
+  'ballkid-a': [0.36, 0.36],
+  'ballkid-b': [0.36, 0.36],
+};
+const BOARD_BLOB: [number, number] = [0.95, 0.26];
+
+/** A standard material turned into the matching physical one: cloth gets sheen, wood a clearcoat, metals anisotropy. */
+function physical(src: THREE.MeshStandardMaterial, phys: THREE.MeshPhysicalMaterial): THREE.MeshPhysicalMaterial {
+  THREE.MeshStandardMaterial.prototype.copy.call(phys, src);
+  return phys;
+}
 
 type G = { scene: THREE.Group } | null;
 const FILES = ['bench', 'umbrella', 'planter', 'palm', 'monstera', 'camera', 'ballkid-a', 'ballkid-b'] as const;
@@ -62,6 +84,10 @@ function prep(name: Prop, root: THREE.Group, tint?: number): void {
       mat.roughness = lens ? 0.25 : 0.55;
       mat.metalness = lens ? 0.7 : 0.35;
       mat.map = null;
+      // No anisotropy on the scanned camera: its geometry has no usable UV tangents and anisotropy would
+      // produce NaN specular pixels (bloom blows them up to a white screen). Plain metal instead.
+      m.material = mat;
+      return;
     } else if (name === 'ballkid-a' || name === 'ballkid-b') {
       mat.emissive.setHex(0x000000);
       mat.emissiveMap = null;
@@ -69,8 +95,23 @@ function prep(name: Prop, root: THREE.Group, tint?: number): void {
       mat.color.setRGB(1.35, 1.35, 1.35); // the scans are dark: lift them a little against the back light
       mat.roughness = 0.9;
       mat.metalness = 0;
-    } else if (tintColor) {
-      mat.color.multiply(tintColor); // umbrella canopy and bench wood take the venue colour
+    } else if (name === 'umbrella') {
+      // Technical fabric canopy: cloth sheen at grazing angles, matte and slightly translucent-looking.
+      if (tintColor) mat.color.multiply(tintColor);
+      mat.roughness = 0.82;
+      mat.metalness = 0;
+      const sheen = mat.color.clone().lerp(new THREE.Color(0xffffff), 0.55);
+      m.material = physical(mat, new THREE.MeshPhysicalMaterial({ sheen: 1, sheenRoughness: 0.5, sheenColor: sheen }));
+      return;
+    } else if (name === 'bench') {
+      // Varnished wooden slats: a light clear coat over the photo wood.
+      if (tintColor) mat.color.multiply(tintColor);
+      mat.roughness = 0.62;
+      mat.metalness = 0;
+      m.material = physical(mat, new THREE.MeshPhysicalMaterial({ clearcoat: 0.35, clearcoatRoughness: 0.42 }));
+      return;
+    } else if (name === 'planter') {
+      mat.roughness = 0.92; // cast concrete planter: matte and slightly porous
     }
     m.material = mat;
   });
@@ -129,7 +170,8 @@ function boardFrameGeo(): THREE.BufferGeometry {
 
 /** Perimeter ad boards: all frames merged into one mesh, one painted face per board (sponsor text from ads.ts). */
 function addBoards(parent: THREE.Group, boards: At[], banners: [string, string][], led: boolean): void {
-  const body = new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.55, metalness: 0.45 });
+  // Brushed aluminium frame of the boards: anisotropic metal, no photographic map.
+  const body = new THREE.MeshPhysicalMaterial({ color: 0x1b2026, roughness: 0.48, metalness: 0.55, anisotropy: 0.6 });
   const frame = boardFrameGeo();
   const frames: THREE.BufferGeometry[] = [];
   boards.forEach((a, i) => {
@@ -187,19 +229,25 @@ export async function dressCourtside(court: THREE.Group, base: string, surface: 
       protos[f] = p;
     }
   }
+  const blobs: BlobSpot[] = [];
   for (const f of FILES) {
     if ((f === 'bench' && noBench) || (f === 'umbrella' && noUmbrella)) continue;
     let list = lay[f];
-    if (f === 'camera' && cs?.camera2) {
-      const c = lay.camera[0]!;
-      list = [...lay.camera, { x: c.x, z: -c.z, yaw: 0 }]; // second camera on the opposite side
-    }
+    if (f === 'camera') list = cameraSpots(surface, cs?.camera2 === true); // first, plus the mirror one when the venue has it
     if (f === 'camera' || f === 'ballkid-a' || f === 'ballkid-b') {
       list = list.map((a) => ({ ...a, yaw: Math.atan2(-a.x, -a.z) })); // cameras and ball kids face the court centre
     }
     instanceProp(group, protos[f] ?? null, f, list);
+    const r = BLOB[f];
+    for (const a of list) blobs.push({ x: a.x, z: a.z, sx: r[0], sz: r[1] });
   }
   addBoards(group, lay.boards, st.banners, st.led ?? false);
+  for (const b of lay.boards) blobs.push({ x: b.x, z: b.z, sx: BOARD_BLOB[0], sz: BOARD_BLOB[1] });
   addCourtKit(group, surface, lay.bench); // line judges, kit bags, towels, stone benches (one merged mesh)
+  for (const j of judgeSpotsFor(surface)) blobs.push({ x: j.x, z: j.z, sx: 0.4, sz: 0.4 });
+  for (const b of bagSpots(lay.bench)) blobs.push({ x: b.x, z: b.z, sx: 0.38, sz: 0.3 });
+  for (const b of lay.bench) if (noBench) blobs.push({ x: b.x, z: b.z, sx: 1.0, sz: 0.36 }); // stone benches of the kit
+  addContactShadows(group, blobs); // one draw call: soft contact shadow under every prop
+  addTarps(court, surface); // windscreen tarpaulins round the open-air courts (none indoors)
   court.add(group);
 }

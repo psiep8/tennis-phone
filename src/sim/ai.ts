@@ -1,7 +1,7 @@
 // Opponent AI: predicts with the real ball sim, moves with limited speed and acceleration,
 // reacts after a delay and aims with difficulty-dependent error. Pure TS, seeded RNG.
 import { DT, SURFACES, stepWithNet, type Ball, type NetSpec, type SurfaceName } from './ball.ts';
-import { AI, NET_SPEC, PLAYER } from '../config.ts';
+import { AI, NET_SPEC, PLAYER, spaceOf } from '../config.ts';
 import { gaussian, next, range, type Rng } from './rng.ts';
 import { isInOpponentCourt, isServeBoxIn } from './rules.ts';
 import type { Player } from './scoring.ts';
@@ -115,7 +115,7 @@ export function predictArrival(
   let bounces = v.bounces;
   const steps = Math.round(maxT / DT);
   const plane = planeX ?? (side === 1 ? AI_CONTACT_X : PLAYER.x + PLAYER.contactX);
-  const farX = side === 1 ? AI_X + 2 : PLAYER.x - 2;
+  const farX = side === 1 ? 22 : -22; // A6: planes as deep as the run-off (player xMin -19 / -18)
   const hitter: Player = side === 1 ? 0 : 1;
   for (let i = 1; i <= steps; i++) {
     const r = stepWithNet(b, s, net);
@@ -167,12 +167,13 @@ export function predictLanding(
  */
 function planNetStance(ai: AiState, v: AiView, cfg: AiTuning, surface: SurfaceName): { x: number; hp: { t: number; y: number; z: number } } | null {
   const N = AI.net;
+  const zLim = spaceOf(surface).zLimit; // A6: per-venue sideways limit
   const accelT = cfg.speed / (2 * cfg.accel); // extra time to accelerate from rest to top speed (s)
   for (let sx = N.standX; sx <= AI_X + 1e-6; sx += 0.35) {
     const hp = predictArrival(v.ball, v, NET_SPEC, 2.5, surface, 1, sx - PLAYER.contactX, true);
     if (!hp) continue;
     if (hp.y < PLAYER.minHeight || hp.y > PLAYER.maxHeight) continue;
-    if (Math.abs(hp.z) > PLAYER.zLimit + 0.3) continue;
+    if (Math.abs(hp.z) > zLim + 0.3) continue;
     if (Math.abs(hp.z - ai.z) > cfg.speed * hp.t + PLAYER.reachZ) continue; // too wide to get there
     const dist = Math.abs(sx - ai.x);
     // From rest it also needs time to accelerate; while already running toward the ball it does not.
@@ -187,6 +188,7 @@ function planNetStance(ai: AiState, v: AiView, cfg: AiTuning, surface: SurfaceNa
 /** F8: speedMul < 1 (tired AI) scales speed and acceleration; reaction and timing stay the same. */
 export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT, surface: SurfaceName = 'hard', speedMul = 1): boolean {
   const sp = speedMul === 1 ? cfg : { ...cfg, speed: cfg.speed * speedMul, accel: cfg.accel * speedMul };
+  const zLim = spaceOf(surface).zLimit; // A6: the AI chases the ball as wide as the run-off allows (7.5 m)
   if (ai.swingT >= 0) {
     ai.swingT += dt;
     if (ai.swingT > PLAYER.swing.duration) ai.swingT = -1;
@@ -234,11 +236,11 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
         } else if (ai.tactic === 'baseline') {
           hp = predictArrival(v.ball, v, NET_SPEC, 5, surface, 1, AI_CONTACT_X, false);
         }
-        const playable = hp !== null && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= PLAYER.zLimit + 0.3;
+        const playable = hp !== null && hp.y >= PLAYER.minHeight && hp.y <= PLAYER.maxHeight && Math.abs(hp.z) <= zLim + 0.3;
         if (playable && hp) {
           const canReach = Math.abs(hp.z - ai.z) <= sp.speed * hp.t + PLAYER.reachZ;
           ai.wantHit = canReach;
-          ai.targetZ = canReach ? clamp(hp.z, -PLAYER.zLimit, PLAYER.zLimit) : 0;
+          ai.targetZ = canReach ? clamp(hp.z, -zLim, zLim) : 0;
           ai.interceptT = hp.t;
         } else {
           ai.wantHit = false;
@@ -264,7 +266,7 @@ export function stepAi(ai: AiState, v: AiView, cfg: AiTuning, rng: Rng, dt = DT,
     ai.z = wantZ;
     ai.vz = 0;
   } else {
-    ai.z = clamp(ai.z + ai.vz * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    ai.z = clamp(ai.z + ai.vz * dt, -zLim, zLim);
   }
   // Depth: baseline at AI_X, to the planned stance while the ball is coming, to the net once it is hit, back on a lob.
   let wantX = AI_X;

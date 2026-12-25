@@ -6,15 +6,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SurfaceName } from '../sim/ball.ts';
 import { venueFor } from './venues/index.ts';
 import type { CourtStyle } from './venues/types.ts';
+import { judgeSpotsFor } from './courtsideLayouts.ts';
 
 export type KitSpot = { x: number; z: number; yaw: number };
 export const JUDGE_HEIGHT = 1.76; // m, line judges are a little shorter than the players
-// Three line judges in the free apron strips: behind the far baseline and on the two long sides (diagonal).
-export const JUDGE_SPOTS: KitSpot[] = [
-  { x: 14.5, z: 0, yaw: -Math.PI / 2 },
-  { x: 6.9, z: 6.8, yaw: Math.atan2(-6.9, -6.8) },
-  { x: -6.9, z: -6.8, yaw: Math.atan2(6.9, 6.8) },
-];
+// Line judges (A6): one behind the far baseline centre, one on each long side at the tarpaulin (judgeSpotsFor).
 export const CHAIR_FILES = { mint: 'umpire-chair/chair-mint.glb', sf: 'umpire-chair/chair-sf.glb' } as const;
 const TOWEL_X = 0.34; // folded towel on the bench, offset toward one end (bench local, +x)
 const TOWEL_Z = 0.13; // toward the court (bench local +z is the seat front)
@@ -168,7 +164,7 @@ export function addCourtKit(parent: THREE.Group, surface: SurfaceName, benches: 
   if (!cs) return;
   const k = cs.kit;
   const parts: THREE.BufferGeometry[] = [];
-  JUDGE_SPOTS.forEach((s, i) => {
+  judgeSpotsFor(surface).forEach((s, i) => {
     const g = judgeGeo(k, k.skin[i % k.skin.length]!, 0x2a211b);
     g.rotateY(s.yaw);
     g.translate(s.x, 0, s.z);

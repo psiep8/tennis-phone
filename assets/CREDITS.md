@@ -241,6 +241,12 @@ Tutti **CC0 1.0** (nessun obbligo di attribuzione, citati per cortesia). Cieli i
 | `public/textures/brick-color.webp`, `-normal.webp`, `-rough.webp` | Mattoni: muri e arcate dell'Arena antica | **Poly Haven** — Red Brick 03, https://polyhaven.com/a/red_brick_03 | CC0 1.0 |
 | `public/textures/metal-color.webp`, `-normal.webp`, `-rough.webp` | Lamiera grecata: pensilina del Grande catino e tettoie del Club del giardino | **Poly Haven** — Corrugated Iron, https://polyhaven.com/a/corrugated_iron | CC0 1.0 |
 
+## Materiali e campo (Tappa 2, 25/12, `public/textures/ground/`)
+
+| File in gioco | Cosa | Fonte | Licenza |
+| --- | --- | --- | --- |
+| `public/textures/ground/asphalt-diff.ktx2`, `asphalt-nor.ktx2`, `asphalt-rough.ktx2` | Base fotografica del cemento (Grande catino e Palazzetto): asfalto fine a 1024 px, KTX2 ETC1S per colore e ruvidità, UASTC per le normali, mipmap incluse; ripetuta ogni 3 m sotto il campo dipinto, moltiplicata in luminanza e usata come normali e ruvidità. Ricavata dai JPG 2K originali | **Poly Haven** — Asphalt Floor, https://polyhaven.com/a/asphalt_floor | CC0 1.0 |
+
 ## Foto di riferimento per il confronto (A1, 24/12, solo documentazione)
 
 Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots/A1-*.png` (foto vera a sinistra, scena del gioco a destra). Il gioco non le carica: servono solo come riferimento visivo per l'impugnatura. Le foto sono ritagliate e ridimensionate a 640 × 720; le parti foto restano con la licenza indicata.
@@ -270,7 +276,7 @@ Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio
 
 ## Libreria condivisa
 
-`three.js` (MIT) e i suoi addon (`GLTFLoader`, `EffectComposer`, `OutputPass`, `UnrealBloomPass`). `n8ao` 2.1.2 (N8python, https://github.com/N8python/n8ao, **CC0 1.0**): occlusione ambientale N8AO in `src/render/post.ts`; l'import `postprocessing` del pacchetto (usato solo dalla classe N8AOPostPass, che non usiamo) è risolto con `src/render/postprocessingShim.ts` perché `pmndrs/postprocessing` non dichiara three 0.188. Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
+`three.js` (MIT) e i suoi addon (`GLTFLoader`, `EffectComposer`, `OutputPass`, `UnrealBloomPass`, `KTX2Loader`) con il transcoder Basis Universal che three.js 0.188.0 porta con sé (`public/basis/basis_transcoder.js` e `.wasm`, non modificati; Apache-2.0, https://github.com/BinomialLLC/basis_universal). `n8ao` 2.1.2 (N8python, https://github.com/N8python/n8ao, **CC0 1.0**): occlusione ambientale N8AO in `src/render/post.ts`; l'import `postprocessing` del pacchetto (usato solo dalla classe N8AOPostPass, che non usiamo) è risolto con `src/render/postprocessingShim.ts` perché `pmndrs/postprocessing` non dichiara three 0.188. Tutti gli asset di terze parti sono stati controllati prima dell'import: i file "Innerscene" sono stati scartati perché il loro link diretto restituisce un modello segnaposto con la scritta "BULK DOWNLOADS ARE NOT ALLOWED".
 
 ## Font
 

@@ -1,7 +1,7 @@
 // Full tennis match: serve, faults, lets, rally, points, games, sets, tie-break and an AI opponent.
 // Pure TS: no DOM, no three.js, fixed step DT, seeded RNG. Shots live in matchShots.ts, types in matchTypes.ts.
 import { BALL_RADIUS, DT, SURFACES, stepWithNet, type SurfaceName } from './ball.ts';
-import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA } from '../config.ts';
+import { AI, FEED, MATCH, NET_SPEC, PLAYER, SERVE, SHOT, STAMINA, spaceOf } from '../config.ts';
 import { gaussian, newRng, next } from './rng.ts';
 import { newMatch, pointTo, serveSide, type Player } from './scoring.ts';
 import { dirOf, hitQuality, inReach, isInOpponentCourt, isServeBoxIn, other, serveGeometry, timingDev } from './rules.ts';
@@ -306,9 +306,10 @@ export function stepMatch(s: MatchState, input: MatchInput, dt = DT): void {
     s.auto.slideT = 0;
     s.auto.slideV0 = 0;
     s.auto.slipT = 0;
-    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * slow * vig0 * dt, -PLAYER.zLimit, PLAYER.zLimit);
+    const sp = spaceOf(s.surface); // A6: per-venue movement limits
+    if (input.move !== 0) s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * slow * vig0 * dt, -sp.zLimit, sp.zLimit);
     const moveX = input.moveX ?? 0;
-    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * slow * vig0 * dt, PLAYER.xMin, PLAYER.xMax);
+    if (moveX !== 0) s.playerX = clamp(s.playerX + moveX * PLAYER.speed * slow * vig0 * dt, sp.xMin, PLAYER.xMax);
   }
   if (s.swingT >= 0) {
     s.swingT += dt;

@@ -53,3 +53,27 @@ export function createContactShadows(scene: THREE.Scene): ContactShadows {
     },
   };
 }
+
+export type BlobSpot = { x: number; z: number; sx: number; sz: number };
+
+/**
+ * Soft contact shadows under every courtside prop (benches, boards, planters, cameras, ball kids, judges, bags):
+ * one InstancedMesh with the same radial gradient, one draw call for the whole venue. Keeps every prop grounded
+ * on the low tier too (no shadow map there) and adds a soft ambient pool under it on the other tiers.
+ */
+export function addContactShadows(parent: THREE.Group, spots: BlobSpot[]): void {
+  if (spots.length === 0) return;
+  const geo = new THREE.PlaneGeometry(2, 2); // unit blob: radii sx, sz in metres
+  const mat = new THREE.MeshBasicMaterial({ map: discTexture(), transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const im = new THREE.InstancedMesh(geo, mat, spots.length);
+  const M = new THREE.Matrix4();
+  const Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const P = new THREE.Vector3();
+  const S = new THREE.Vector3();
+  spots.forEach((s, i) => im.setMatrixAt(i, M.compose(P.set(s.x, 0.012, s.z), Q, S.set(s.sx, s.sz, 1))));
+  im.instanceMatrix.needsUpdate = true;
+  im.renderOrder = 1;
+  im.name = 'prop-contact-shadows';
+  im.frustumCulled = false;
+  parent.add(im);
+}

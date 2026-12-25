@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { CAMERA_LABEL, CAMERA_MODES, applyCamera } from '../src/render/cameras.ts';
-import { PLAYER, RENDER } from '../src/config.ts';
+import { COURT, PLAYER, RENDER } from '../src/config.ts';
 
 const ball = { x: 0, y: 1, z: 0 };
 const newCam = () => new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 900);
@@ -44,4 +44,23 @@ test('views: Lontana and Media do not move with the player; Vicina and POV follo
   assert.ok(Math.abs(povB.position.z - povA.position.z - 2) < 1e-9, 'POV follows the player sideways');
   assert.equal(povA.fov, 62);
   assert.equal(newCam().fov, RENDER.cameraFov);
+});
+
+test('A6: Vicina stays in front of the tarpaulin when the player backs up, and rises a little to keep him in view', () => {
+  const ball = new THREE.Vector3(0, 1, 0);
+  for (const s of ['hard', 'clay', 'grass', 'indoor'] as const) {
+    const sp = PLAYER.space[s];
+    const tarpX = COURT.length / 2 + COURT.runBack[s] - COURT.tarpGap;
+    const mid = new THREE.PerspectiveCamera();
+    applyCamera(mid, 'vicina', { playerX: -6, playerZ: 0, ball }, s);
+    const deep = new THREE.PerspectiveCamera();
+    applyCamera(deep, 'vicina', { playerX: sp.xMin, playerZ: 0, ball }, s);
+    assert.ok(deep.position.x > -tarpX, `${s}: camera at ${deep.position.x.toFixed(2)} stays in front of the tarpaulin at -${tarpX.toFixed(2)}`);
+    assert.ok(deep.position.x < sp.xMin, `${s}: camera still behind the player`);
+    assert.ok(deep.position.y > mid.position.y + 0.2, `${s}: camera rises when squeezed (${mid.position.y.toFixed(2)} -> ${deep.position.y.toFixed(2)})`);
+    // In the open (player near the net) the view is exactly the normal one: 3.3 m behind, 1.62 m high.
+    const open = new THREE.PerspectiveCamera();
+    applyCamera(open, 'vicina', { playerX: -3, playerZ: 0, ball }, s);
+    assert.ok(Math.abs(open.position.x - (-3 - RENDER.views.vicina.behind)) < 1e-6, `${s}: normal distance when there is room`);
+  }
 });

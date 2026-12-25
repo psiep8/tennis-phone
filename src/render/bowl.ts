@@ -4,7 +4,7 @@
 // Plans: oval (Grande catino), octagon (Arena antica), rectangle with open corners (Club del giardino),
 // horseshoe with the open end behind the cameras (Palazzetto notturno).
 import * as THREE from 'three';
-import { INNER, OVAL_SPLIT, loop, ovalPoint, type E } from './bowlPlan.ts';
+import { innerOf, OVAL_SPLIT, loop, ovalPoint, type E } from './bowlPlan.ts';
 import { band, box, quad, tread, type Pts } from './bowlSweep.ts';
 import { cantileverRoof, gableCanopy, roofMaterial } from './bowlRoof.ts';
 import { addBanners } from './ads.ts';
@@ -83,6 +83,7 @@ function addMesh(court: THREE.Group, pts: Pts, mat: THREE.Material, name: string
 export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary = {}): BowlResult {
   const st = spec.style;
   const plan = spec.plan;
+  const inner = innerOf(plan); // front wall line of this venue (A6)
   const fascia = st.fascia ?? 1.6;
   const setback = st.setback ?? 1.8;
   const glassRail = st.glassRail ?? false;
@@ -228,7 +229,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
     // mitered stepped walls on the 45-degree plane (from the front-wall corner outward).
     for (const side of ['left', 'right'] as SideName[]) {
       const sz = side === 'left' ? 1 : -1;
-      const At = (off: number): [number, number] => [-(INNER.x + off), sz * (INNER.z + off)];
+      const At = (off: number): [number, number] => [-(inner.x + off), sz * (inner.z + off)];
       for (let t = 0; t < tiers[side].length; t++) {
         const T = tiers[side][t]!;
         for (let r = 0; r < T.rows; r++) {
@@ -339,7 +340,7 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
   const topY = last('far').top;
   const wallTop = topY + WALL_UP;
   const outerOff = Math.max(outerFar, outerZ);
-  const outer = { x: INNER.x + outerFar, z: INNER.z + outerZ };
+  const outer = { x: inner.x + outerFar, z: inner.z + outerZ };
 
   // Roofs: cantilever wing over one long side of the oval; pitched canopy on poles over the rectangle sides.
   const roofPts: Pts = [];

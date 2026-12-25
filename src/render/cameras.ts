@@ -2,8 +2,9 @@
 // 'lontana' = high far telephoto (Monte Carlo-like), 'media' = the old far camera, 'vicina' = court level behind
 // the player (Madrid-like), 'pov' = the player's eyes. Positions and lenses live in RENDER.views (config.ts).
 import * as THREE from 'three';
-import { RENDER } from '../config.ts';
+import { COURT, RENDER } from '../config.ts';
 import { AI_X } from '../sim/ai.ts';
+import type { SurfaceName } from '../sim/ball.ts';
 
 export type CameraMode = 'lontana' | 'media' | 'vicina' | 'pov';
 export const CAMERA_MODES: CameraMode[] = ['lontana', 'media', 'vicina', 'pov'];
@@ -16,8 +17,8 @@ export const CAMERA_LABEL: Record<CameraMode, string> = {
 
 export type CameraTarget = { playerX: number; playerZ: number; ball: { x: number; y: number; z: number } };
 
-/** Live camera for the selected view. */
-export function applyCamera(camera: THREE.PerspectiveCamera, mode: CameraMode, at: CameraTarget): void {
+/** Live camera for the selected view. `surface` gives the tarpaulin line of the venue (A6: Vicina stays in front of it). */
+export function applyCamera(camera: THREE.PerspectiveCamera, mode: CameraMode, at: CameraTarget, surface: SurfaceName = 'hard'): void {
   const V = RENDER.views;
   const fov = mode === 'pov' ? 62 : mode === 'lontana' ? V.lontana.fov : mode === 'vicina' ? V.vicina.fov : RENDER.cameraFov;
   if (camera.fov !== fov) {
@@ -37,8 +38,14 @@ export function applyCamera(camera: THREE.PerspectiveCamera, mode: CameraMode, a
       break;
     case 'vicina': {
       // Court level right behind the player, at his shoulder height; it follows him forward/back and sideways.
+      // A6: when the player backs up to the tarpaulin there is no room for the whole 3.3 m behind him: the camera
+      // stops in front of the cloth and rises and shifts a little to keep the player and the court in view.
       const c = V.vicina;
-      camera.position.set(at.playerX - c.behind, c.height, at.playerZ * c.followZ + c.sideZ);
+      const limit = COURT.length / 2 + COURT.runBack[surface] - COURT.tarpGap - 0.25; // in front of the tarpaulin
+      const room = Math.max(0.6, at.playerX + limit);
+      const d = Math.min(c.behind, room);
+      const squeezed = c.behind - d;
+      camera.position.set(at.playerX - d, c.height + squeezed * 0.35, at.playerZ * c.followZ + c.sideZ + squeezed * 0.2);
       camera.lookAt(at.playerX + c.lookAhead, c.lookY, at.playerZ * c.lookSideZ);
       break;
     }

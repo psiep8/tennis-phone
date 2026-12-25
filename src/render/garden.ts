@@ -3,7 +3,7 @@
 // merged into two meshes (all trees in one, all umbrellas in another): two draw calls in total.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { INNER, loop } from './bowlPlan.ts';
+import { INNERS, loop } from './bowlPlan.ts';
 import type { VenueSpec } from './venues/types.ts';
 
 export type ArenaInfo = { outerOff: number; wallTop: number };
@@ -100,8 +100,8 @@ function pine(h: number, rnd: () => number): THREE.BufferGeometry {
 /** Add the cypresses and stone pines: a belt round the tall half, outside the arcade. */
 export function addGarden(court: THREE.Group, spec: VenueSpec, info: ArenaInfo): void {
   const rnd = seeded(7061 + spec.name.length * 31);
-  const rx = INNER.x + info.outerOff + 7.4;
-  const rz = INNER.z + info.outerOff + 7.4;
+  const rx = INNERS.octagon.x + info.outerOff + 7.4; // Arena antica front wall line (A6)
+  const rz = INNERS.octagon.z + info.outerOff + 7.4;
   const parts: THREE.BufferGeometry[] = [];
   const slots = 28;
   for (let i = 0; i < slots; i++) {

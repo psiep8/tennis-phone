@@ -105,7 +105,74 @@ Schermate intere: `docs/screenshots/realismo/tappa1/{prima,dopo}-{hard,clay,gras
 
 ---
 
+---
+
+## Tappa 2 — Materiali e campo (A6) (25/12)
+
+### Prima: `npm ci` in un clone pulito
+
+- Aggiunto `.npmrc` con `legacy-peer-deps=true`: `n8ao@2.1.2` dichiara il peer opzionale `postprocessing`, che vuole `three < 0.188`; quel peer non viene mai importato (`vite.config.ts` lo sostituisce con `src/render/postprocessingShim.ts`).
+- Prova su un albero pulito di questo commit (`git archive` in una cartella vuota, senza `node_modules`): `npm ci` aggiunge 67 pacchetti in 5 s (0 errori, 0 vulnerabilità), `npm run build` pulito (uscita 0), senza flag aggiuntive.
+
+### A6 — Spazio attorno al campo
+
+- **Recinzione e limiti per stadio** (`src/config.ts`): `COURT.runBack` / `COURT.runSide` = 9,75 / 6,4 (terra), 8,23 / 6,5 (erba), 9,0 / 5,8 (cemento), 8,23 / 4,6 (indoor); `courtWorld(surface)`; `COURT.tarpGap = 1,2 m` (teloni dentro il muro di cinta); `PLAYER.space[surface]` = `xMin` −18 (terra −19), `zLimit` 7,5 (almeno 0,8 m dal telone: il telone sta a |z| 10,1 / 10,7 / 10,8 / 8,85); `spaceOf(surface)`.
+- **Catino per pianta** (`src/render/bowlPlan.ts`): `INNERS` = ovale 20,9 × 11,3, ottagono 21,6 × 11,9, rettangolo 20,1 × 12,0, ferro di cavallo 20,1 × 10,05; `innerOf()`, `insideBowl()`; adeguati `bowl.ts`, `club.ts`, `garden.ts`, `nature.ts` e `court.ts` (la texture del campo ha l'altezza dello stadio: stessi pixel al metro su tutti e due gli assi).
+- **Movimento automatico** (`src/sim/autoMove.ts`, `ai.ts`, `match.ts`, `rally.ts`): `planStance` (ex `planShortStance`): palle corte come prima; altrimenti resta in casa se l'altezza d'arrivo è fra 0,6 e 1,9 m, sennò arretra a passi di 0,3 m fino al primo appoggio comodo in `[xMin, casa]` (in due giocatori il Posto 2 arretra fino a `-xMin`); previsione estesa a ±22 m; l'IA usa lo `zLimit` del suo stadio, il limite dei suoi bersagli resta ±5,2 m. Nuovo `tests/space.test.ts`: palla profonda bassa → arretra; palla angolata con effetto → oltre la linea del doppio; limiti in tutti e quattro gli stadi.
+- **Teloni** (`src/render/tarps.ts`, nuovo): vele con pieghe, grinze e sventagliatura (spostamento dei vertici + normali generate), `sheen` sul tessuto, montanti e binario in acciaio spazzolato con `anisotropy`; seguono `loop(plan, -1,2)` (ovale, ottagono, rettangolo). Nessun telone indoor: lì la linea è virtuale.
+- **Disposizione** (`src/render/courtsideLayouts.ts`, `courtsideKit.ts`, `courtside.ts`): tutto ricostruito dalla linea del telone. Dentro la recinzione, entro 1 m dal telone: panchine ai lati della rete (x 2,6 su cemento, 3,4 altrove) a `tz − 0,55`, ombrelloni 1,15 m oltre la panchina, raccattapalle a x −1,0, giudici di linea a x −3,2 e dietro la riga di fondo (14,5, 0), 4 cartelloni perimetrali, borse accanto alle panchine. Dietro il telone: fioriere, palme, monstere, telecamere (cemento 20,1; terra 20,95; erba e indoor 19,45; la seconda telecamera è lo specchio). Sedia arbitro a `tz − 0,8`. `tests/courtside.test.ts` riscritto (8 test): nessun arredo nei corridoi di corsa, ogni arredo dentro il muro di cinta (`insideBowl`), quelli dentro il telone entro 1 m dal telone.
+- **Vicina** (`src/render/cameras.ts`): quando il giocatore arretra fino al telone la telecamera si ferma davanti al telone e sale (0,35 m per metro mancante) scostandosi un poco; test dedicato in `tests/cameras.test.ts`.
+- **Ombra di contatto per ogni arredo** (`contactShadow.ts`, `addContactShadows`): un solo `InstancedMesh` con lo stesso gradiente radiale, 1 chiamata di disegno in più per l'intero stadio (panchine, ombrelloni, fioriere, palme, monstere, telecamere, raccattapalle, cartelloni, giudici, borse).
+
+### Materiali
+
+- **Base CC0 + nostre maschere (cemento)**: `public/textures/ground/asphalt-{diff,nor,rough}.ktx2` da Poly Haven *Asphalt Floor* (CC0, vedi `assets/CREDITS.md`), 1024 px, ETC1S per colore e ruvidità, UASTC per le normali, mipmap incluse: 1,67 MB in tutto (i JPG 2K di partenza pesano 12,7 MB). Il transcoder è quello incluso in three.js 0.188.0, copiato in `public/basis/` (0,57 MB). `src/render/floorDetail.ts` (nuovo) applica la base con `KTX2Loader` al campo di cemento e indoor: la luminanza della foto moltiplica il campo dipinto (seconda scala di UV, piastrella da 3 m), le normali e la ruvidità sono quelle vere; via la vecchia grana procedurale 128 px (si leggeva come un motivo). Indoor: pavimento `MeshPhysicalMaterial` con clearcoat leggero e riflessi morbidi della sala. Se KTX2 manca, resta il campo dipinto.
+- **Mappa di stato legata agli appoggi veri** (`src/render/stateMap.ts`, nuovo; `tests/stateMap.test.ts`, 4 test): texture RGBA 256×128 in metri sul mondo del campo — R passi, G scivolate, B rimbalzi. `main.ts` la stampa dagli appoggi veri (un segno ogni ~0,32 m di corsa, per entrambi i giocatori), a fine scivolata (striscia) e a ogni rimbalzo; il materiale del campo la legge nello shader (albedo e ruvidità). Decadimento lento; caricamento al massimo 5 volte al secondo.
+- **Colori meno saturi**: palette di `court.ts` (cemento blu ardesia e contorno terracotta spenta; indoor ardesia e blu-grigio), tinte di `nature.ts` (terra più scura e meno salmone, prato più verde e meno giallo), strisce d'erba e segni sulla terra più tenui.
+- **Materiali fisici**: teloni e ombrelloni `sheen`; panchine `clearcoat`; ferro dei cartelloni, montanti dei teloni, pali della rete e nastro `anisotropy` / `sheen`. Le telecamere scansionate restano in metallo normale: il loro GLB non ha tangenti UV valide e con l'anisotropia uscivano pixel NaN che il bloom allargava a un bagliore bianco su mezzo schermo.
+- **Rete** (`net.ts`): maglia in `alphaTest` da vicino (corde nitide, scrive la profondità, niente ordinamento), velo trasparente da lontano, con passaggio fra 9 e 14 m dalla rete: da lontano le corde sono più sottili di un pixel e un test binario le farebbe sparire o diventare un muro nero. Texture 512 px, corde 9 px; filtro anisotropo 8 su campo, segnature, KTX2 e rete.
+
+### Misure (stesse condizioni della Tappa 1: Edge headless, 1280×720, alta, Lontana)
+
+| Stadio | Chiamate | Triangoli | Texture | Programmi | Scaricato MB |
+| --- | --- | --- | --- | --- | --- |
+| Grande catino (`hard`) | 135 → 136 | 451.871 → 465.998 | 143 → 145 | 100 → 110 | 19,11 → 19,89–21,73 |
+| Arena antica (`clay`) | 130 → 132 | 390.165 → 409.888 | 135 → 137 | 92 → 100 | 24,66 → 25,08 |
+| Club del giardino (`grass`) | 131 → 133 | 391.903 → 401.443 | 140 → 141 | 90 → 100 | 24,53 → 24,95 |
+| Palazzetto (`indoor`) | 139 → 143 | 403.641 → 411.022 | 140 → 148 | 106 → 114 | 18,89 → 20,24 |
+
+| Stadio | fps (2 serie) | Costo render CPU, ms (2 serie) | Heap MB |
+| --- | --- | --- | --- |
+| Grande catino (`hard`) | 120 / 120 | 2,90 / 2,22 | 65–66 |
+| Arena antica (`clay`) | 110,8 / 119 | 3,05 / 2,22 | 60–71 |
+| Club del giardino (`grass`) | 120 / 112,5 | 3,11 / 3,54 | 61–62 |
+| Palazzetto (`indoor`) | 112,5 / 120 | 3,78 / 2,39 | 54–60 |
+
+- **Chiamate**: +1/+4 (teloni, ombre di contatto degli arredi, arredi dietro il telone); **triangoli**: +2–5% (veli con pieghe, arredi, catino ovale più ampio); **texture**: +2–8; **programmi**: +8–10 (materiali fisici e shader del campo); **scaricato**: +0,8–2,6 MB (varia con la cache della sessione; `public/` da ~30 a 31,8 MB: KTX2 1,67 MB + transcoder 0,57 MB).
+- **fps e costo CPU**: al tetto dell'headless (~120 Hz) e in linea con la Tappa 1.
+- **Colori** (media HSV su un ritaglio centrale del campo in Lontana): cemento saturazione 65,3% → 49,9%, RGB medio (53, 107, 151) → (61, 96, 120); terra 59,9% → 59,7% ma più scura (valore 69,9% → 64,8%, RGB (178, 87, 72) → (165, 82, 67)); erba più verde e meno gialla (RGB (136, 167, 110) → (121, 155, 97), saturazione 34,6% → 37,7%, valore 65,4% → 61,0%); indoor più scuro (valore 46,0% → 41,4%).
+- **Console**: nessun errore nuovo. Restano il `favicon.ico` 404 e l'avviso del compilatore D3D dal pacchetto N8AO, già presenti in Tappa 1.
+- `npm test`: **218 su 218** (`tests/diet.test.ts` non toccato; nuovi `tests/space.test.ts` e `tests/stateMap.test.ts`; aggiornati `courtside`, `cameras`, `movement`, `venue`, `shots`). `npm run build`: pulito.
+
+### Confronto con foto vere
+
+- `docs/screenshots/realismo/tappa2/confronto-{hard,clay,grass,indoor}.jpg` — vista Lontana a sinistra, foto vera a destra (le stesse foto della Tappa 1).
+- `docs/screenshots/realismo/tappa2/confronto-vicina-{hard,clay,grass,indoor}.jpg` — vista Vicina a sinistra, stessa foto a destra.
+- Schermate intere 1280×720: `docs/screenshots/realismo/tappa2/{dopo,vicina}-{hard,clay,grass,indoor}-alta.png`.
+
+Cosa si vede: **cemento** opaco e pulito, senza la grana a motivo di prima, blu e terracotta spenti, teloni con pieghe e montanti; **terra** più scura e meno rosata, con rastrellature e usura, ma ancora più arancione e "pulita" della foto vera; **erba** più verde e profonda, strisce appena percettibili, ancora più chiara del prato vero; **indoor** ardesia più scura e meno blu, con riflessi morbidi sul pavimento (la foto vera è una sala diurna in terra battuta: il Palazzetto resta notturno per scelta).
+
+### File toccati in Tappa 2
+
+`src/config.ts`, `src/main.ts`, `src/sim/{ai,autoMove,match,rally}.ts`, `src/render/{bowl,bowlPlan,club,garden,court,nature,net,cameras,courtside,courtsideKit,courtsideLayouts,contactShadow}.ts`, nuovi `src/render/{tarps,floorDetail,stateMap}.ts`, `public/textures/ground/*.ktx2` (nuovi), `public/basis/*` (nuovi), `.npmrc` (nuovo), `tests/{space,stateMap}.test.ts` (nuovi), `tests/{courtside,cameras,movement,venue,shots}.test.ts`, `docs/REALISMO-PIANO.md` (aggiornamento 25/12 sera), `assets/CREDITS.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/tappa2/**`.
+
+### Non verificato
+
+- La mappa di stato è verificata dai test sulla classe pura; non ho misurato a schermo l'accumulo dopo scambi lunghi (le schermate sono a inizio partita).
+- Vicina col giocatore addosso al telone: coperta dal test delle telecamere, non da una schermata nel browser.
+- KTX2 provato solo in Edge su questa macchina (ANGLE D3D11); senza supporto alle texture compresse resta il campo dipinto.
+- Nessuna prova su TV o telefono fisici.
+
 ## Prossime tappe
 
-- **Tappa 2 — Materiali e campo**: basi fotografiche CC0 e maschere nostre per cemento, terra, erba (colori di base della terra e del prato da avvicinare alle foto qui sopra), materiali fisici, maglia rete, righe, usura, KTX2, filtro anisotropo.
 - **Tappa 3 — Telecamera e regia**, poi Tappa 4 (immagine), Tappa 5 (umani: qui servono il budget GLB per stadio e Blender 4.2+ per MPFB2), Tappa 6, Tappa 7.

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { INNER, RECT_GAP } from './bowlPlan.ts';
+import { INNERS, RECT_GAP } from './bowlPlan.ts';
 
 const WALL = 0xfaf3e2; // bright cream render
 const TRIM = 0x25483a; // dark club green (timber, ridge caps, door)
@@ -203,8 +203,8 @@ export function addClubhouse(court: THREE.Group): void {
 /** Clipped hedges filling the four open corners: two runs beside the stand ends and the corner block. */
 export function addHedges(court: THREE.Group): void {
   const rnd = seeded(9173);
-  const hx = INNER.x;
-  const hz = INNER.z;
+  const hx = INNERS.rectangle.x; // Club del giardino front wall line (A6)
+  const hz = INNERS.rectangle.z;
   const g = RECT_GAP;
   // Per corner, in the quadrant (sx, sz): [|x| centre, |z| centre, size along x, size along z, height].
   // The three blocks overlap a little so each corner is one continuous clipped hedge, with no seams.

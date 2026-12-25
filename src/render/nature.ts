@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gltfLoader } from './gltf.ts';
-import { COURT } from '../config.ts';
+import { COURT, courtWorld } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawMarkings } from './court.ts';
 
@@ -26,8 +26,6 @@ function seeded(seed: number): () => number {
 const HALF_L = COURT.length / 2;
 const HALF_D = COURT.doublesWidth / 2;
 const HALF_S = COURT.singlesWidth / 2;
-const WORLD_W = COURT.length + 2 * COURT.runBack;
-const WORLD_D = COURT.doublesWidth + 2 * COURT.runSide;
 
 /** Load a ground GLB and return its PBR material (base colour + normal + roughness photo maps, tiling). */
 async function loadGround(loader: GLTFLoader, base: string, file: string): Promise<THREE.MeshStandardMaterial | null> {
@@ -78,6 +76,7 @@ function addPlane(court: THREE.Group, added: THREE.Mesh[], w: number, d: number,
 
 /** Transparent marking layer (stripes / rake streaks, worn patches, white lines) over the photo ground. */
 function addMarkings(court: THREE.Group, added: THREE.Mesh[], surface: 'clay' | 'grass'): THREE.Mesh {
+  const { w: WORLD_W, d: WORLD_D } = courtWorld(surface); // A6: same court world as court.ts
   const tex = new THREE.CanvasTexture(drawMarkings(surface));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -101,6 +100,7 @@ function addMarkings(court: THREE.Group, added: THREE.Mesh[], surface: 'clay' | 
 }
 
 async function dressClay(court: THREE.Group, base: string): Promise<NatureView> {
+  const { w: WORLD_W, d: WORLD_D } = courtWorld('clay'); // A6: run-off of the Arena antica
   const loader = gltfLoader();
   const clay = await loadGround(loader, base, 'ground-clay.glb');
   if (!clay) return { dispose() {}, setTufts() {} };
@@ -111,11 +111,11 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   // Tints (linear multipliers over the brownish soil photo): swept playing area is the cleanest and reddest,
   // the surround slightly darker, the outer ground in the shade.
   const swept = clay.clone();
-  swept.color.setRGB(2.3, 0.98, 1.12);
+  swept.color.setRGB(1.85, 0.86, 0.92); // Tappa 2: less salmon, more brick red-brown
   const surround = clay.clone();
-  surround.color.setRGB(1.9, 0.82, 0.93);
+  surround.color.setRGB(1.5, 0.72, 0.78);
   const outer = clay.clone();
-  outer.color.setRGB(0.9, 0.44, 0.5);
+  outer.color.setRGB(0.8, 0.42, 0.48);
   disposed.push(swept, surround, outer);
   const TILE = 1.5; // metres covered by one 2K tile of clay photo (the scan is 1.5 m wide)
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
@@ -196,6 +196,7 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
 }
 
 async function dressGrass(court: THREE.Group, base: string): Promise<NatureView> {
+  const { w: WORLD_W, d: WORLD_D } = courtWorld('grass'); // A6: run-off of the Club del giardino
   const loader = gltfLoader();
   const [lawn, tuftsGltf] = await Promise.all([
     loadGround(loader, base, 'ground-lawn.glb'),
@@ -208,9 +209,9 @@ async function dressGrass(court: THREE.Group, base: string): Promise<NatureView>
 
   // The leafy-grass photo is a sunny yellow-green lawn: push it toward the rich mown green of a grass court.
   const field = lawn.clone();
-  field.color.setRGB(0.37, 1.02, 0.54);
+  field.color.setRGB(0.3, 0.86, 0.42); // Tappa 2: deeper, richer lawn (was pale yellow-green)
   const outer = lawn.clone();
-  outer.color.setRGB(0.22, 0.5, 0.28);
+  outer.color.setRGB(0.2, 0.46, 0.26);
   disposed.push(field, outer);
   const TILE = 2.0; // metres covered by one 2K tile of lawn photo
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the lawn melts into the

@@ -1,7 +1,7 @@
 // M0 practice rally: a ball machine feeds balls; the player moves and swings with the keyboard.
 // Pure TS: no three.js, no DOM, no Math.random. Always advance with the fixed step DT.
 import { BALL_RADIUS, DT, SURFACES, step, type Ball, type Vec3 } from './ball.ts';
-import { COURT, FEED, PLAYER, SHOT, SHOT_TABLE } from '../config.ts';
+import { COURT, FEED, PLAYER, SHOT, SHOT_TABLE, spaceOf } from '../config.ts';
 import type { SwingType } from '../net/protocol.ts';
 import { gaussian, newRng, range, type Rng } from './rng.ts';
 import { solveShot, type SurfaceName } from './shot.ts';
@@ -255,7 +255,8 @@ export function stepRally(s: RallyState, input: RallyInput, dt = DT): void {
   s.prev.w.z = s.ball.w.z;
 
   // Player movement across the court.
-  s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * dt, -PLAYER.zLimit, PLAYER.zLimit);
+  const zLim = spaceOf(SURFACE).zLimit; // A6: per-venue sideways limit
+  s.playerZ = clamp(s.playerZ + input.move * PLAYER.speed * dt, -zLim, zLim);
 
   // Swing timer: one swing per key press.
   if (s.swingT >= 0) {

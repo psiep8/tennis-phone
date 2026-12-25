@@ -26,6 +26,7 @@ import { dressSky } from './render/sky.ts';
 import { dressApron, loadPbr } from './render/pbr.ts';
 import { dressBackdrop } from './render/backdrop.ts';
 import { dressCourtside } from './render/courtside.ts';
+import { dressFloorDetail } from './render/floorDetail.ts';
 import { chairFor } from './render/courtsideKit.ts';
 import { createEffects } from './render/effects.ts';
 import {
@@ -133,16 +134,17 @@ const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
 // F10: the player's character is a real Grab3D model (saved by the creator in localStorage); the opponent keeps opponent.glb.
 const profile = loadCharacter();
 const playerModel = modelOf(profile);
-const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
+const [ballView, playerView, aiView, , venueView, natureView, , , , floorDetail] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerModel.file}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
-  dressCourt(court, base, chair.file, chair.tint),
+  dressCourt(court, base, chair.file, chair.tint, surface),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined, board: undefined }),
   naturePromise,
   backdropPromise,
   courtsidePromise,
   pbrPromise,
+  dressFloorDetail(court, base, stage.renderer, surface), // Tappa 2: KTX2 asphalt photo base + state map on cement floors
 ]);
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes, colors: venueView.fans, bench: venueView.bench })
@@ -348,6 +350,8 @@ let lastAiZ = match.ai.z; // previous far player z, for footsteps in two-player 
 const slideFx = [false, false];
 const slideFxX = [0, 0];
 const slideFxZ = [0, 0];
+const footX = [0, 0]; // last footfall stamped on the floor state map (Tappa 2)
+const footZ = [0, 0];
 // The match waits while the TV menu or the phone-pause screen is open (menuView.open).
 let overAt = -1; // PC clock time when the end-of-match screen opens (after celebration and slow-motion replay)
 
@@ -395,6 +399,7 @@ function resetMatch(c: MenuChoices): void {
   moods = { player: 'none', ai: 'none', t: 0 };
   rallyHits = 0;
   slideFx[0] = slideFx[1] = false;
+  footX[0] = footX[1] = 1e9; // next rally: stamp the first step again
   pendingSwing = false;
   pendingSwing2 = false;
   pendingLead = 0;
@@ -733,13 +738,27 @@ stage.renderer.setAnimationLoop(() => {
         fx.slideDust(x, z, Math.sign(auto.slideV0) || 1, frameDt);
       } else if (slideFx[side]) {
         fx.slideMark(slideFxX[side]!, slideFxZ[side]!, x, z);
+        floorDetail.stampLine('scuff', slideFxX[side]!, slideFxZ[side]!, x, z); // rubber scuff on the state map
         slideFx[side] = false;
       }
     };
     trackSlide(0, match.playerX, match.playerZ, match.auto, slidingNow);
     trackSlide(1, match.ai.x, match.ai.z, match.auto2, sliding2);
+    // Tappa 2: real footfalls on the floor state map, one soft mark every ~0.32 m of running.
+    const trackFoot = (side: 0 | 1, x: number, z: number): void => {
+      if (Math.hypot(x - footX[side]!, z - footZ[side]!) < 0.32) return;
+      footX[side] = x;
+      footZ[side] = z;
+      floorDetail.stamp('foot', x, z);
+    };
+    trackFoot(0, match.playerX, match.playerZ);
+    trackFoot(1, match.ai.x, match.ai.z);
+    floorDetail.update(frameDt);
     // Bounce sound: same condition the effects use to launch the bounce debris.
-    if (pb.v.y < -0.6 && ball.v.y > 0.05 && pb.p.y <= 0.45 && ball.p.y <= 0.2) audio.bounce(surface, Math.min(1.5, -pb.v.y / 9));
+    if (pb.v.y < -0.6 && ball.v.y > 0.05 && pb.p.y <= 0.45 && ball.p.y <= 0.2) {
+      audio.bounce(surface, Math.min(1.5, -pb.v.y / 9));
+      floorDetail.stamp('bounce', ball.p.x, ball.p.z);
+    }
     playerView.update({
       t: match.t,
       x: match.playerX,
@@ -772,7 +791,7 @@ stage.renderer.setAnimationLoop(() => {
       slideDir: Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1),
       surface,
     });
-    applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p });
+    applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p }, surface);
     contactShadows.update(match.playerX, match.playerZ, match.ai.x, match.ai.z);
     const showAim = !menuView.open && match.holding && (match.phase === 'serveFlight' || match.phase === 'rally') && difficulty !== 'hard';
     if (showAim) {
@@ -782,6 +801,9 @@ stage.renderer.setAnimationLoop(() => {
       aimMark.visible = true;
     }
   }
+
+  // Tappa 2: alpha-tested net cords close up, soft transparent veil from a distance.
+  netView.setDistance(Math.abs(stage.camera.position.x));
 
   // Footsteps follow the humans' real speed (both in two-player mode); crowd murmur follows phase and rally length.
   const pSpeed = frameDt > 0 ? Math.hypot(match.playerX - lastPx, match.playerZ - lastPz) / frameDt : 0;

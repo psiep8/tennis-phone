@@ -1,6 +1,7 @@
 // Gameplay, physics and feel constants. Tune here; logic files read from this file only.
 // Units: metres, seconds, rad/s. Axes follow src/sim/ball.ts: x along the court, y up, z across.
 import type { SwingType } from './net/protocol.ts';
+import type { SurfaceName } from './sim/ball.ts';
 
 export const COURT = {
   length: 23.77, // baseline to baseline
@@ -12,16 +13,32 @@ export const COURT = {
   netPostOffset: 0.914, // posts stand this far outside the doubles court
   lineWidth: 0.06,
   centreMark: 0.1,
-  runBack: 6.4, // visual surround behind each baseline
-  runSide: 3.66, // visual surround beyond each doubles sideline
+  // A6: run-off around the playing rectangle, per venue (metres from the baseline / from the doubles sideline to
+  // the front wall of the stands): Arena antica 9.75 x 6.4 (clay-court size), Club del giardino 8.23 x 6.5,
+  // Grande catino 9.0 x 5.8, Palazzetto 8.23 x 4.6. They match the per-venue front wall line (bowlPlan.ts INNERS).
+  runBack: { hard: 9.0, clay: 9.75, grass: 8.23, indoor: 8.23 },
+  runSide: { hard: 5.8, clay: 6.4, grass: 6.5, indoor: 4.6 },
+  tarpGap: 1.2, // the tarpaulins (teloni) stand this far inside the front wall; cameras and planters sit behind them
 } as const;
+
+/** Size of the court world rectangle (playing area + surround) of one venue. */
+export function courtWorld(surface: SurfaceName): { w: number; d: number } {
+  return { w: COURT.length + 2 * COURT.runBack[surface], d: COURT.doublesWidth + 2 * COURT.runSide[surface] };
+}
 
 export const PLAYER = {
   x: -12.35, // player 0 stands just behind the baseline
   speed: 7.0, // m/s across and along the court
-  zLimit: 4.6,
-  xMin: -14.5, // how far the player can move back behind the baseline (m)
   xMax: -1.0, // how far the player can move forward: one metre from the net (volleys and net play) (m)
+  // A6: how far the player can move back behind the baseline (xMin < 0) and sideways (zLimit) per venue.
+  // zLimit 7.5 puts the doubles line (5.485 m) inside the run-off: angled balls are chased beyond it.
+  // Clay has the deepest run-off (xMin -19); every venue keeps the player at least 0.8 m from the tarpaulin.
+  space: {
+    hard: { xMin: -18.0, zLimit: 7.5 },
+    clay: { xMin: -19.0, zLimit: 7.5 },
+    grass: { xMin: -18.0, zLimit: 7.5 },
+    indoor: { xMin: -18.0, zLimit: 7.5 },
+  },
   chargeSlow: 0.45, // F4: movement speed multiplier while a shot key is held (the player slows down)
   contactX: 0.55, // racket reaches this far in front of the player
   reachX: 0.55, // half length of the contact box
@@ -48,8 +65,15 @@ export const PLAYER = {
     shortMarginMin: 0.35, // first try: meet the ball this far behind its bounce (m)
     shortMarginMax: 2.6, // last try: fall back closer to the baseline (m)
     shortMarginStep: 0.25, // spacing between the stances tried (m)
+    stanceStep: 0.3, // deep / kick balls: step back by this much (m) until the ball arrives in the racket zone
+    comfortMin: 0.6, // m: a deep ball arriving lower than this at the baseline is met by stepping back (A6)
+    comfortMax: 1.9, // m: ... or higher than this
   },
 } as const;
+
+/** Player movement limits of one venue (A6): PLAYER.space[surface]. */
+export type PlayerSpace = { xMin: number; zLimit: number };
+export const spaceOf = (surface: SurfaceName = 'hard'): PlayerSpace => PLAYER.space[surface];
 
 export const SHOT = {
   speedEasy: 21, // m/s at quality 0
