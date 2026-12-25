@@ -9,9 +9,8 @@ import { bakedGeometry, gltfLoader } from './gltf.ts';
 import type { SurfaceName } from '../sim/ball.ts';
 import { drawAdPanel, panelMaterial } from './ads.ts';
 import { venueFor } from './venues/index.ts';
-import { addCourtKit } from './courtsideKit.ts';
+import { addCourtKit, bagSpots } from './courtsideKit.ts';
 import { cameraSpots, judgeSpotsFor, layoutFor, type At } from './courtsideLayouts.ts';
-import { bagSpots } from './courtsideKit.ts';
 import { addContactShadows, type BlobSpot } from './contactShadow.ts';
 import { addTarps } from './tarps.ts';
 

@@ -134,7 +134,9 @@ const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
 // F10: the player's character is a real Grab3D model (saved by the creator in localStorage); the opponent keeps opponent.glb.
 const profile = loadCharacter();
 const playerModel = modelOf(profile);
-const [ballView, playerView, aiView, , venueView, natureView, , , , floorDetail] = await Promise.all([
+// Tappa 2: KTX2 asphalt photo base + state map on the cement floors, loading in parallel with the models.
+const floorDetailPromise = dressFloorDetail(court, base, stage.renderer, surface);
+const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerModel.file}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
   createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/opponent.glb`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
@@ -144,8 +146,8 @@ const [ballView, playerView, aiView, , venueView, natureView, , , , floorDetail]
   backdropPromise,
   courtsidePromise,
   pbrPromise,
-  dressFloorDetail(court, base, stage.renderer, surface), // Tappa 2: KTX2 asphalt photo base + state map on cement floors
 ]);
+const floorDetail = await floorDetailPromise;
 const stadiumView: StadiumView | null = stadiumOn
   ? await dressAudience(court, base, venueView.slots, forcedQuality ?? 'media', { dim: venueView.crowdDim, flashes: venueView.flashes, colors: venueView.fans, bench: venueView.bench })
   : null;
@@ -738,7 +740,7 @@ stage.renderer.setAnimationLoop(() => {
         fx.slideDust(x, z, Math.sign(auto.slideV0) || 1, frameDt);
       } else if (slideFx[side]) {
         fx.slideMark(slideFxX[side]!, slideFxZ[side]!, x, z);
-        floorDetail.stampLine('scuff', slideFxX[side]!, slideFxZ[side]!, x, z); // rubber scuff on the state map
+        floorDetail.scuff(slideFxX[side]!, slideFxZ[side]!, x, z); // rubber scuff on the state map
         slideFx[side] = false;
       }
     };

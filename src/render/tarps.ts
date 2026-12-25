@@ -7,16 +7,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COURT } from '../config.ts';
 import type { SurfaceName } from '../sim/ball.ts';
-import { loop } from './bowlPlan.ts';
+import { loop, type E } from './bowlPlan.ts';
 import { venueFor } from './venues/index.ts';
 
-export const TARP_HEIGHT = 1.15; // m
+const TARP_HEIGHT = 1.15; // m
 const POST_EVERY = 3.2; // m between two posts along the perimeter
 const COL_STEP = 0.34; // m between two cloth columns
 const ROWS = 8; // cloth rows from the ground to the top rail
 const SAG = 0.035; // m the top edge sags between two posts
 
-export type TarpLook = { cloth: number; sheen: number; post: number };
+type TarpLook = { cloth: number; sheen: number; post: number };
 /** Cloth, sheen and post colours per outdoor venue (deep, slightly desaturated greens and navy). */
 export const TARPS: Partial<Record<SurfaceName, TarpLook>> = {
   hard: { cloth: 0x1c2b45, sheen: 0x7d92b4, post: 0x3a4350 },
@@ -25,7 +25,7 @@ export const TARPS: Partial<Record<SurfaceName, TarpLook>> = {
 };
 
 /** Tarp rectangle of a venue (same line the cloth follows on the straights): inside the front wall by tarpGap. */
-export function tarpLine(surface: SurfaceName): { x: number; z: number; half: number } {
+export function tarpLine(surface: SurfaceName): { x: number; z: number } {
   const plan = venueFor(surface).plan;
   const poly: [number, number][] = [];
   for (const e of loop(plan, -COURT.tarpGap)) poly.push([e.ax, e.az]);
@@ -36,7 +36,7 @@ export function tarpLine(surface: SurfaceName): { x: number; z: number; half: nu
     z = Math.max(z, Math.abs(pz));
   }
   const round = (v: number): number => Math.round(v * 1000) / 1000;
-  return { x: round(x), z: round(z), half: COURT.tarpGap };
+  return { x: round(x), z: round(z) };
 }
 
 /** Tileable wrinkle normal map: vertical folds of cloth (linear data, no sRGB). */
@@ -74,16 +74,14 @@ function wrinkleNormal(): THREE.DataTexture {
   return t;
 }
 
-type Side = { ax: number; az: number; bx: number; bz: number; nx: number; nz: number; len: number };
-
 /** Displacement of the cloth along the outward normal at (s metres along, v 0..1 up): folds, gathers, sag. */
-export function clothOffset(s: number, v: number, phase: number): number {
+function clothOffset(s: number, v: number, phase: number): number {
   const wave = 0.045 * Math.sin(s * 2.1 + phase) + 0.024 * Math.sin(s * 5.3 + phase * 1.7);
   const gather = 0.018 * Math.sin(s * 12.7 + phase * 0.6);
   return (wave + gather) * (1 - 0.55 * v);
 }
 
-function buildCloth(sides: Side[], height: number): { geo: THREE.BufferGeometry; tex: THREE.DataTexture } {
+function buildCloth(sides: E[], height: number): { geo: THREE.BufferGeometry; tex: THREE.DataTexture } {
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
@@ -123,7 +121,7 @@ function buildCloth(sides: Side[], height: number): { geo: THREE.BufferGeometry;
 }
 
 /** Posts every POST_EVERY metres round the loop and a thin top rail along every edge. */
-function buildFrame(sides: Side[], height: number): THREE.BufferGeometry {
+function buildFrame(sides: E[], height: number): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   let sincePost = 99;
   for (const e of sides) {
@@ -150,11 +148,10 @@ function buildFrame(sides: Side[], height: number): THREE.BufferGeometry {
 }
 
 /** Add the tarpaulins of an outdoor venue to `court`. Indoors there are none. */
-export function addTarps(court: THREE.Group, surface: SurfaceName): THREE.Group | null {
+export function addTarps(court: THREE.Group, surface: SurfaceName): void {
   const look = TARPS[surface];
-  if (!look) return null;
-  const plan = venueFor(surface).plan;
-  const sides: Side[] = loop(plan, -COURT.tarpGap).map((e) => ({ ax: e.ax, az: e.az, bx: e.bx, bz: e.bz, nx: e.nx, nz: e.nz, len: e.len }));
+  if (!look) return;
+  const sides = loop(venueFor(surface).plan, -COURT.tarpGap);
   const { geo, tex } = buildCloth(sides, TARP_HEIGHT);
   const cloth = new THREE.MeshPhysicalMaterial({
     color: look.cloth,
@@ -181,5 +178,4 @@ export function addTarps(court: THREE.Group, surface: SurfaceName): THREE.Group 
   frame.receiveShadow = true;
   group.add(frame);
   court.add(group);
-  return group;
 }

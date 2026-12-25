@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 export type StateKind = 'foot' | 'scuff' | 'bounce';
-export const STATE_CHANNEL: Record<StateKind, number> = { foot: 0, scuff: 1, bounce: 2 };
+const STATE_CHANNEL: Record<StateKind, number> = { foot: 0, scuff: 1, bounce: 2 };
 /** Slow relaxation of each channel, in 0..255 units per second (wear stays almost all the match). */
 const DECAY: Record<StateKind, number> = { foot: 0.9, scuff: 2.2, bounce: 4.5 };
 
@@ -31,20 +31,19 @@ export class StateMap {
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.minFilter = t.magFilter = THREE.LinearFilter;
     t.generateMipmaps = false; // sampled by the floor shader in world space: a base level is enough
-    t.anisotropy = 1;
     t.needsUpdate = true;
     this.tex = t;
   }
 
-  /** Add a soft round mark centred on world (x, z) metres. `radius` and `sx`/`sz` stretch it into an ellipse. */
-  stamp(kind: StateKind, x: number, z: number, radius: number, strength: number, sx = 1, sz = 1): void {
+  /** Add a soft round mark centred on world (x, z) metres. */
+  stamp(kind: StateKind, x: number, z: number, radius: number, strength: number): void {
     const ch = STATE_CHANNEL[kind];
     const px = this.w / this.worldW;
     const pz = this.h / this.worldD;
     const cx = (x + this.worldW / 2) * px;
     const cz = (z + this.worldD / 2) * pz;
-    const rx = Math.max(0.6, radius * sx * px);
-    const rz = Math.max(0.6, radius * sz * pz);
+    const rx = Math.max(0.6, radius * px);
+    const rz = Math.max(0.6, radius * pz);
     const x0 = Math.max(0, Math.floor(cx - rx));
     const x1 = Math.min(this.w - 1, Math.ceil(cx + rx));
     const z0 = Math.max(0, Math.floor(cz - rz));
@@ -71,7 +70,7 @@ export class StateMap {
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       // Thin ends, full middle: a slide mark digs in at the start and fades at the stop.
-      this.stamp(kind, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, radius, strength * (0.55 + 0.45 * Math.sin(Math.PI * t)), 1, 1);
+      this.stamp(kind, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, radius, strength * (0.55 + 0.45 * Math.sin(Math.PI * t)));
     }
   }
 
@@ -90,12 +89,13 @@ export class StateMap {
       const t = this.sinceRelax;
       this.sinceRelax = 0;
       const d = this.data;
+      let changed = false;
       for (let i = 0; i < d.length; i += 4) {
-        if (d[i]! > 0) d[i] = Math.max(0, d[i]! - DECAY.foot * t);
-        if (d[i + 1]! > 0) d[i + 1] = Math.max(0, d[i + 1]! - DECAY.scuff * t);
-        if (d[i + 2]! > 0) d[i + 2] = Math.max(0, d[i + 2]! - DECAY.bounce * t);
+        if (d[i]! > 0) { d[i] = Math.max(0, d[i]! - DECAY.foot * t); changed = true; }
+        if (d[i + 1]! > 0) { d[i + 1] = Math.max(0, d[i + 1]! - DECAY.scuff * t); changed = true; }
+        if (d[i + 2]! > 0) { d[i + 2] = Math.max(0, d[i + 2]! - DECAY.bounce * t); changed = true; }
       }
-      this.dirty = true;
+      if (changed) this.dirty = true; // a clean floor stays clean: no uploads until the next mark
     }
     if (!this.dirty) {
       this.sinceUpload = 0;

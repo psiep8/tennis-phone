@@ -1,9 +1,9 @@
-// Tennis net (G4, Tappa 2): two posts with a crank, a white tape with soft folds (cloth sheen), a centre strap
-// and a fine mesh drawn as an alpha-tested texture with mipmaps (crisp cords up close, depth written, no sorting;
-// far away the alpha threshold drops so the averaged mip fades to a soft dark veil instead of a solid wall).
-// The mesh follows the catenary of the tape bottom and, together with tape and posts, bends when the ball hits
-// it (netMotion.ts). Posts are brushed steel with anisotropy. Everything is built in code; the old arena-net.glb
-// had a 6-12 cm gap under the tape at the centre and weighed 8.3 MB.
+// Tennis net (G4, Tappa 2): two posts with a crank, a white tape with soft folds, a centre strap and a fine mesh
+// drawn as a cord texture with mipmaps. Up close the mesh is alpha-tested (crisp cords, depth written, no
+// sorting); far away, where the cords are thinner than a pixel, a transparent veil takes over so the net reads
+// as a soft dark screen instead of vanishing or turning into a solid wall. The mesh follows the catenary of the
+// tape bottom and, together with tape and posts, bends when the ball hits it (netMotion.ts). Posts are brushed
+// steel with anisotropy. Built in code; the old arena-net.glb had a 6-12 cm gap under the tape at the centre.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COURT, NET_SPEC } from '../config.ts';
@@ -180,14 +180,11 @@ export function createNet(): NetView {
   const group = new THREE.Group();
   group.name = 'net';
 
-  // Fine mesh: alpha-textured transparent sheet, no depth write, so mipmaps fade it to a soft dark veil at
-  // distance instead of a solid black wall (castShadow off: a transparent sheet would shade as a full rectangle).
   const netGeo = buildNet();
   const netPos = netGeo.attributes.position as THREE.BufferAttribute;
-  // Tappa 2: the mesh is alpha-tested close up (crisp cords, depth written, no sorting) and fades to the old
-  // transparent veil far away, where the cords are thinner than a pixel and a binary alpha test would either
-  // kill them or draw a solid black sheet. Both meshes share the geometry and the cord texture; setDistance()
-  // cross-fades them between 9 and 14 m from the net plane.
+  // Tappa 2: two meshes share the net geometry and the cord texture. Near: alpha-tested (crisp cords, depth
+  // written). Far: transparent veil, because a binary alpha test of sub-pixel cords either kills them or draws
+  // a solid wall. setDistance() cross-fades them between 9 and 14 m from the net plane.
   const netMap = meshTexture();
   const netMat = new THREE.MeshStandardMaterial({
     color: 0x141a1e, map: netMap, alphaTest: 0.35, roughness: 0.86, metalness: 0, side: THREE.DoubleSide,
@@ -198,14 +195,10 @@ export function createNet(): NetView {
   const netMesh = new THREE.Mesh(netGeo, netMat);
   const veilMesh = new THREE.Mesh(netGeo, veilMat);
   veilMesh.name = 'netVeil';
-  veilMesh.renderOrder = 1;
-  veilMesh.castShadow = false;
-  veilMesh.receiveShadow = false;
+  veilMesh.renderOrder = 1; // transparent: after the opaque tape and posts (shadows are off by default)
   veilMesh.visible = false;
   group.add(veilMesh);
   netMesh.name = 'netMesh';
-  netMesh.castShadow = false;
-  netMesh.receiveShadow = false;
   group.add(netMesh);
 
   const tapeGeo = buildTape();

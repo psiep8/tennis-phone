@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { StateMap, STATE_CHANNEL } from '../src/render/stateMap.ts';
+import { courtWorld } from '../src/config.ts';
+import { StateMap } from '../src/render/stateMap.ts';
 
-const W = 39.4; // hard court world (A6): 23.77 + 2 * 9.75 run-off is not this, it is courtWorld('hard')
-const D = 20.2;
+const { w: W, d: D } = courtWorld('hard');
 
 test('stateMap: a footfall stamps only its channel, at the right world point, with a soft falloff', () => {
   const m = new StateMap(W, D);
@@ -19,7 +19,6 @@ test('stateMap: a footfall stamps only its channel, at the right world point, wi
   // Outside the world: no throw, value 0.
   m.stamp('foot', 100, 100, 0.3, 0.5);
   assert.equal(m.at('foot', 100, 100), 0);
-  assert.equal(STATE_CHANNEL.foot, 0);
 });
 
 test('stateMap: marks add up, saturate at 255 and live on the RGBA texture (alpha 255)', () => {
