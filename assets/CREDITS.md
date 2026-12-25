@@ -270,6 +270,16 @@ Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots
 | `docs/screenshots/realismo/riferimenti/grass.jpg` | Longwood Cricket Club, Chestnut Hill MA | John Phelan | https://commons.wikimedia.org/wiki/File:Longwood_Cricket_Club,_Chestnut_Hill_MA.jpg | **CC BY-SA 3.0** |
 | `docs/screenshots/realismo/riferimenti/indoor.jpg` | AEC Indoor Tennis Courts | Seyhan668 | https://commons.wikimedia.org/wiki/File:AEC_Indoor_Tennis_Courts.jpg | **CC BY-SA 4.0** |
 
+## Foto di riferimento per la regia TV (Tappa 3, 25/12, solo documentazione)
+
+Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots/realismo/tappa3/confronto-tv-*.jpg` (fotogramma del gioco a sinistra, foto vera a destra) e in `docs/screenshots/realismo/riferimenti/tv-*.jpg`. Il gioco non le carica: servono solo come riferimento visivo per le inquadrature delle telecamere TV (alta dietro il fondo, bassa a 1 m vicino alla rete, bassa vicino al giocatore). Foto ridimensionate a 1280 px (e ritagliate a 960 × 540 nel confronto); le parti foto restano con la licenza indicata.
+
+| Immagine | Foto | Autore | Fonte | Licenza |
+| --- | --- | --- | --- | --- |
+| `docs/screenshots/realismo/riferimenti/tv-alta.jpg` | Murray's serve V Nadal | Madeleine Ball | https://commons.wikimedia.org/wiki/File:Murray%27s_serve_V_Nadal.jpg | **CC BY-SA 2.0** |
+| `docs/screenshots/realismo/riferimenti/tv-bassa.jpg` | Tennis court (net) | Jim | https://commons.wikimedia.org/wiki/File:Tennis_court_(net).jpg | **CC BY-SA 2.0** |
+| `docs/screenshots/realismo/riferimenti/tv-spalla.jpg` | Ernests Gulbis Serve 01 | IvanAndreevich | https://commons.wikimedia.org/wiki/File:Ernests_Gulbis_Serve_01.jpg | **CC BY 3.0** (anche GFDL 1.2) |
+
 ## Audio
 
 Tutti i suoni sono sintetizzati da noi con `tools/make-audio.mjs` e `tools/audio-venues.mjs` (nessun file di terzi, quindi CC0): un unico audio sprite `public/audio/tennis.ogg` / `.m4a` / `.wav` con 37 suoni — corde (colpo perfetto, buono, debole, slice), rimbalzo per superficie (cemento, terra, erba, indoor), nastro e rete, passi per superficie, tre applausi, quattro giri di ambienza per stadio (cemento: boato ampio; terra: brusio caldo e cicale; erba: uccelli; indoor: brusio cupo) e la musica d'organo tra i punti del Palazzetto. Il riverbero del Palazzetto è una coda sintetica generata in codice (ConvolverNode). Libreria: Howler.js 2.2.4 (MIT), `howler` in `package.json`.

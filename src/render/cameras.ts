@@ -62,6 +62,124 @@ export function applyCamera(camera: THREE.PerspectiveCamera, mode: CameraMode, a
   camera.updateMatrixWorld(true);
 }
 
+// ---- Tappa 3: broadcast (TV) camera model ----
+export type TvShot = 'alta' | 'bassa' | 'spalla';
+export const TV_SHOTS: TvShot[] = ['alta', 'bassa', 'spalla'];
+export const TV_LABEL: Record<TvShot, string> = { alta: 'TV alta', bassa: 'TV bassa', spalla: 'TV spalla' };
+/** What the TV rig needs: the near player, the ball and, for the low camera, the server waiting to serve. */
+export type TvTarget = CameraTarget & { serverX: number; serverZ: number };
+type Vec = { x: number; y: number; z: number };
+
+/** Frame-rate independent exponential approach: tau = time constant in seconds (0 or 0): jump straight to target. */
+const ease = (cur: number, target: number, tau: number, dt: number): number =>
+  tau <= 0 ? target : dt <= 0 ? cur : cur + (target - cur) * (1 - Math.exp(-dt / tau));
+
+/**
+ * Live TV camera rig: three shots of a real tennis broadcast, moved softly and cut hard.
+ *  - 'alta' (main camera): high, fixed behind the near baseline on the centre line; it only pans a little toward the
+ *    ball and zooms with the lens (field of view), never moves its position;
+ *  - 'bassa' (low side camera): 1.00 m high beside the net, waiting with the server before the serve;
+ *  - 'spalla' (low shoulder): behind the near player, head to feet, so he reads large during the rally.
+ * Moves are damped with a time constant (same at any frame rate); `cut()` is a hard cut (the next update jumps
+ * straight to the new shot, no swoop); `kick()` adds a light impact shake on top.
+ */
+export class TvCamera {
+  shot: TvShot = 'alta';
+  private snap = true;
+  private pos: Vec = { x: 0, y: 0, z: 0 };
+  private look: Vec = { x: 0, y: 1, z: 0 };
+  private fov = 30;
+  private trauma = 0;
+  private time = 0;
+
+  /** Hard cut to a shot; the next update starts from its exact pose. */
+  cut(shot: TvShot): void {
+    this.shot = shot;
+    this.snap = true;
+  }
+
+  /** Back to the start state (new match): high camera, no shake. */
+  reset(): void {
+    this.shot = 'alta';
+    this.snap = true;
+    this.trauma = 0;
+    this.time = 0;
+  }
+
+  /** Impact shake, strength 0..1 (the strongest wins while it lasts); it decays by itself in a fraction of a second. */
+  kick(strength: number): void {
+    this.trauma = Math.min(1, Math.max(this.trauma, Math.max(0, strength)));
+  }
+
+  /** Desired pose of the current shot for this target (also the pose right after a hard cut). */
+  private desired(at: TvTarget, surface: SurfaceName): { pos: Vec; look: Vec; fov: number } {
+    const T = RENDER.tv;
+    if (this.shot === 'bassa') {
+      const c = T.bassa;
+      return { pos: { x: c.x, y: c.y, z: c.z }, look: { x: at.serverX, y: c.lookY, z: at.serverZ }, fov: c.fov };
+    }
+    if (this.shot === 'spalla') {
+      const c = T.spalla;
+      // A6: in front of the tarpaulin. When the player backs up to the cloth there is no room for the whole 6.2 m
+      // behind him: the camera stops, rises and shifts a little, and aims closer so he stays in view.
+      const limit = COURT.length / 2 + COURT.runBack[surface] - COURT.tarpGap - 0.25;
+      const room = Math.max(0.6, at.playerX + limit);
+      const d = Math.min(c.behind, room);
+      const squeezed = c.behind - d;
+      return {
+        pos: { x: at.playerX - d, y: c.height + squeezed * 0.12, z: at.playerZ + c.sideZ + squeezed * 0.25 },
+        look: { x: at.playerX + c.lookAhead * (d / c.behind), y: c.lookY, z: at.playerZ * c.lookSideZ },
+        fov: c.fov,
+      };
+    }
+    const c = T.alta;
+    const b = at.ball;
+    const sx = Math.max(-1, Math.min(1, b.x / (COURT.length / 2)));
+    return {
+      pos: { x: c.x, y: c.y, z: c.z },
+      look: { x: c.lookX + b.x * c.panX, y: c.lookY + Math.min(3, Math.max(0, b.y)) * 0.05, z: b.z * c.panZ },
+      fov: c.fov + c.zoom * Math.max(0, -sx), // far ball: base lens; ball toward the near side: a little wider
+    };
+  }
+
+  /** Advance the damping by dt seconds and pose `camera`. */
+  update(camera: THREE.PerspectiveCamera, dt: number, at: TvTarget, surface: SurfaceName = 'hard'): void {
+    const T = RENDER.tv;
+    const d = this.desired(at, surface);
+    const damp = T[this.shot].damp;
+    this.time += dt;
+    if (this.snap) {
+      this.pos = d.pos;
+      this.look = d.look;
+      this.fov = d.fov;
+      this.snap = false;
+    } else {
+      this.pos.x = ease(this.pos.x, d.pos.x, damp.pos, dt);
+      this.pos.y = ease(this.pos.y, d.pos.y, damp.pos, dt);
+      this.pos.z = ease(this.pos.z, d.pos.z, damp.pos, dt);
+      this.look.x = ease(this.look.x, d.look.x, damp.look, dt);
+      this.look.y = ease(this.look.y, d.look.y, damp.look, dt);
+      this.look.z = ease(this.look.z, d.look.z, damp.look, dt);
+      this.fov = ease(this.fov, d.fov, damp.fov, dt);
+    }
+    camera.position.set(this.pos.x, this.pos.y, this.pos.z);
+    camera.lookAt(this.look.x, this.look.y, this.look.z);
+    if (camera.fov !== this.fov) {
+      camera.fov = this.fov;
+      camera.updateProjectionMatrix();
+    }
+    // Light impact shake: tiny yaw and pitch offsets on top of the aimed view (at most shake.deg degrees).
+    const s = T.shake;
+    const amp = this.trauma * this.trauma * s.deg * (Math.PI / 180);
+    if (amp > 1e-7) {
+      camera.rotateY(amp * Math.sin(this.time * 47.3 + 0.7));
+      camera.rotateX(amp * 0.7 * Math.sin(this.time * 61.7 + 2.1));
+    }
+    if (dt > 0) this.trauma = Math.max(0, this.trauma - s.decay * dt);
+    camera.updateMatrixWorld(true);
+  }
+}
+
 // ---- Slow-motion replay shots ----
 export type ReplayShot = 'venue' | 'court' | 'spalla' | 'gradoni';
 export const REPLAY_SHOTS: ReplayShot[] = ['venue', 'court', 'spalla', 'gradoni'];

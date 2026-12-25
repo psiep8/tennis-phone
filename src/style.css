@@ -443,6 +443,14 @@ body {
   visibility: hidden;
 }
 
+/* Tappa 3 — clean broadcast TV while a point is live: bottom bar and hints, phone panel and clock hide
+   (the H key or ?comandi=1 shows them again; see tvUiHidden in ui/hud.ts). */
+body.tv #bottombar,
+body.tv #pair,
+body.tv .sb-clock {
+  display: none;
+}
+
 /* ---- Bottom bar: view buttons on the left, keyboard hint on the right (wraps instead of overlapping) ---- */
 #bottombar {
   position: absolute;

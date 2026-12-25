@@ -335,6 +335,18 @@ export const RENDER = {
     // 'vicina': court level right behind the player (Madrid-like); follows his depth and sideways position.
     vicina: { behind: 3.3, height: 2.05, sideZ: 0.35, followZ: 0.9, lookAhead: 7.5, lookY: 1.0, lookSideZ: 0.9, fov: 46 },
   },
+  // Tappa 3 — TV camera model (render/cameras.ts TvCamera, render/director.ts), shots of a real tennis broadcast:
+  // alta = main camera, high and fixed behind the near baseline on the centre line: it only pans a little and zooms
+  // with the lens (fov = lens with the ball far, zoom = +degrees with the ball at the near baseline); bassa = low side camera 1.00 m high beside the net (in front
+  // of the tarpaulin, clear of the umpire chair) waiting with the server; spalla = low shoulder camera behind the near
+  // player, head to feet, him about a third of the frame. damp = smoothing times in seconds (pos 0 = never moves).
+  tv: {
+    alta: { x: -30, y: 8, z: 0, fov: 22.5, zoom: 1.5, lookX: -1.5, lookY: 0.4, panX: 0.18, panZ: 0.15, damp: { pos: 0, look: 0.45, fov: 0.6 } },
+    bassa: { x: 0.9, y: 1.0, z: -8.3, fov: 24, lookY: 1.35, damp: { pos: 0, look: 0.3, fov: 0.3 } },
+    spalla: { behind: 6.2, height: 1.9, sideZ: 0.3, fov: 46, lookAhead: 8.5, lookY: 0.95, lookSideZ: 0.9, damp: { pos: 0.08, look: 0.22, fov: 0.3 } },
+    shake: { deg: 0.08, decay: 2.5 }, // light impact shake: at most deg degrees, gone in 0.4 s
+    minHold: 0.8, // s: the pre-serve cut waits at least this long after the previous cut
+  },
 } as const;
 
 // Graphics quality tiers (render/quality.ts; the render chain of each tier is in render/post.ts). Chosen

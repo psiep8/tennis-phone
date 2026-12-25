@@ -35,13 +35,17 @@ import {
   CAMERA_MODES,
   REPLAY_SHOTS,
   REPLAY_LABEL,
+  TV_SHOTS,
+  TvCamera,
   type CameraMode,
   type ReplayShot,
+  type TvShot,
 } from './render/cameras.ts';
+import { Director } from './render/director.ts';
 import type { Mood } from './render/anim.ts';
 import { createGameAudio } from './audio/game-audio.ts';
 import { createKeyboard } from './input/keyboard.ts';
-import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, type FeedbackTone } from './ui/hud.ts';
+import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, tvUiHidden, type FeedbackTone } from './ui/hud.ts';
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
@@ -169,10 +173,12 @@ function updateHint(): void {
   const hint = document.querySelector<HTMLElement>('#hint');
   if (!hint) return;
   hint.textContent = twoPlayer
-    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · R replay'
-    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · R replay';
+    ? '2 giocatori · Giocatore 1 (vicino): telefono o tastiera · Giocatore 2 (lontano): secondo telefono con lo stesso QR · 1–4 viste · 0 regia TV · H comandi · R replay'
+    : '← → ↑ ↓ muovi · Tieni premuto Spazio/J/K/L/I e mira con le frecce, rilascia per colpire · 1–4 viste · 0 regia TV · H comandi · R replay';
 }
 updateHint();
+// Tappa 3: in play the TV hides bottom bar, hints, clock and phone panel; the H key (or ?comandi=1) shows them again.
+let showUi = query.get('comandi') === '1';
 const menuView = createMenuView(onMenuCommand); // TV menu: setup at start, screen at the end of the match, phone pause
 const creatorView = createCreatorView(); // F10: character creator screen on top of the setup menu
 let phoneNeed: PhoneNeed = [false, false]; // phone slots the running match waits for while they are missing
@@ -219,15 +225,34 @@ const recordStep = (): void => {
   histN++;
 };
 let camMode: CameraMode = 'lontana';
+// Tappa 3: the automatic TV direction is the default (?regia=manuale or keys 1-4/C give the fixed views back, 0 = TV).
+let regia: 'tv' | 'manuale' = 'tv';
+const tvCam = new TvCamera();
+const director = new Director();
+const tvParam = (query.get('tv') ?? '').toLowerCase(); // ?tv=alta|bassa|spalla pins a TV shot (measures and screenshots)
+const tvPin: TvShot | null = (TV_SHOTS as string[]).includes(tvParam) ? (tvParam as TvShot) : null;
 const viewButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#views button[data-view]'));
+const regiaBtn = document.querySelector<HTMLButtonElement>('#regia-btn');
 const replayBtn = document.querySelector<HTMLButtonElement>('#replay-btn')!;
 const replayBanner = document.querySelector<HTMLElement>('#replay-banner')!;
 const replayShotEl = document.querySelector<HTMLElement>('#replay-shot')!;
+function updateViewButtons(): void {
+  const manual = regia === 'manuale';
+  viewButtons.forEach((b) => b.classList.toggle('on', manual && b.dataset.view === camMode));
+  regiaBtn?.classList.toggle('on', !manual);
+}
 function setCamMode(m: CameraMode): void {
   camMode = m;
-  viewButtons.forEach((b) => b.classList.toggle('on', b.dataset.view === m));
+  regia = 'manuale';
+  updateViewButtons();
+}
+function setRegia(r: 'tv' | 'manuale'): void {
+  regia = r;
+  if (r === 'tv') tvCam.cut(tvPin ?? director.current); // back to TV: start from the right shot at once
+  updateViewButtons();
 }
 viewButtons.forEach((b) => b.addEventListener('click', () => setCamMode(b.dataset.view as CameraMode)));
+regiaBtn?.addEventListener('click', () => setRegia('tv'));
 type ReplayState = { from: number; to: number; cursor: number; shot: ReplayShot };
 let replay: ReplayState | null = null;
 let replayShotIdx = 0;
@@ -285,6 +310,8 @@ window.addEventListener('keydown', (e) => {
   const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
   if (digit >= 0) setCamMode(CAMERA_MODES[digit]!);
   else if (e.code === 'KeyC') setCamMode(CAMERA_MODES[(CAMERA_MODES.indexOf(camMode) + 1) % CAMERA_MODES.length]!);
+  else if (e.code === 'Digit0' || e.code === 'KeyT') setRegia('tv');
+  else if (e.code === 'KeyH') showUi = !showUi; // show or hide bar, hints, clock and phone panel while playing
   else if (e.code === 'KeyR') {
     if (replay) stopReplay();
     else startReplay();
@@ -292,6 +319,8 @@ window.addEventListener('keydown', (e) => {
 });
 const vistaParam = (query.get('vista') ?? '').toLowerCase();
 if ((CAMERA_MODES as string[]).includes(vistaParam)) setCamMode(vistaParam as CameraMode);
+else if ((query.get('regia') ?? '').toLowerCase() === 'manuale') setRegia('manuale');
+else setRegia('tv');
 
 // Difficulty for a one-player match: ?difficolta=easy|normal|hard (default from config) or the TV menu.
 let difficulty: Difficulty = startChoices.difficulty;
@@ -398,6 +427,8 @@ function resetMatch(c: MenuChoices): void {
   rewind.reset();
   histN = 0;
   stopReplay();
+  director.reset();
+  tvCam.reset();
   moods = { player: 'none', ai: 'none', t: 0 };
   rallyHits = 0;
   slideFx[0] = slideFx[1] = false;
@@ -511,10 +542,12 @@ if (import.meta.env.DEV) {
         aimX: 0, aimY: 0,
       }),
     cam: {
-      setCamMode, startReplay, stopReplay,
+      setCamMode, setRegia, startReplay, stopReplay,
       get mode() { return camMode; },
+      get regia() { return regia; },
       get replay() { return replay; },
       hist: () => histN,
+      tv: tvCam, director,
     },
   });
   // Live mirror for debugging: twoPlayer changes when the TV menu switches mode in place.
@@ -650,6 +683,8 @@ stage.renderer.setAnimationLoop(() => {
       rallyHits++;
       const shot = e.serve ? 'serve' : e.by === 0 ? match.swingShot : twoPlayer ? match.aiShot : 'topspin';
       audio.hit(shot, e.label, e.by === 0 || twoPlayer);
+      // Tappa 3: light impact shake on the TV camera (it decays by itself in a fraction of a second).
+      if (!replay) tvCam.kick(0.4 + 0.6 * Math.min(1, e.speedKmh / 150));
     } else if (e.type === 'call') {
       if (e.kind === 'let') audio.net('cord');
       else if (e.kind === 'net') audio.net('body');
@@ -793,7 +828,17 @@ stage.renderer.setAnimationLoop(() => {
       slideDir: Math.sign(match.auto2.slideV0) || (match.auto2.vz >= 0 ? 1 : -1),
       surface,
     });
-    applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p }, surface);
+    if (regia === 'tv') {
+      // Tappa 3: automatic TV direction (no cuts during a rally) or a pinned shot for measures and screenshots.
+      // While the TV menu is open the camera stays on the high shot; the manual views keep applyCamera below.
+      const shot = tvPin ?? (menuView.open ? 'alta' : director.update({ phase: match.phase, t: match.t }));
+      if (tvCam.shot !== shot) tvCam.cut(shot);
+      const serverX = match.score.server === 0 ? match.playerX : match.ai.x;
+      const serverZ = match.score.server === 0 ? match.playerZ : match.ai.z;
+      tvCam.update(stage.camera, menuView.open ? 0 : frameDt, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p, serverX, serverZ }, surface);
+    } else {
+      applyCamera(stage.camera, camMode, { playerX: match.playerX, playerZ: match.playerZ, ball: ball.p }, surface);
+    }
     contactShadows.update(match.playerX, match.playerZ, match.ai.x, match.ai.z);
     const showAim = !menuView.open && match.holding && (match.phase === 'serveFlight' || match.phase === 'rally') && difficulty !== 'hard';
     if (showAim) {
@@ -817,6 +862,8 @@ stage.renderer.setAnimationLoop(() => {
 
   hud.onEvents(events);
   hud.update(match);
+  // Tappa 3: clean broadcast TV in play (H or ?comandi=1 brings bar, hints, clock and phone panel back).
+  document.body.classList.toggle('tv', tvUiHidden(menuView.open, showUi));
   // Physical scoreboard (when the venue has one): same rows as the TV HUD (set, game, points).
   venueView.board?.update(boardRows(match.score, scoreboardNames(location.search, twoPlayer)));
 

@@ -87,6 +87,14 @@ export function scoreboardNames(search: string, twoPlayer = false): [string, str
   return [parts[0] || def[0], parts[1] || def[1]];
 }
 
+/**
+ * Tappa 3 — clean broadcast TV in play: while a match is live (no menu open) the TV hides the bottom bar with the
+ * view buttons and hints, the phone panel and the match clock; the H key (or ?comandi=1) shows them again.
+ */
+export function tvUiHidden(menuOpen: boolean, showUi: boolean): boolean {
+  return !menuOpen && !showUi;
+}
+
 export function createHud(twoPlayer = false): Hud {
   const sbEl = document.querySelector<HTMLElement>('#scoreboard')!;
   const clockEl = document.querySelector<HTMLElement>('#sb-clock')!;

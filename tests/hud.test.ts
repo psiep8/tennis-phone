@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_NAMES, NAME_MAX, TWO_PLAYER_NAMES, feedbackForMatchEvent, scoreboardNames, scoreTexts } from '../src/ui/hud.ts';
+import { DEFAULT_NAMES, NAME_MAX, TWO_PLAYER_NAMES, feedbackForMatchEvent, scoreboardNames, scoreTexts, tvUiHidden } from '../src/ui/hud.ts';
 import { awardPoint, newMatchState, type MatchEvent } from '../src/sim/match.ts';
 
 test('hud: ?nomi=NAME1,NAME2 sets the two scoreboard names, with defaults for missing ones', () => {
@@ -15,6 +15,13 @@ test('hud: ?nomi=NAME1,NAME2 sets the two scoreboard names, with defaults for mi
   const long = scoreboardNames(`?nomi=${'a'.repeat(40)},b`);
   assert.deepEqual(long, ['A'.repeat(NAME_MAX), 'B']);
   assert.equal(long[0].length, NAME_MAX);
+});
+
+test('hud (Tappa 3): in play the TV hides bar, hints, phone panel and clock; the menu or the H key shows them again', () => {
+  assert.equal(tvUiHidden(false, false), true, 'live match: clean TV');
+  assert.equal(tvUiHidden(false, true), false, 'H pressed (or ?comandi=1): controls shown');
+  assert.equal(tvUiHidden(true, false), false, 'menu open: controls shown');
+  assert.equal(tvUiHidden(true, true), false);
 });
 
 test('hud: two-player mode names the players GIOCATORE 1 / GIOCATORE 2 unless ?nomi= is given', () => {

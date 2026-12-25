@@ -197,6 +197,87 @@ Cosa si vede: **cemento** opaco e pulito, senza la grana a motivo di prima, blu 
 - KTX2 provato solo in Edge su questa macchina (ANGLE D3D11); senza supporto alle texture compresse resta il campo dipinto.
 - Nessuna prova su TV o telefono fisici.
 
+---
+
+## Tappa 3 — Telecamera e regia (25/12)
+
+### Cosa è cambiato
+
+- **Regia TV automatica** (`src/render/director.ts`, nuovo; si usa da sola in partita):
+  - `serve` → `bassa` (bassa laterale che aspetta con il battitore); `serveFlight` → `alta` (alta dietro il fondo: serve e volo); `rally` → `spalla` (spalla bassa: tutto lo scambio); `dead` / `over` → resta l'inquadratura (ci pensa il replay automatico).
+  - **Nessun taglio dentro lo scambio**: la regia cambia solo fra le fasi, mai quando la palla è in gioco.
+  - Il taglio verso la `bassa` prima del servizio aspetta almeno 0,8 s dall'ultimo taglio (`RENDER.tv.minHold`): let e falli brevi non fanno sfarfallio. I tagli del servizio e del ritorno sono immediati.
+  - In partita la regia è attiva di serie. Tasto **0** (o **T**), o pulsante **«Regia TV»** nella barra viste, per tornare alla regia TV; tasti **1–4** / **C**, o `?regia=manuale` / `?vista=…`, per le viste fisse di prima. `?tv=alta|bassa|spalla` blocca una inquadratura TV (solo per misure e schermate).
+- **Modello di telecamera TV** (`TvCamera` in `src/render/cameras.ts`, costanti in `RENDER.tv` di `src/config.ts`): tre inquadrature da ripresa vera, valide su tutti e quattro gli stadi:
+  - `alta` — alta fissa dietro la linea di fondo vicina, sulla linea di centro (x −30, y 8, z 0). Non si sposta mai: segue la palla con una piccola panoramica (0,18 in x, 0,15 in z, 0,05 in y) e allarga il campo visivo da 22,5° a 24° quando la palla è dalla parte vicina. Smorzamento: panoramica 0,45 s, campo visivo 0,6 s.
+  - `bassa` — bassa laterale a 1,00 m d'altezza accanto alla rete (x 0,9, z −8,3; davanti al telone in tutti e quattro gli stadi), guarda il battitore (campo visivo 24°, smorzamento 0,3 s).
+  - `spalla` — spalla bassa dietro il giocatore vicino (6,2 m dietro, 1,9 m d'altezza, 0,3 m di lato, campo visivo 46°): lo inquadra dalla testa ai piedi per circa un terzo dell'altezza dello schermo. Segue il giocatore con smorzamento 80 ms sulla posizione e 0,22 s sullo sguardo; riusa la regola A6 del telone (si ferma davanti al telone, sale e accorcia lo sguardo).
+  - Movimenti smorzati indipendenti dal frame rate (esponenziale con costante di tempo); `cut()` è un taglio netto; `kick()` è il leggero scuotimento all'impatto del colpo (al massimo 0,08°, sparisce in ~0,4 s; più forte per palle veloci, 0,4–1,0 di intensità).
+- **TV pulita** (`tvUiHidden` in `src/ui/hud.ts`, classe `body.tv` in `src/style.css`): mentre si gioca (menu chiuso) spariscono barra in basso con viste e suggerimenti, pannello/«Telefono» e orologio del punteggio. Restano tabellone, velocità del colpo e messaggi («Buono»). Tasto **H** (o `?comandi=1`) li mostra e li richiude; con un menu aperto (inizio, pausa, fine) tornano sempre.
+- **Interfaccia**: `index.html` ha il pulsante «Regia TV» nella barra viste e il suggerimento aggiornato («0 regia TV · H comandi»). `src/main.ts` collega regia, telecamera, tasto H e scuotimento; in sviluppo `window.cam` espone anche `regia`, `setRegia`, `tv`, `director`.
+- **Test**: `tests/cameras.test.ts` +3 (inquadratura `alta` su tutti e 4 gli stadi con la palla agli estremi, `spalla`/`bassa`, smorzamento/cut/scuotimento), `tests/director.test.ts` nuovo (3: fasi, nessun taglio nello scambio, attesa `minHold` e reset), `tests/hud.test.ts` +1 (`tvUiHidden`). `tests/diet.test.ts` non toccato.
+
+### Misure «prima» / «dopo»
+
+Metodo: stesse condizioni della Tappa 2 — Edge headless, 1280×720, alta, `?avvio=1&qualita=alta&superficie=…`; «prima» con il vecchio default (vista Lontana fissa, HUD completo), «dopo» con `&tv=alta` (inquadratura larga dell'intero stadio, la più simile a Lontana; le misure dello scambio sono righe a parte sotto).
+
+| Stadio | fps prima | fps dopo (2 serie) | CPU ms prima | CPU ms dopo (2 serie) | Chiamate | Triangoli prima → dopo | Texture | Programmi | Heap MB dopo | Scaricato MB dopo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Grande catino (`hard`) | 105,4 | 10,0* / 103,4 | 3,2 | 3,1 / 4,4 | 135 | 465.998 → 465.830 | 143 | 110 | 75 / 53,4 | 21,56 |
+| Arena antica (`clay`) | 109,3 | 9,9* / 96,9 | 3,4 | 3,2 / 3,3 | 133 | 409.888 → 413.261 | 136 | 100 | 59 / 55,9 | 24,92 |
+| Club del giardino (`grass`) | 105,7 | 99,8 / 106,1 | 4,1 | 2,9 / 2,3 | 131 | 401.443 → 400.213 | 140 | 100 | 56,1 / 56,0 | 24,79 |
+| Palazzetto (`indoor`) | 103,0 | 109,7 / 100,9 | 3,4 | 3,3 / 2,6 | 141 | 411.022 → 406.742 | 146 | 114 | 57,6 / 52,3 | 21,34 |
+
+\* Prima serie: hard e clay sono scese a ~10 fps per carico della macchina in quel momento (la stessa pagina, rifatta nella seconda serie, sta a 103 e 97 fps). La seconda serie (pulita) sta fra 96,9 e 106,1 fps, in linea con «prima» (103–109). Obiettivo 60 fps rispettato.
+
+- **Chiamate, triangoli, texture, programmi**: la telecamera TV non aggiunge geometria né chiamate. Chiamate e triangoli cambiano solo per quello che l'obiettivo inquadra (`alta` vede più campo e meno spalti laterali: triangoli fra −1,0% e +0,8%); texture e programmi sono quelli della Tappa 2 (differenze di 1–2 dovute alla sessione). Regia TV viva (hard, in attesa di servizio, quindi `bassa`): 111,8 fps, CPU 2,5 ms, 99 chiamate, 421.387 triangoli (la bassa inquadra meno spalti).
+- **Console**: nessun errore nuovo. Resta il solo avviso D3D `X3595` del pacchetto N8AO, già presente dalla Tappa 1.
+- `npm test`: **225 su 225**. `npm run build`: pulito.
+
+### Inquadrature misurate (sonde a schermo, 1280×720, hard e indoor uguali)
+
+| Inquadratura | Telecamera (x; y; z) | Campo visivo | Giocatore vicino | Giocatore lontano | Campo in figura |
+| --- | --- | --- | --- | --- | --- |
+| Lontana (prima) | −45; 17; 0 | 16,5° | 15,4% dell'altezza | — | largo 57,5%, alto 63,6%, tutto dentro |
+| TV `alta` | −30; 8; 0 | 22,5–24° | 20,9% | 9,9% | largo 74,0%, alto 54,0%, tutto dentro |
+| TV `spalla` | −18,55; 1,9; 1,9 (6,2 m dietro) | 46° | **33,6%** (dentro, testa-piedi) | 6,8% | primo piano: il campo non sta tutto |
+| TV `bassa` | 0,9; 1,0; −8,3 (accanto alla rete) | 24° | 25,6% (il battitore) | — | guarda il battitore |
+
+### Verifica della regia (bot che gioca da telefono, 25/12)
+
+- **Come**: partita in sviluppo in regia TV automatica (alta, 1280×720), telefono finto solo in sviluppo (`window.link.status` risponde «Posto 1 collegato») per il movimento automatico, colpi da `window.swing`. Il bot serve e risponde da solo, registra a ogni fotogramma inquadratura, fase, altezza del giocatore vicino, salti della telecamera e visibilità di barra/pannello; si ferma a metà di uno scambio (dopo almeno 22 s) per la schermata.
+
+| Stadio | Durata | Colpi umano / avversaria | Scambio in `spalla` (fotogrammi) | Tagli | Tagli dentro lo scambio | Salti di posizione | Altezza giocatore vicino (min – media – max) | Passo massimo telecamera per fotogramma | Barra nascosta |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Grande catino (`hard`) | 22 s | 7 / 8 | 1.072 | 5 (1 bassa→alta, 4 alta→spalla) | **0** | 0 | 32,0% – 33,7% – 35,0% | 0,345 m | 245/245 in gioco, 11/11 in attesa |
+| Arena antica (`clay`) | 22 s | 4 / 5 | 412 | 4 (1 + 3) | **0** | 0 | 31,1% – 33,6% – 35,0% | 0,43 m | 88/88, 12/12 |
+| Club del giardino (`grass`) | 22 s | 6 / 6 | 214 | 4 (1 + 3) | **0** | 0 | 33,4% – 35,5% – 40,5% | 0,398 m | 50/50, 3/3 |
+| Palazzetto (`indoor`) | 42 s (attesa di uno scambio) | 7 / 8 | 322 | 5 (1 + 4) | **0** | 0 | 33,4% – 34,1% – 38,2% | 0,35 m | 80/80, 3/3 |
+
+- Tutti i tagli cadono su `serve → serveFlight` (bassa → alta) o `serveFlight → rally` (alta → spalla); lo scambio resta sempre in `spalla`, con campo visivo fisso a 46°; nessun salto di posizione fra due fotogrammi consecutivi (movimento smorzato: al massimo 0,43 m per fotogramma).
+- In attesa di servizio si vede `bassa`, al servizio `alta`, allo scambio `spalla`. Dopo un punto il replay automatico copre il `dead` e alla ripresa la regia torna da sola sulla bassa.
+- **Tasto H** (prova a parte, `alta` bloccata su hard): barra, pannello e orologio nascosti → H → mostrati → H → nascosti di nuovo.
+
+### Confronto con foto vere (gioco a sinistra, foto vera generica a destra)
+
+- `docs/screenshots/realismo/tappa3/confronto-tv-alta.jpg` — TV `alta` (Grande catino, momento del servizio) contro una foto alta dagli spalti di un campo durante un match (Madeleine Ball, CC BY-SA 2.0). Entrambe mostrano l'intero campo con i due giocatori e il pubblico dietro; la nostra è più simmetrica (sulla linea di centro, come la regia vera), la foto è presa dagli spalti di angolo.
+- `docs/screenshots/realismo/tappa3/confronto-tv-bassa.jpg` — TV `bassa` (1,00 m accanto alla rete, battitore inquadrato, spalti dietro) contro una foto dal basso all'altezza della rete (Jim, CC BY-SA 2.0). Stessa idea di telecamera bassa vicino alla rete; la foto vera è un campo vuoto di notte con grandangolo, la nostra guarda il battitore.
+- `docs/screenshots/realismo/tappa3/confronto-tv-spalla.jpg` — TV `spalla` (giocatore vicino di spalle, testa-piedi, un terzo dello schermo, campo e spalti davanti) contro un primo piano a livello campo di un giocatore in azione (IvanAndreevich, CC BY 3.0). La foto vera è di fianco/fronte (non si è trovata una foto libera da dietro): vale come misura di quanto grande sta il giocatore vicino (35–45% dell'altezza).
+
+Schermate intere 1280×720: `docs/screenshots/realismo/tappa3/dopo-{hard,clay,grass,indoor}-tv.png` (regia TV automatica in scambio, HUD pulito) e `tv-{alta,bassa,spalla}-hard.png` (inquadrature bloccate). Foto di riferimento: `docs/screenshots/realismo/riferimenti/tv-{alta,bassa,spalla}.jpg`.
+
+### File toccati in Tappa 3
+
+`src/config.ts`, `src/render/cameras.ts`, `src/render/director.ts` (nuovo), `src/ui/hud.ts`, `src/main.ts`, `src/style.css`, `index.html`, `tests/cameras.test.ts`, `tests/director.test.ts` (nuovo), `tests/hud.test.ts`, `assets/CREDITS.md`, `docs/REALISMO-PIANO.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/tappa3/**`, `docs/screenshots/realismo/riferimenti/tv-{alta,bassa,spalla}.jpg`.
+
+### Non verificato
+
+- **Video di 20 s giudicato da chi gioca**: non ancora fatto (lo deve guardare il proprietario). Prova breve: `npm run dev`, partire, giocare qualche punto in regia TV e guardare i tagli (bassa in attesa, alta al servizio, spalla allo scambio); provare i tasti 0 e H; rifare la stessa cosa con un telefono vero.
+- Nessuna prova con telefono o TV fisici: i bot usano un telefono finto e colpi da `window.swing`.
+- L'altezza del giocatore è misurata sulla sagoma (testa a 1,80 m, piedi a 0 m), non sul modello animato.
+- In `bassa` il giocatore lontano resta fuori dal campo: è voluto (guarda il battitore), ma va sentito giocando se il taglio al servizio va bene.
+- Le posizioni delle telecamere sono state fissate su un riferimento geometrico e sulle foto, non misurate su una ripresa TV vera.
+
 ## Prossime tappe
 
-- **Tappa 3 — Telecamera e regia**, poi Tappa 4 (immagine), Tappa 5 (umani: qui servono il budget GLB per stadio e Blender 4.2+ per MPFB2), Tappa 6, Tappa 7.
+- **Tappa 4 — Immagine**, poi Tappa 5 (umani: qui servono il budget GLB per stadio e Blender 4.2+ per MPFB2), Tappa 6, Tappa 7.

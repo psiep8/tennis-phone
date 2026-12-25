@@ -16,9 +16,9 @@ Documento di ricerca e piano. **Nessuna modifica al codice** in questa tappa: se
 
 ### Aggiornamento 25/12 sera (controllato al commit `11a030a`)
 
-- **Fatte** le Tappe 0 e 1 (`docs/REALISMO-TAPPE.md`). **Prossima: Tappa 2.** I §§ 1 e 6 descrivono la situazione di prima: per le decisioni vale `REALISMO-TAPPE.md`.
+- **Fatte** le Tappe 0, 1, 2 e 3 (`docs/REALISMO-TAPPE.md`; aggiornamento al commit della Tappa 3). **Prossima: Tappa 4** (immagine). I §§ 1 e 6 descrivono la situazione di prima: per le decisioni vale `REALISMO-TAPPE.md`.
 - Fatti anche impugnatura e mani (A1, A2 mani) e parte dei colpi (A3).
-- `npm test`: 209 su 209.
+- `npm test`: 209 su 209 (al commit della Tappa 1; 225 su 225 dopo la Tappa 3).
 - **Da sistemare subito:** in un clone pulito `npm ci` fallisce (`ERESOLVE`: `n8ao` chiede `postprocessing`, che vuole `three < 0.188`). Con `npm ci --legacy-peer-deps` funziona, build compresa. Correzione proposta: un file `.npmrc` con `legacy-peer-deps=true`, poi prova con `npm ci` da zero.
 - Il § 9 dice cosa il video chiede come **livello** e cosa mancava in questo piano.
 
