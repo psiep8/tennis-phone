@@ -69,28 +69,27 @@ const CLAV_STEP = 0.036; // unità del modello per giro (~4 cm sul giocatore)
 const TORSO_STEP = 0.05; // unità del modello per giro (~5 cm sul giocatore)
 const SPINE = ['Spine02', 'Spine01', 'Spine'] as const;
 const ABOVE_HIPS = ['neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
-// Gomiti: vicino alla linea spalla-polso (gomito indefinito) vale la direzione portata dal frame prima, ruotata al
-// massimo di ELBOW_TURN per passo. Mira piena già a w = U_FULL (un passo prima del contatto: al contatto è esatta).
+// Gomito sinistro: vicino alla linea spalla-polso (componente perpendicolare voluta sotto ELBOW_LO) vale la
+// direzione portata dal frame prima; sopra ELBOW_HI vale quella voluta. I gomiti ruotano al massimo di ELBOW_TURN
+// per passo. Mira piena già a w = U_FULL (un passo prima del contatto: al contatto la posa mirata è esatta).
 const ELBOW_LO = 0.25, ELBOW_HI = 0.65;
 const ELBOW_TURN = 0.2; // rad (~11°) per passo di 1/240 s (~5 cm di gomito)
 const ROLL_TURN = 0.3; // rad (~17°): passo massimo del rollio della mano verso quello naturale
 const U_FULL = 0.96;
 
-// Direzione del gomito nel piano perpendicolare a `dir` (spalla -> polso): segue `want`, ma vicino alla linea
-// spalla-polso tiene la direzione portata dal frame prima, con la rotazione limitata a `maxTurn` radianti per passo.
-function elbowDir(dir: THREE.Vector3, want: THREE.Vector3, prev: THREE.Vector3 | null, maxTurn: number): THREE.Vector3 {
+// Direzione del gomito sinistro perpendicolare a `dir` (spalla -> polso): segue `want`, ma vicino alla linea
+// spalla-polso tiene la direzione portata dal frame prima (ELBOW_LO/HI); la rotazione è limitata a ELBOW_TURN.
+function elbowDir(dir: THREE.Vector3, want: THREE.Vector3, prev: THREE.Vector3 | null): THREE.Vector3 {
   const wp = want.clone().addScaledVector(dir, -want.dot(dir)), wl = wp.length();
   const bp = prev ? prev.clone().addScaledVector(dir, -prev.dot(dir)) : null;
   const base = bp && bp.length() > 0.2 ? bp.normalize() : null;
   const k = THREE.MathUtils.smoothstep(wl, ELBOW_LO, ELBOW_HI);
-  const cand = wl > 1e-3 ? wp.clone().divideScalar(wl) : base ?? side(new V(0, -1, 0), dir);
-  if (cand.lengthSq() < 1e-4) cand.set(1, 0, 0).addScaledVector(dir, -dir.x);
-  cand.normalize();
+  const cand = wl > 1e-3 ? wp.divideScalar(wl) : base ?? side(new V(0, -1, 0), dir);
   if (!base) return cand;
   const mix = base.clone().multiplyScalar(1 - k).addScaledVector(cand, k);
   const p = mix.lengthSq() > 1e-4 ? mix.normalize() : base.clone();
   const ang = base.angleTo(p);
-  return ang > maxTurn ? base.clone().lerp(p, maxTurn / ang).normalize() : p;
+  return ang > ELBOW_TURN ? base.clone().lerp(p, ELBOW_TURN / ang).normalize() : p;
 }
 
 // Rotazione da `a` verso `b` a peso t lungo l'arco più corto, stabile anche quasi opposti: il quarto di giro
@@ -181,6 +180,7 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
         dArm = aArm; dFore = aFore; dHand = aHand; return;
       }
       const WF = posM('RightHand'), EF = posM('RightForeArm'), sF = shaftOf(aHand);
+      // Nuova finestra se si riapre, se il bersaglio si sposta di oltre 0,6 o w salta di 0,5 in un frame.
       const fresh = !open || !prevT || prevT.distanceTo(T) > 0.6 || Math.abs(w - prevW) > 0.5;
       if (fresh) {
         prev.turn = null; prev.rollAng = null; prev.elbowR = null; prev.elbowL = null; carryR = null; carryL = null;
@@ -189,20 +189,20 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       const u = Math.min(1, w / U_FULL), du = fresh ? 0 : u - prev.rollU; // passo di u (0 all'apertura)
       const rem = du > 1e-4 ? Math.max(1, (1 - u) / du) : 1e9; // passi che restano fino a mira piena
       const e0d = E0.clone().sub(S).normalize(), eFd = EF.clone().sub(S).normalize();
-      // Polso: direzione dal mocap alla posa mirata lungo l'arco più corto (slerp, t = u^1.5: all'apertura non
-      // salta); raggio dalla corda ma mai sotto 0.4·L1 (con i polsi quasi opposti la corda passa vicino alla spalla).
+      // Polso: direzione dal mocap alla posa mirata lungo l'arco più corto (slerp con partenza morbida, t = u^1,5:
+      // con t = u il gomito all'apertura salirebbe a 8,8 cm invece di 7,0); raggio dalla corda ma mai sotto 0,4·L1
+      // (senza il minimo, con i polsi quasi opposti la corda passa vicino alla spalla: 1,8/−0,1 sale a 15,3 cm).
       const rW = W0.clone().lerp(WF, u).sub(S).length();
       const w0d = W0.clone().sub(S).normalize(), wFd = WF.clone().sub(S).normalize();
       const dirW = w0d.clone().applyQuaternion(aimRot(w0d, wFd, u * Math.sqrt(u)));
       const Wc = S.clone().addScaledVector(dirW, Math.max(rW, 0.4 * L1));
       // Gomito: il polo (perpendicolare a spalla->polso) va da quello del mocap a quello mirato passando per
-      // l'asse del giro del polso (a = w0d × wFd), dove il giro non lo trascina. Lo insegue in 3D con passo
-      // limitato (ELBOW_TURN), che vicino a mira piena cresce quanto basta a raggiungerlo entro u = 1.
+      // l'asse del giro del polso (a = w0d × wFd) a metà salita, dove il giro non lo trascina. Lo insegue in 3D
+      // con passo limitato (ELBOW_TURN), che vicino a mira piena cresce quanto basta a raggiungerlo entro u = 1.
       const ax = new V().crossVectors(w0d, wFd);
       if (ax.lengthSq() < 1e-6) ax.crossVectors(side(new V(0, 1, 0), w0d), w0d);
       ax.normalize();
-      const wantPole = u < 0.35 ? aimPath(side(e0d, w0d), ax, u / 0.35)
-        : u <= 0.65 ? ax.clone() : aimPath(ax, side(eFd, wFd), (u - 0.65) / 0.35);
+      const wantPole = u < 0.5 ? aimPath(side(e0d, w0d), ax, 2 * u) : aimPath(ax, side(eFd, wFd), 2 * u - 1);
       const gap = carryR ? carryR.angleTo(wantPole) : 0;
       const cap = Math.max(ELBOW_TURN, gap / rem);
       const eP = !carryR || gap <= cap ? wantPole.clone() : carryR.clone().lerp(wantPole, cap / gap).normalize();
@@ -227,17 +227,16 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       if (up.length() > 0.02 && yp.lengthSq() > 1e-4) {
         const ang = Math.atan2(new V().crossVectors(yp, up).dot(sC), yp.dot(up));
         if (prev.rollAng === null) {
-          prev.rollAng = ang; prev.rollRaw = ang; prev.rollOff = -ang;
+          // In discesa riparte dalle dita del frame prima (lastHy); lo scarto iniziale (1−u)·rollOff si annulla a u = 1.
           const yp0 = du < 0 && lastHy ? lastHy.clone().addScaledVector(sC, -lastHy.dot(sC)) : null;
-          if (yp0 && yp0.lengthSq() > 1e-4) {
-            prev.rollAng = Math.atan2(new V().crossVectors(yp, yp0).dot(sC), yp.dot(yp0));
-            prev.rollRaw = ang + 2 * Math.PI * Math.round((prev.rollAng - ang) / (2 * Math.PI));
-          }
+          prev.rollAng = yp0 && yp0.lengthSq() > 1e-4 ? Math.atan2(new V().crossVectors(yp, yp0).dot(sC), yp.dot(yp0)) : ang;
+          prev.rollRaw = ang + 2 * Math.PI * Math.round((prev.rollAng - ang) / (2 * Math.PI));
+          prev.rollOff = -ang;
         } else {
           const raw = prev.rollRaw + Math.atan2(Math.sin(ang - prev.rollRaw), Math.cos(ang - prev.rollRaw));
           prev.rollRaw = raw;
           const lag = raw - prev.rollAng;
-          const cap = du > 1e-4 ? Math.max(ROLL_TURN, Math.abs(lag) / Math.max(1, (1 - u) / du)) : ROLL_TURN;
+          const cap = Math.max(ROLL_TURN, Math.abs(lag) / rem); // vicino a mira piena cresce quanto basta a chiudere il ritardo
           if (du >= 0) prev.rollAng += Math.max(-cap, Math.min(cap, lag)); // in discesa la mano torna con u·rollAng
         }
         phi = du >= 0 ? prev.rollAng + (1 - u) * prev.rollOff : u * prev.rollAng;
@@ -268,7 +267,7 @@ export function createAimer(rig: AimRig): (a: AimTarget) => void {
       const wristWant = palmT.sub(v3(cL).applyQuaternion(fLN).multiplyScalar(km));
       // A2: gomito dalla parte del polso della mano (cuffia, -Y della mano): l'avambraccio entra nella mano
       // invece di attraversarla di lato. La direzione è portata avanti senza scatti (vedi elbowDir).
-      const poleL = elbowDir(wristWant.clone().sub(SL).normalize(), new V(0, -1, 0).applyQuaternion(fLN), carryL, ELBOW_TURN);
+      const poleL = elbowDir(wristWant.clone().sub(SL).normalize(), new V(0, -1, 0).applyQuaternion(fLN), carryL);
       prev.elbowL = poleL.clone();
       const ikL = twoBone(SL, wristWant, L1L, L2L, wristWant.clone().addScaledVector(poleL, 0.5));
       // Fuori portata: avvicina la spalla sinistra al punto mancante. Prima la clavicola, poi il busto.

@@ -284,11 +284,11 @@ test('mocap backhand two hands: on the real rig the left palm stays on the handl
 
 // A3: la mira entra gradualmente. All'apertura della finestra (w≈0) mano e gomiti non saltano; lungo la salita i
 // gomiti si muovono a piccoli passi. Prima: mano 103-179°, gomiti 7-27 cm in un solo passo di 1/240 s, e il
-// gomito sinistro fino a 40 cm lungo la salita. Soglie sul misurato (12 palle): apertura mano 3.6-7.0°, gomito
+// gomito sinistro fino a 40 cm lungo la salita. Soglie sul misurato (12 palle): apertura mano 3.6-6.5°, gomito
 // destro 4.5-7.0 cm, sinistro 1.5-2.9 cm. Finestra: mano 32-65°, tranne i 133.1° di 1.8/-0.55 (la posa mirata
 // vicino al contatto si ribalta di 133° nel solver, che non si tocca; la discesa la segue, al massimo 59.0° per
-// passo: il rollio del follow-through); gomito destro 12.4 cm su 1.8/-0.1 (metà salita: la corda passa a ~10 cm
-// dalla spalla e lì il mocap stesso muove il gomito destro di ~13 cm per passo) e 10.3 cm su 1.7/-0.1, altrimenti
+// passo: il rollio del follow-through); gomito destro 11.8 cm su 1.8/-0.1 (metà salita: la corda passa a ~10 cm
+// dalla spalla e lì il mocap stesso muove il gomito destro di ~13 cm per passo) e 9.6 cm su 1.7/-0.1, altrimenti
 // ≤ 7.7 cm; gomito sinistro ≤ 7.0 cm.
 test('mocap backhand two hands: the aim enters without a jump (hand and elbows) on the real rig', async () => {
   const base = 'http://local.test/';
