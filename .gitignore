@@ -8,3 +8,4 @@ sketchfab-token.txt
 .env.local
 
 __pycache__/
+.freebuff/
