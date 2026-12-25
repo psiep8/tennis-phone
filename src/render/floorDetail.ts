@@ -11,13 +11,18 @@ import type { SurfaceName } from '../sim/ball.ts';
 import { StateMap } from './stateMap.ts';
 
 const TILE = 3.0; // metres of court covered by one tile of the asphalt photo
-// Tuned so a short rally reads in the Lontana view: a walking pass darkens the paint a little, a slide or a bounce
-// leaves a clear mark. State map bytes are 0..255; the shader weights below turn them into paint changes.
-const RADIUS = { foot: 0.3, scuff: 0.18, bounce: 0.21 } as const;
-const STRENGTH = { foot: 0.55, scuff: 1.0, bounce: 1.0 } as const;
-// The glossy indoor floor reflects much of the hall lights, so the same paint change reads weaker there: the
-// shader weights are doubled indoors (cement 1).
-const STATE_GAIN: Record<'hard' | 'indoor', number> = { hard: 1, indoor: 2 };
+// How each kind of mark shows on the floor. radius (m) and strength (0..1) go into the state map; paint (albedo
+// darkening) and rough (roughness shift) are the weights of the floor shader. Tuned so one short rally reads in the
+// Lontana view: a footfall darkens the paint a little, a slide leaves a clear rubber streak, a bounce a soft dot.
+const LOOK = {
+  foot: { radius: 0.3, strength: 0.55, paint: 0.3, rough: 0.08 },
+  scuff: { radius: 0.18, strength: 1.0, paint: 0.45, rough: -0.06 },
+  bounce: { radius: 0.21, strength: 1.0, paint: 0.42, rough: 0 },
+} as const;
+// The glossy indoor floor reflects much of the hall lights, so the same paint change reads weaker there: every
+// shader weight is doubled indoors (cement 1). PAINT_FLOOR keeps overlapping saturated marks from going pure black.
+const STATE_GAIN = { hard: 1, indoor: 2 } as const;
+const PAINT_FLOOR = 0.08;
 
 export type FloorDetail = {
   /** Soft mark from a real event: a footfall ('foot') or a ball bounce ('bounce'). */
@@ -36,12 +41,17 @@ function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: State
     tState: { value: state.tex },
     uFloor: { value: new THREE.Vector2(w / TILE, d / TILE) }, // floor UV (0..1) -> photo tiles
     uPhotoMix: { value: photoMix },
-    uStateGain: { value: gain },
   };
+  // The shader gets the weights already scaled by the stage gain (GLSL needs float literals).
+  const lit = (n: number) => n.toFixed(3);
+  const scaled = (n: number) => lit(n * gain);
+  const rgb = (c: { foot: number; scuff: number; bounce: number }) => `vec3(${scaled(c.foot)}, ${scaled(c.scuff)}, ${scaled(c.bounce)})`;
+  const paint = rgb({ foot: LOOK.foot.paint, scuff: LOOK.scuff.paint, bounce: LOOK.bounce.paint });
+  const rough = `vec2(${scaled(LOOK.foot.rough)}, ${scaled(LOOK.scuff.rough)})`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tAsphalt;\nuniform sampler2D tState;\nuniform vec2 uFloor;\nuniform float uPhotoMix;\nuniform float uStateGain;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tAsphalt;\nuniform sampler2D tState;\nuniform vec2 uFloor;\nuniform float uPhotoMix;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -52,7 +62,7 @@ function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: State
           diffuseColor.rgb *= mix(1.0, 0.55 + lum * 0.95, uPhotoMix);
           // State map over the whole court world (vMapUv follows the plane: v grows toward -z).
           vec3 st = texture2D(tState, vec2(vMapUv.x, 1.0 - vMapUv.y)).rgb;
-          diffuseColor.rgb *= max(0.08, 1.0 - (st.r * 0.3 + st.g * 0.45 + st.b * 0.42) * uStateGain);
+          diffuseColor.rgb *= max(${lit(PAINT_FLOOR)}, 1.0 - dot(st, ${paint}));
         }`,
       )
       .replace(
@@ -60,11 +70,11 @@ function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: State
         `#include <roughnessmap_fragment>
         {
           vec3 st = texture2D(tState, vec2(vMapUv.x, 1.0 - vMapUv.y)).rgb;
-          roughnessFactor = clamp(roughnessFactor + (st.r * 0.08 - st.g * 0.06) * uStateGain, 0.05, 1.0);
+          roughnessFactor = clamp(roughnessFactor + dot(st.rg, ${rough}), 0.05, 1.0);
         }`,
       );
   };
-  mat.customProgramCacheKey = () => 'floor-photo-state';
+  mat.customProgramCacheKey = () => `floor-photo-state-${gain}`; // one program for each gain
   mat.needsUpdate = true;
 }
 
@@ -106,10 +116,10 @@ export async function dressFloorDetail(court: THREE.Group, base: string, rendere
   loader.dispose();
   return {
     stamp(kind, x, z) {
-      state.stamp(kind, x, z, RADIUS[kind], STRENGTH[kind]);
+      state.stamp(kind, x, z, LOOK[kind].radius, LOOK[kind].strength);
     },
     scuff(x0, z0, x1, z1) {
-      state.stampLine('scuff', x0, z0, x1, z1, RADIUS.scuff, STRENGTH.scuff);
+      state.stampLine('scuff', x0, z0, x1, z1, LOOK.scuff.radius, LOOK.scuff.strength);
     },
     update(dt) {
       state.update(dt);

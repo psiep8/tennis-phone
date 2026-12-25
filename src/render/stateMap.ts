@@ -1,13 +1,13 @@
 // Tappa 2 — state map of the cement floor, tied to the real footfalls, slides and ball bounces of the match.
 // A small RGBA texture in world metres over the whole court world (playing area + run-off):
 //   R = foot wear (steps), G = rubber scuff (slides), B = ball bounce marks, A unused (255).
-// The floor material reads it in the shader (floorDetail.ts): wear darkens the paint a little and dulls it,
-// scuffs darken and gloss it like rubber on acrylic. Nothing is baked: the marks are born from what happens in play.
+// The floor material reads it in the shader (floorDetail.ts): wear darkens the paint a little and dulls it, scuffs
+// darken it and gloss it slightly, bounces darken it. Nothing is baked: the marks are born from what happens in play.
 import * as THREE from 'three';
 
 export type StateKind = 'foot' | 'scuff' | 'bounce';
 const STATE_CHANNEL: Record<StateKind, number> = { foot: 0, scuff: 1, bounce: 2 };
-/** Relaxation of each channel, in 0..255 units per second (scuffs and bounce marks stay a few points). */
+/** Relaxation of each channel, in 0..255 units per second: a full mark fades in 3–5 minutes (wear the slowest). */
 const DECAY: Record<StateKind, number> = { foot: 0.8, scuff: 1.4, bounce: 1.2 };
 
 export class StateMap {
