@@ -11,8 +11,13 @@ import type { SurfaceName } from '../sim/ball.ts';
 import { StateMap } from './stateMap.ts';
 
 const TILE = 3.0; // metres of court covered by one tile of the asphalt photo
-const RADIUS = { foot: 0.3, scuff: 0.13, bounce: 0.12 } as const;
-const STRENGTH = { foot: 0.3, scuff: 0.75, bounce: 0.5 } as const;
+// Tuned so a short rally reads in the Lontana view: a walking pass darkens the paint a little, a slide or a bounce
+// leaves a clear mark. State map bytes are 0..255; the shader weights below turn them into paint changes.
+const RADIUS = { foot: 0.3, scuff: 0.18, bounce: 0.21 } as const;
+const STRENGTH = { foot: 0.55, scuff: 1.0, bounce: 1.0 } as const;
+// The glossy indoor floor reflects much of the hall lights, so the same paint change reads weaker there: the
+// shader weights are doubled indoors (cement 1).
+const STATE_GAIN: Record<'hard' | 'indoor', number> = { hard: 1, indoor: 2 };
 
 export type FloorDetail = {
   /** Soft mark from a real event: a footfall ('foot') or a ball bounce ('bounce'). */
@@ -25,17 +30,18 @@ export type FloorDetail = {
 const noop: FloorDetail = { stamp() {}, scuff() {}, update() {} };
 
 /** GLSL shared by hard and indoor floors: photo multiply on the albedo, state map on albedo and roughness. */
-function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: StateMap, w: number, d: number, photoMix: number): void {
+function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: StateMap, w: number, d: number, photoMix: number, gain: number): void {
   const uniforms = {
     tAsphalt: { value: diff },
     tState: { value: state.tex },
     uFloor: { value: new THREE.Vector2(w / TILE, d / TILE) }, // floor UV (0..1) -> photo tiles
     uPhotoMix: { value: photoMix },
+    uStateGain: { value: gain },
   };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tAsphalt;\nuniform sampler2D tState;\nuniform vec2 uFloor;\nuniform float uPhotoMix;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tAsphalt;\nuniform sampler2D tState;\nuniform vec2 uFloor;\nuniform float uPhotoMix;\nuniform float uStateGain;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -46,7 +52,7 @@ function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: State
           diffuseColor.rgb *= mix(1.0, 0.55 + lum * 0.95, uPhotoMix);
           // State map over the whole court world (vMapUv follows the plane: v grows toward -z).
           vec3 st = texture2D(tState, vec2(vMapUv.x, 1.0 - vMapUv.y)).rgb;
-          diffuseColor.rgb *= 1.0 - st.r * 0.2 - st.g * 0.3 - st.b * 0.05;
+          diffuseColor.rgb *= max(0.08, 1.0 - (st.r * 0.3 + st.g * 0.45 + st.b * 0.42) * uStateGain);
         }`,
       )
       .replace(
@@ -54,7 +60,7 @@ function hook(mat: THREE.MeshStandardMaterial, diff: THREE.Texture, state: State
         `#include <roughnessmap_fragment>
         {
           vec3 st = texture2D(tState, vec2(vMapUv.x, 1.0 - vMapUv.y)).rgb;
-          roughnessFactor = clamp(roughnessFactor + st.r * 0.05 - st.g * 0.2, 0.05, 1.0);
+          roughnessFactor = clamp(roughnessFactor + (st.r * 0.08 - st.g * 0.06) * uStateGain, 0.05, 1.0);
         }`,
       );
   };
@@ -91,7 +97,7 @@ export async function dressFloorDetail(court: THREE.Group, base: string, rendere
     mat.normalScale.set(n, n);
     mat.roughnessMap = rough;
     mat.roughness = surface === 'indoor' ? 0.82 : 1;
-    hook(mat, diff, state, w, d, surface === 'indoor' ? 0.5 : 0.62);
+    hook(mat, diff, state, w, d, surface === 'indoor' ? 0.5 : 0.62, STATE_GAIN[surface]);
   } catch {
     // No KTX2 support or texture missing: the painted court canvas stays alone (no shader hook, no state map).
     loader.dispose();

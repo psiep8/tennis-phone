@@ -7,8 +7,8 @@ import * as THREE from 'three';
 
 export type StateKind = 'foot' | 'scuff' | 'bounce';
 const STATE_CHANNEL: Record<StateKind, number> = { foot: 0, scuff: 1, bounce: 2 };
-/** Slow relaxation of each channel, in 0..255 units per second (wear stays almost all the match). */
-const DECAY: Record<StateKind, number> = { foot: 0.9, scuff: 2.2, bounce: 4.5 };
+/** Relaxation of each channel, in 0..255 units per second (scuffs and bounce marks stay a few points). */
+const DECAY: Record<StateKind, number> = { foot: 0.8, scuff: 1.4, bounce: 1.2 };
 
 export class StateMap {
   readonly w = 256;
