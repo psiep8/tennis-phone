@@ -134,7 +134,7 @@ test('mocap backhand two hands: high balls (1.25 m and up) keep the racket head 
   const contactT = PLAYER.swing.contactSweet;
   const cases: [number, number, boolean][] = [
     [1.25, -0.4, true], [1.4, -0.1, true], [1.55, -0.3, true], [1.65, -0.1, true], [1.7, -0.1, true], [1.7, -0.5, true],
-    [1.8, -0.3, false], // too high for the left arm: racket head on the ball, left hand as close as it reaches
+    [1.8, -0.3, false], // nel frame del driver la sinistra resta ~4 cm fuori; sul rig la mira chiude il vuoto col busto (A3)
   ];
   for (const [y, z, reachable] of cases) {
     const d = createMocapDriver(strokes);
