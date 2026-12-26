@@ -286,6 +286,25 @@ Schermate intere 1280×720: `docs/screenshots/realismo/tappa3/dopo-{hard,clay,gr
 - In `bassa` il giocatore lontano resta fuori dal campo: è voluto (guarda il battitore), ma va sentito giocando se il taglio al servizio va bene.
 - Le posizioni delle telecamere sono state fissate su un riferimento geometrico e sulle foto, non misurate su una ripresa TV vera.
 
+---
+
+## Tappa 4 — Immagine (DOCUMENTO-REALTA, 26/12) — in corso
+
+### Fatto: superficie della terra rossa (DOCUMENTO-REALTA § 2.1, strato «Base»)
+
+- **Base fotografica nuova** (`public/models/nature/ground-clay.glb`, `tools/build_ground.py` nuovo): Poly Haven **Red Sand** di Rohit Seervi (CC0, https://polyhaven.com/a/red_sand), sabbia rossa fine con impronte e tracce. I JPG 2K (colore, normali, ARM) diventano WebP (2048 / 1024 / 1024) dentro un GLB di **0,44 MB** (prima 1,03 MB, Red Dirt Mud 01). Come si rifà: `python tools/build_ground.py <diff.jpg> <nor.jpg> <arm.jpg> <temp.glb>` poi `npx gltfpack -i <temp.glb> -o public/models/nature/ground-clay.glb -cc -kn` (compressione meshopt, obbligatoria per `tests/diet.test.ts`; `gltfpack` aggiunto come dipendenza di sviluppo).
+- **Tinture e passo** (`src/render/nature.ts`, `dressClay`): passo della piastrella da 1,5 a **2,4 m** (la scansione è larga 3 m; a 1,5 m si vedeva la ripetizione); moltiplicatori lineari nuovi: campo (1,55 / 0,92 / 0,86), bordo (1,25 / 0,78 / 0,74), terreno esterno (0,72 / 0,46 / 0,44).
+- **Schermate** (stessa camera, 1280×720, alta, Edge headless, `tools/shot.mjs` nuovo, aspetta che il caricamento sia finito): `docs/screenshots/realismo/tappa4/prima-clay-lontana.png`, `dopo-clay-lontana.png`, `dopo-clay-vicina.png`.
+- **Cosa si vede**: la terra è più fine e asciutta, con sfumature naturali e righe rastrellate più morbide; prima si leggeva il motivo a onde della scansione di fango. Restano troppo regolari e dritte le strisce rastrellate disegnate da codice.
+- **Ancora finto rispetto a un circolo vero**: tribune enormi da stadio e pubblico a cartoncini («Arena antica»); pini, cipressi e ombrelloni ancora disegnati da codice (`src/render/garden.ts`); nessun muretto, casetta coi coppi o recinzione da circolo; campo ancora troppo «pulito» (niente usura dietro le righe di fondo).
+
+### Prossimi passi della Tappa 4 (non fatti)
+
+1. **Pini veri** (marittimi): Poly Haven *Pine Tree 01* (CC0, https://polyhaven.com/a/pine_tree_01) è 950 MB in GLB grezzo: va aperto in Blender 4.5, semplificato a 25–40 mila triangoli e esportato meshopt; in gioco un `InstancedMesh` per specie, ombra compresa.
+2. **Circolo dei Pini al posto dell'Arena antica**: muretto basso, casetta col tetto in coppi, teloni verdi, 10–30 spettatori 3D a bordo campo (via le tribune piene) — richiede una nuova pianta in `bowlPlan.ts` e un `VenueSpec` nuovo.
+3. **Usura dipinta** dietro le righe di fondo, stuoia, impronte (`court.ts` `drawMarkings`).
+4. Confronto con una foto vera di un circolo in terra rossa (`docs/screenshots/realismo/riferimenti/`).
+
 ## Prossime tappe
 
-- **Tappa 4 — Immagine**, poi Tappa 5 (umani: qui servono il budget GLB per stadio e Blender 4.2+ per MPFB2), Tappa 6, Tappa 7.
+- Resto della **Tappa 4 — Immagine** (sopra), poi Tappa 5 (umani: qui servono il budget GLB per stadio e Blender 4.2+ per MPFB2), Tappa 6, Tappa 7.

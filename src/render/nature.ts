@@ -1,5 +1,6 @@
 // Photographed clay and grass grounds, built only from free CC0 GLB assets (Poly Haven, see assets/CREDITS.md):
-// - ground-clay.glb: crushed-brick clay photo texture with normal and roughness maps (tiled every 1.5 m);
+// - ground-clay.glb: fine red sand photo (Poly Haven "Red Sand", CC0) with normal and roughness maps, tinted brick
+//   red (tiled every 2.4 m);
 // - ground-lawn.glb / ground-worn.glb: real lawn photo texture and a worn mossy lawn for the outer ground;
 // - grass-tufts.glb: four crossed-card grass tufts cut from "Grass Medium 01" (1.1 million blades photo atlas),
 //   scattered by the thousand on the court and around it so the lawn is never a flat green plane;
@@ -108,16 +109,16 @@ async function dressClay(court: THREE.Group, base: string): Promise<NatureView> 
   const added: THREE.Mesh[] = [];
   const disposed: (THREE.Material | THREE.BufferGeometry | THREE.Texture)[] = [clay];
 
-  // Tints (linear multipliers over the brownish soil photo): swept playing area is the cleanest and reddest,
+  // Tints (linear multipliers over the brownish-red sand photo): swept playing area is the cleanest and reddest,
   // the surround slightly darker, the outer ground in the shade.
   const swept = clay.clone();
-  swept.color.setRGB(1.85, 0.86, 0.92); // Tappa 2: less salmon, more brick red-brown
+  swept.color.setRGB(1.55, 0.92, 0.86); // Tappa 4: brick red on fine sand, less brown than the old mud scan
   const surround = clay.clone();
-  surround.color.setRGB(1.5, 0.72, 0.78);
+  surround.color.setRGB(1.25, 0.78, 0.74);
   const outer = clay.clone();
-  outer.color.setRGB(0.8, 0.42, 0.48);
+  outer.color.setRGB(0.72, 0.46, 0.44);
   disposed.push(swept, surround, outer);
-  const TILE = 1.5; // metres covered by one 2K tile of clay photo (the scan is 1.5 m wide)
+  const TILE = 2.4; // metres covered by one 2K tile of sand photo (the scan is 3 m wide; 2.4 m hides the repeat)
   // Outer ground: a huge textured plain (520 x 520 m) that runs past the fog limit, so the terrain melts into the
   // horizon haze and no rectangle edge is visible (the far scenery sits on it).
   addPlane(court, added, 520, 520, TILE * 1.5, -0.02, outer);
