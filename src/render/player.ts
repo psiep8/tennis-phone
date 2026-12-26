@@ -9,7 +9,8 @@ import { HOP_TIME, ease, type Mood } from './anim.ts';
 import { poseFor } from './poses.ts';
 import { createHuman } from './human.ts';
 import { createMocapDriver, loadStrokes } from './mocapPlayer.ts';
-import { createRunDriver, type RunDriver } from './mocapRun.ts';
+import { createRunDriver, RUN_MIN_SPEED, type RunDriver } from './mocapRun.ts';
+import { withLegs } from './mocapClips.ts';
 import { gripFor, type GripName } from './grip.ts';
 
 const MIX = 0.12; // cross-fade between the procedural pose and the mocap run (s)
@@ -136,7 +137,17 @@ export async function createPlayerView(scene: THREE.Scene, opts: PlayerViewOptio
       const idleGrip: GripName = inp.serveT >= 0 && inp.swingT < 0 ? 'continental' : gripFor(stroke, inp.shot);
       const clipGrip: GripName = m?.clip ? gripFor(m.clip as StrokeName, inp.shot) : idleGrip;
       if (m?.frame) {
-        human.applyFrame(m.frame, m.blend, { aim: m.aim, grip: clipGrip });
+        // Still moving while preparing or finishing the stroke: the legs keep running (never during the serve,
+        // and only planted around contact), otherwise the character slides over the court in a frozen stance.
+        let frame = m.frame;
+        const speed = Math.hypot(vx, vz);
+        if (run && inp.serveT < 0 && !inp.slide && speed >= RUN_MIN_SPEED) {
+          const r = run.update({ t: inp.t, forward: vx * opts.facing, right: vz * opts.facing });
+          const fromContact = inp.swingT < 0 ? Infinity : Math.abs(inp.swingT - PLAYER.swing.contactSweet);
+          const u = Math.min(1, (speed - RUN_MIN_SPEED) / 0.9) * Math.max(0, Math.min(1, (fromContact - 0.08) / 0.2));
+          if (r.moving) frame = withLegs(frame, r.frame, u);
+        }
+        human.applyFrame(frame, m.blend, { aim: m.aim, grip: clipGrip });
         runEnter = 0;
         runLeave = 0;
       } else {

@@ -60,3 +60,19 @@ export function withArms(moving: Frame, ready: Frame): Frame {
   }
   return out;
 }
+
+const LEG_JOINT = /^[lr](Hip|Knee|Ankle|Heel|Toe)/;
+
+/**
+ * Stroke on the upper body, run on the legs: a player who prepares a shot while still moving keeps stepping.
+ * u = 0 keeps the stroke frame, u = 1 takes hips and legs from the run frame and carries the upper body with them.
+ */
+export function withLegs(stroke: Frame, run: Frame, u: number): Frame {
+  if (u <= 0 || !stroke.hips || !run.hips) return stroke;
+  const shift = [0, 1, 2].map((i) => run.hips[i] - stroke.hips[i]);
+  const moved: Frame = {};
+  for (const [j, p] of Object.entries(stroke)) {
+    moved[j] = LEG_JOINT.test(j) ? (run[j] ?? p) : [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]];
+  }
+  return mixFrames(stroke, moved, Math.min(u, 1));
+}

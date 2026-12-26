@@ -49,7 +49,7 @@ import { createHud, feedbackForMatchEvent, scoreboardNames, scoreTexts, tvUiHidd
 import { createPairing } from './ui/pairing.ts';
 import { createMenuView } from './ui/menuView.ts';
 import { createCreatorView } from './ui/creatorView.ts';
-import { hasSavedCharacter, loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
+import { loadCharacter, saveCharacter, RACKET_COLORS, modelOf } from './character/character.ts';
 import { choicesFromQuery, menuUrl, MENU_KEY_BY_CODE, type MenuChoices, type MenuCommand } from './ui/menu.ts';
 import { createLink, type LinkSwing } from './net/link.ts';
 import { nowMs } from './net/clock.ts';
@@ -138,17 +138,18 @@ const backhandHands = query.get('rovescio') === '1' ? 1 : 2;
 // F10: the player's character is a real Grab3D model (saved by the creator in localStorage); the opponent keeps opponent.glb.
 const profile = loadCharacter();
 const playerModel = modelOf(profile);
-// R1 athlete: realistic adult made with MPFB2 (CC0, see assets/CREDITS.md) is the default player and opponent;
-// a character saved in the F10 creator keeps its Grab3D model.
-const ATHLETE_FILE = 'characters/athlete-m.glb'; // giocatore di serie (senza personaggio salvato in F10)
-const ATHLETE_OPP_FILE = 'characters/athlete-o.glb'; // avversario di serie
-const playerFile = hasSavedCharacter() ? playerModel.file : ATHLETE_FILE;
+// The MPFB athletes (characters/athlete-*.glb) deform badly with the mocap retargeter (arms behind the back,
+// skin through the clothes): until they are fixed the defaults are the Grab3D models, which pose correctly.
+// ?atleta=mpfb loads them again, to compare while fixing.
+const mpfb = query.get('atleta') === 'mpfb';
+const playerFile = mpfb ? 'characters/athlete-m.glb' : playerModel.file;
+const opponentFile = mpfb ? 'characters/athlete-o.glb' : 'opponent.glb';
 // Tappa 2: KTX2 asphalt photo base + state map on the cement floors, loading in parallel with the models.
 const floorDetailPromise = dressFloorDetail(court, base, stage.renderer, surface);
 const [ballView, playerView, aiView, , venueView, natureView] = await Promise.all([
   createBallView(stage.scene, `${base}models/balls/${ballModel}`, ballRadius),
   createPlayerView(stage.scene, { x: PLAYER.x, facing: 1, url: `${base}models/${playerFile}`, backhand: backhandHands, mocapUrl, gaitUrl, tint: playerModel.skin, ...racketFor(query.get('racchetta'), parseInt(RACKET_COLORS[profile.racket]!.slice(1), 16), PLAYER_RACKET_ID) }),
-  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/${ATHLETE_OPP_FILE}`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
+  createPlayerView(stage.scene, { x: AI_X, facing: -1, url: `${base}models/${opponentFile}`, backhand: backhandHands, mocapUrl, gaitUrl, ...racketFor(query.get('avversaria'), 0xf2c230, 'sf-rhcreations') }),
   dressCourt(court, base, chair.file, chair.tint, surface),
   stadiumOn ? dressVenue(court, base, surface) : Promise.resolve({ slots: [], crowdDim: undefined, flashes: undefined, fans: undefined, bench: undefined, board: undefined }),
   naturePromise,
