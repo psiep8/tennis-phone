@@ -269,14 +269,54 @@ export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
       g.fill();
     }
   } else {
-    // Raked clay: long thin brushing lines along the court (x), lighter and darker, spread over the whole field.
-    for (let i = 0; i < 340; i++) {
-      const z = (rnd() * 2 - 1) * (worldD / 2);
-      const y = py(z);
-      const x0 = rnd() * TEXTURE_W * 0.5;
-      const w = TEXTURE_W * (0.25 + rnd() * 0.75);
-      g.fillStyle = rnd() < 0.5 ? 'rgba(255,214,176,0.07)' : 'rgba(66,22,10,0.07)';
-      g.fillRect(x0, y, w, (0.5 + rnd() * 2.4) * (m / 44));
+    // Raked clay, Tappa 4 revision: hand-brushed passes, never ruler-straight. Wide soft drag-mat sweeps curve
+    // gently across the field; thin bristle strokes are shorter, broken, wavy and uneven in strength.
+    g.lineCap = 'round';
+    const wavy = (x0: number, z0: number, len: number, amp: number, freq: number, ph: number) => {
+      g.beginPath();
+      const steps = 14;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const x = x0 + len * t;
+        const z = z0 + amp * Math.sin(ph + t * freq) + 0.12 * amp * Math.sin(ph * 1.7 + t * freq * 2.6);
+        if (s === 0) g.moveTo(px(x), py(z));
+        else g.lineTo(px(x), py(z));
+      }
+      g.stroke();
+    };
+    for (let i = 0; i < 24; i++) {
+      const light = rnd() < 0.5;
+      g.strokeStyle = light
+        ? `rgba(255,214,176,${(0.022 + rnd() * 0.02).toFixed(3)})`
+        : `rgba(66,22,10,${(0.02 + rnd() * 0.018).toFixed(3)})`;
+      g.lineWidth = (0.3 + rnd() * 0.55) * m;
+      const z0 = (rnd() * 2 - 1) * (worldD / 2);
+      const x0 = -worldW / 2 - 1 + rnd() * 3;
+      wavy(x0, z0, worldW + 2 - rnd() * 5, (0.1 + rnd() * 0.32) * (rnd() < 0.5 ? 1 : -1), 1.4 + rnd() * 2.2, rnd() * 6.28);
+    }
+    for (let i = 0; i < 460; i++) {
+      const light = rnd() < 0.5;
+      g.strokeStyle = light
+        ? `rgba(255,214,176,${(0.03 + rnd() * 0.045).toFixed(3)})`
+        : `rgba(66,22,10,${(0.03 + rnd() * 0.045).toFixed(3)})`;
+      g.lineWidth = (0.018 + rnd() * 0.048) * m;
+      const z0 = (rnd() * 2 - 1) * (worldD / 2);
+      const x0 = (rnd() * 2 - 1) * (worldW / 2) - 1.5;
+      const amp = (0.04 + rnd() * 0.26) * (rnd() < 0.5 ? 1 : -1);
+      wavy(x0, z0, 1.2 + rnd() * 4.8, amp, 2 + rnd() * 3.4, rnd() * 6.28);
+      if (rnd() < 0.4) wavy(x0 + 0.1, z0 + (0.03 + rnd() * 0.05) * (rnd() < 0.5 ? 1 : -1), 1 + rnd() * 3.2, amp * 0.7, 1.7 + rnd() * 2.6, rnd() * 6.28);
+    }
+    // Turning arcs where the drag mat or broom was lifted and swung around.
+    for (let i = 0; i < 34; i++) {
+      const cx = (rnd() * 2 - 1) * (worldW / 2 - 2);
+      const cz = (rnd() < 0.5 ? -1 : 1) * (worldD / 2 - 0.2 - rnd() * 1.2);
+      const rad = (0.5 + rnd() * 1.3) * m;
+      const a0 = rnd() * Math.PI * 2;
+      g.strokeStyle = rnd() < 0.5 ? 'rgba(255,214,176,0.032)' : 'rgba(66,22,10,0.03)';
+      g.lineWidth = (0.04 + rnd() * 0.08) * m;
+      g.beginPath();
+      g.arc(px(cx), py(cz), rad, a0, a0 + 0.5 + rnd() * 1.1);
+      g.stroke();
     }
     // Scuffed, paler zones near both baselines where the clay is drier and thinner.
     for (const bx of [-half, half]) {
@@ -290,6 +330,80 @@ export function drawMarkings(surface: 'clay' | 'grass'): HTMLCanvasElement {
         grad.addColorStop(1, 'rgba(250,190,150,0)');
         g.fillStyle = grad;
         g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+    }
+    // Painted wear behind both baselines (Tappa 4 revision): the strip where players stand, brake and slide is
+    // paler and scraped, with darker trodden patches, curved shoe slides and cleat dents. Only behind the line.
+    for (const side of [-1, 1]) {
+      const bx = px(side * half);
+      // Irregular pale and trodden patches, densest within 1.2 m of the line.
+      for (let i = 0; i < 54; i++) {
+        const d = 0.12 + rnd() * rnd() * 3.2;
+        const z = (rnd() * 2 - 1) * (dw + 0.5);
+        const rx = (0.3 + rnd() * 0.8) * m;
+        const rz = (0.45 + rnd() * 1.4) * m;
+        const pale = rnd() < 0.7;
+        const a = pale ? 0.07 + rnd() * 0.11 : 0.05 + rnd() * 0.08;
+        g.save();
+        g.translate(bx + side * d * m, py(z));
+        g.rotate((rnd() - 0.5) * 0.8);
+        g.scale(1, rz / rx);
+        const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+        grad.addColorStop(0, pale ? `rgba(255,210,172,${a.toFixed(3)})` : `rgba(84,30,18,${a.toFixed(3)})`);
+        grad.addColorStop(1, pale ? 'rgba(255,210,172,0)' : 'rgba(84,30,18,0)');
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(0, 0, rx, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+      // Sliding smears: pairs of curved shoe tracks dragged back from the baseline, soft pale dusting under a
+      // worn groove with a light pushed-up ridge along one side.
+      for (let i = 0; i < 14; i++) {
+        const z0 = (rnd() * 2 - 1) * (dw - 0.3);
+        const dz = (0.7 + rnd() * 1.8) * (rnd() < 0.5 ? 1 : -1);
+        const d0 = 0.18 + rnd() * 0.8;
+        const d1 = d0 + 0.6 + rnd() * 1.6;
+        const bow = (rnd() - 0.5) * 0.9;
+        const w = (0.07 + rnd() * 0.06) * m;
+        const track = (pair: number, style: string, width: number, shift: number) => {
+          g.strokeStyle = style;
+          g.lineWidth = width;
+          g.beginPath();
+          for (let s = 0; s <= 8; s++) {
+            const t = s / 8;
+            const x = bx + side * ((d0 + (d1 - d0) * t) * m + shift);
+            const z = py(z0 + dz * t + bow * Math.sin(Math.PI * t) + pair * (0.11 + 0.04 * s / 8));
+            if (s === 0) g.moveTo(x, z);
+            else g.lineTo(x, z);
+          }
+          g.stroke();
+        };
+        // soft dusting first, then groove and ridge for each of the two shoes
+        for (const pair of [-1, 1]) track(pair, 'rgba(255,214,180,0.045)', w * 3.2, 0);
+        for (const pair of [-1, 1]) {
+          track(pair, `rgba(80,28,16,${(0.06 + rnd() * 0.05).toFixed(3)})`, w, 0);
+          track(pair, 'rgba(255,214,180,0.09)', w * 0.45, -side * w * 0.8);
+        }
+      }
+      // Cleat marks and footprints: small dark dents with a pale kicked-up rim, denser at the centre and corners.
+      for (let i = 0; i < 150; i++) {
+        const nearCentre = rnd() < 0.35;
+        const d = 0.08 + rnd() * rnd() * 3.1;
+        const z = nearCentre ? (rnd() * 2 - 1) * 1.6 : (rnd() * 2 - 1) * (dw + 0.3);
+        const cx = bx + side * d * m;
+        const cy = py(z);
+        const rx = (0.045 + rnd() * 0.075) * m;
+        const ry = rx * (0.45 + rnd() * 0.4);
+        const rot = rnd() * Math.PI;
+        g.fillStyle = `rgba(255,212,178,${(0.07 + rnd() * 0.07).toFixed(3)})`;
+        g.beginPath();
+        g.ellipse(cx - side * 0.02 * m, cy + 0.02 * m, rx * 1.25, ry * 1.25, rot, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = `rgba(70,24,14,${(0.09 + rnd() * 0.1).toFixed(3)})`;
+        g.beginPath();
+        g.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+        g.fill();
       }
     }
     // Grain speckles (crushed brick light and dark grains) over the whole field.

@@ -311,20 +311,42 @@ La terra non è più l'«Arena antica» da stadio: è un circolo in terra rossa 
 - **Schermate** (1280×720, qualità alta, Edge headless con `tools/shot.mjs`, nessun errore di pagina; giocatori Grab3D di serie, come da commit `d60e8a4`): `docs/screenshots/realismo/tappa4/dopo-clay-tv-alta.png` (regia TV alta), `dopo-clay-lontana.png`, `dopo-clay-vicina.png`; prima: `prima-clay-lontana.png`.
 - **Confronto con foto vere** (gioco a sinistra, foto vera a destra, 960 × 540 ciascuna): `confronto-pines-club.jpg` (vista Vicina contro la foto del circolo di Kolbnitz, Kmarka, CC BY-SA 3.0) e `confronto-pines-ombre.jpg` (regia TV alta contro i campi in terra del Franjo Punčec Tennis Club di Čakovec, Silverije, CC BY-SA 4.0 — ombre di conifere sulla terra e teloni verdi). Foto intere in `docs/screenshots/realismo/riferimenti/pines-club.jpg` e `pines-shadows.jpg`.
 - **Cosa si vede davvero**: il campo è circondato da un muretto chiaro con i cartelloni del circolo, teloni verdi, una casetta bassa coi coppi e pini veri; le ombre delle chiome cadono sulla terra e sugli angoli del campo; dietro il muretto ci sono poche persone vere in piedi, non una tribuna. La terra è sabbia rossa fine, meno ripetitiva di prima.
-- **Cosa sembra ancora finto rispetto alla foto vera**: la terra del gioco è più rosata e uniforme (la foto vera è rosso-arancio con chiazze, scuffiate e usura); le righe rastrellate sono ancora troppo dritte e regolari; i pini EZ-Tree sono conifere a punta, non pini marittimi a ombrello; la casetta ha una facciata sola e piatta (la vera ha veranda, finestre grandi, tettoia); il pubblico a bordo campo è fermo e uguale a quello degli altri stadi; manca l'usura dietro le righe di fondo.
-- **Misure**: non rifatte in questa sessione (niente fps né chiamate di disegno); `tests/diet.test.ts` passa (i due pini aggiungono 2,37 MB di GLB; il terreno terra scende di 0,56 MB; il cielo scende di 0,52 MB: `afternoon.hdr` 5,76 MB al posto di `sunset.hdr` 6,28 MB).
+- **Cosa sembra ancora finto rispetto alla foto vera**: la terra del gioco è più rosata e uniforme (la foto vera è rosso-arancio, con chiazze e scuffiate più marcate); l'usura dietro la riga di fondo ora c'è ma è dipinta e identica a ogni partita; i pini EZ-Tree sono conifere a punta, non pini marittimi a ombrello; la casetta ha una facciata sola e piatta (la vera ha veranda, finestre grandi, tettoia); il pubblico a bordo campo è fermo e uguale a quello degli altri stadi.
+- `tests/diet.test.ts` passa (i due pini aggiungono 2,37 MB di GLB; il terreno terra scende di 0,56 MB; il cielo scende di 0,52 MB: `afternoon.hdr` 5,76 MB al posto di `sunset.hdr` 6,28 MB).
 - `npm test`: **229 su 229** (nuovi `tests/pines.test.ts`, test unicità stadi in `tests/venue.test.ts`; aggiornati `venue`, `courtside`, `sky`). `npm run build`: pulito.
+
+### Revisione del 26/12: usura dietro le righe e rastrellature meno dritte
+
+- **Usura dipinta dietro le righe di fondo** (`src/render/court.ts`, ramo `clay` di `drawMarkings`): solo fuori dal campo, fino a ~3,3 m dietro ogni riga di fondo, una fascia di terra consumata con chiazze chiare asciutte e chiazze scure calpestate, scivolate con i due binari delle scarpe (solco scuro, cresta chiara e polvere attorno), tacchetti e impronte con bordo chiaro, più fitti al centro e agli angoli. La linea bianca resta sopra l'usura.
+- **Rastrellature** (`drawMarkings`, `clay`): via le 340 strisce rettilinee; ora 24 passate larghe e morbide del tappeto a strascico che curvano piano, 460 tratti sottili di spazzola corti, spezzati, ondulati e di forza diversa, 34 archi di virata. Tutto sopra il piano fotografico di sabbia rossa.
+- **Verifica a occhio**: nelle schermate rifatte `dopo-clay-tv-alta.png`, `dopo-clay-lontana.png` e `dopo-clay-vicina.png` si vedono le rastrellature ondulate su tutto il campo e, dietro la riga di fondo vicina, la fascia chiara consumata con le scivolate e le impronte. I confronti `confronto-pines-club.jpg` e `confronto-pines-ombre.jpg` sono stati ricostruiti con le schermate nuove. L'usura è dipinta nella texture: non cambia con la partita.
+
+### Misure (Tappa 4, 26/12: prima e dopo pini e casetta)
+
+Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`, ANGLE D3D11, GPU **Qualcomm Adreno X1-45**), finestra 1280×720, `pixelRatio` 1, `?avvio=1&qualita=alta&vista=lontana&superficie=clay`, pannello telefono chiuso, 2 serie da 120 fotogrammi `requestAnimationFrame`, 2 serie da 22 giri di `post.render()` + `gl.finish()`, con il nuovo `tools/measure.mjs`. «Prima» = commit `3b76f69` (base di sabbia rossa, prima di pini, casetta, muretto, spettatori e cielo del pomeriggio) in un worktree separato; «dopo» = codice di questa revisione. Le due pagine sono state misurate alternate (prima, dopo, prima, dopo) per avere la stessa macchina nello stesso momento; chiamate, triangoli, texture, geometrie e programmi vengono da un disegno diretto della scena (`renderer.info`), come nelle tabelle precedenti.
+
+| Stato | fps (4 serie) | Costo render CPU, ms (4 serie) | Chiamate | Triangoli | Texture | Geometrie | Programmi | Heap MB | Scaricato MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Prima (`3b76f69`) | 93,0 / 96,2 / 93,9 / 95,4 | 2,40 / 2,72 / 2,69 / 2,82 | 132 | 438.608 | 136 | 98 | 98 | 62–68 | 24,40 |
+| Dopo (Circolo dei Pini) | 91,3 / 91,4 / 91,6 / 90,4 | 1,39 / 2,90 / 1,21 / 2,69 | 118 | 938.733 | 125 | 79 | 103 | 54–59 | 26,44 |
+
+- **fps**: sempre sopra 60. Nella prova alternata il «dopo» è il 2–4% sotto il «prima» (90,4–91,6 contro 93,0–96,2 fps); in due prove precedenti della stessa mattina, con la macchina più scarica, «prima» stava al tetto dell'headless (120 fps) e «dopo» a 104–105 fps (−12%). L'fps dell'headless resta variabile da sessione a sessione (vedi nota della Tappa 1).
+- **Costo render CPU**: uguale dentro il rumore della misura (1,2–2,9 ms contro 2,4–2,8 ms); nessun costo CPU nuovo rilevante.
+- **Chiamate di disegno**: 132 → 118 (−14). Via gli spalti, il tetto e gli arredi della vecchia Arena antica; entrano muretto, cartelloni, casetta e 29 spettatori (geometrie unite o istanziate). I pini sono due `InstancedMesh` (tronchi e foglie) per tipo.
+- **Triangoli**: 438.608 → 938.733 (+500.125, +114%). Il grosso sono i 17 pini (19.392 triangoli l'uno): `renderer.info` conta anche il disegno nella mappa d'ombra, quindi ogni pino si disegna due volte (scena + ombra). I pini hanno `castShadow` acceso: è il prezzo delle ombre delle chiome sulla terra. Il resto viene da casetta e spettatori, meno la geometria degli spalti tolti. `renderer.info` non dice quanti triangoli il frustum scarta: è il conteggio di un disegno, non una misura di carico GPU.
+- **Texture**: 136 → 125 (−11); **geometrie**: 98 → 79 (−19); **programmi**: 98 → 103 (+5: foglie con `alphaTest`, tetto a coppi, intonaco chiaro).
+- **Heap**: 61–68 → 54–59 MB (meno geometrie di stadio).
+- **Scaricato**: 24,40 → 26,44 MB (+2,04 MB): +1,14 MB `pine-tree-a.glb`, +1,17 MB `pine-tree-b.glb`, `afternoon.hdr` 5,90 MB al posto di `sunset.hdr` 6,14 MB (−0,24 MB), via `mountains.glb` e `village.glb` (−0,03 MB), più i due moduli nuovi `pines.ts` e `tilehouse.ts`.
+- **Console**: nessun errore di pagina nelle misure e nelle schermate. Restano il `favicon.ico` 404 e l'avviso D3D `X3595` del pacchetto N8AO, già presenti dalla Tappa 1.
 
 ### File toccati in Tappa 4
 
-`src/render/venues/{clay,types}.ts`, `src/render/{bowlPlan,bowl,stands,pines,tilehouse,tarps,sky,venue,backdrop,nature}.ts`, `public/models/nature/{ground-clay,pine-tree-a,pine-tree-b}.glb`, `public/sky/{afternoon.hdr}`, `tests/{pines,venue,courtside,sky}.test.ts`, `tools/{build_ground.py,glb-webp.py,ez-export.mjs,shot.mjs}`, `package.json` (gltfpack), `assets/CREDITS.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/tappa4/**`, `docs/screenshots/realismo/riferimenti/pines-*.jpg`.
+`src/render/venues/{clay,types}.ts`, `src/render/{bowlPlan,bowl,stands,pines,tilehouse,tarps,sky,venue,backdrop,nature,court}.ts`, `public/models/nature/{ground-clay,pine-tree-a,pine-tree-b}.glb`, `public/sky/{afternoon.hdr}`, `tests/{pines,venue,courtside,sky}.test.ts`, `tools/{build_ground.py,glb-webp.py,ez-export.mjs,shot.mjs,measure.mjs}`, `package.json` (gltfpack), `assets/CREDITS.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/tappa4/**`, `docs/screenshots/realismo/riferimenti/pines-*.jpg`.
 
 ### Non fatto / prossimi passi
 
-1. Usura dipinta dietro le righe di fondo, stuoia, impronte (`court.ts` `drawMarkings`).
-2. Pini marittimi veri a ombrello (Poly Haven *Pine Tree 01* è 950 MB: serve Blender per ridurlo) al posto o accanto alle conifere EZ-Tree.
-3. Misure fps/chiamate dopo l'aggiunta di pini e casetta.
-4. Tappe successive: suoni veri, vento e condizioni, pubblico, altri circoli, versione leggera.
+1. Pini marittimi veri a ombrello (Poly Haven *Pine Tree 01* è 950 MB: serve Blender per ridurlo) al posto o accanto alle conifere EZ-Tree.
+2. Tappe successive: suoni veri, vento e condizioni, pubblico, altri circoli, versione leggera.
 
 ## Prossime tappe
 
