@@ -348,6 +348,12 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 1. Pini marittimi veri a ombrello (Poly Haven *Pine Tree 01* è 950 MB: serve Blender per ridurlo) al posto o accanto alle conifere EZ-Tree.
 2. Tappe successive: suoni veri, vento e condizioni, pubblico, altri circoli, versione leggera.
 
+## Riferimenti del proprietario e fonti asset (26/12)
+
+- **20 foto di riferimento** fornite dal proprietario, divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra`, `erba`, `indoor`, `hard`), con descrizioni e cosa prendere in `INDICE.md`. Sono solo riferimento interno: niente marchi né nomi di tornei copiati; il colore del campo indoor e hard resta quello attuale.
+- **Elenco fonti asset** per i quattro venue in `docs/REALISMO-ASSET.md`: per ogni elemento (superfici, vegetazione, spalti, tetti, luci, cielo) l'asset migliore trovato, URL, licenza (CC0 / CC BY 4.0 / MIT), qualità e peso; più le fonti da evitare e le lacune (pini marittimi, cipressi, palme, skyline con cielo rosso). Nessun asset nuovo è stato scaricato.
+- **In sospeso** (richiesta interrotta dal proprietario): ombre dei pini solo ai più vicini al campo, poi nuove misure della terra.
+
 ## Prossime tappe
 
 - Tappa 5 (suoni veri), poi vento e condizioni, pubblico, gli altri circoli, la versione leggera (`DOCUMENTO-REALTA.md` § 13).

@@ -289,6 +289,10 @@ Scaricate da Wikimedia Commons per i confronti in `docs/screenshots/realismo/tap
 | `docs/screenshots/realismo/riferimenti/pines-club.jpg` | Tennisplatz (circolo in terra rossa a Kolbnitz) | Kmarka | https://commons.wikimedia.org/wiki/File:Tennisplatz.JPG | **CC BY-SA 3.0** |
 | `docs/screenshots/realismo/riferimenti/pines-shadows.jpg` | Tereni teniskog kluba Franjo Punčec, Čakovec (campi in terra con ombre di conifere) | Silverije | https://commons.wikimedia.org/wiki/File:Tereni_teniskog_kluba_Franjo_Pun%C4%8Dec,_%C4%8Cakovec.JPG | **CC BY-SA 4.0** |
 
+## Foto di riferimento del proprietario (26/12/2026, solo documentazione interna)
+
+20 foto fornite dal proprietario in chat, divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra/` 6, `erba/` 7, `indoor/` 3, `hard/` 4; descrizioni in `INDICE.md` nella stessa cartella). **Non sono asset di gioco**: il gioco non le carica. Provenienza e licenza non dichiarate dal proprietario: restano solo riferimento interno e non vanno ridistribuite. Alcune mostrano marchi o nomi di tornei reali: non vanno copiati. Elenco delle fonti asset scelte per i venue: `docs/REALISMO-ASSET.md`.
+
 ## Foto di riferimento per la regia TV (Tappa 3, 25/12, solo documentazione)
 
 Scaricate da Wikimedia Commons per le immagini di confronto in `docs/screenshots/realismo/tappa3/confronto-tv-*.jpg` (fotogramma del gioco a sinistra, foto vera a destra) e in `docs/screenshots/realismo/riferimenti/tv-*.jpg`. Il gioco non le carica: servono solo come riferimento visivo per le inquadrature delle telecamere TV (alta dietro il fondo, bassa a 1 m vicino alla rete, bassa vicino al giocatore). Foto ridimensionate a 1280 px (e ritagliate a 960 × 540 nel confronto); le parti foto restano con la licenza indicata.
