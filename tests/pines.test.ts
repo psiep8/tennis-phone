@@ -33,13 +33,14 @@ test('Circolo dei Pini pines: two CC0 trees made with EZ-Tree, meshopt-compresse
 
 test('Circolo dei Pini pines: all stand outside the low wall, spread round the court, mixed kinds', () => {
   // Read the spot list through the module text (the module imports three, fine in node) by a light parse:
-  // every spot line is `{ kind: 'a'|'b', x: .., z: .., h: .., yaw: .. }`.
+  // every spot line is `{ kind: 'a'|'b', x: .., z: .., h: .., yaw: .. }` or the same with `, shadow: true`.
   const src = readFileSync('src/render/pines.ts', 'utf8');
-  const spots = [...src.matchAll(/\{ kind: '(a|b)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+) \}/g)].map((m) => ({
+  const spots = [...src.matchAll(/\{ kind: '(a|b)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+)(?:, shadow: true)? \}/g)].map((m) => ({
     kind: m[1]!,
     x: Number(m[2]),
     z: Number(m[3]),
     h: Number(m[4]),
+    shadow: m[0].includes('shadow: true'),
   }));
   assert.ok(spots.length >= 12 && spots.length <= 24, `${spots.length} pines round the club`);
   const wall = INNERS.club;
@@ -57,4 +58,31 @@ test('Circolo dei Pini pines: all stand outside the low wall, spread round the c
   // Pines along both long sides, so every camera view has trees on both sides.
   assert.ok(spots.filter((s) => s.z > wall.z + 2).length >= 4, 'left side belt');
   assert.ok(spots.filter((s) => s.z < -wall.z - 2).length >= 4, 'right side belt');
+});
+
+test('Circolo dei Pini pines: only the near pines cast shadows, far pines are scenery', () => {
+  const src = readFileSync('src/render/pines.ts', 'utf8');
+  const spots = [...src.matchAll(/\{ kind: '(a|b)', x: (-?[\d.]+), z: (-?[\d.]+), h: ([\d.]+), yaw: ([-\d.]+)(?:, shadow: true)? \}/g)].map((m) => ({
+    kind: m[1]!,
+    x: Number(m[2]),
+    z: Number(m[3]),
+    shadow: m[0].includes('shadow: true'),
+  }));
+  const wall = INNERS.club;
+  const casting = spots.filter((s) => s.shadow);
+  assert.ok(casting.length >= 4 && casting.length <= 8, `${casting.length} shadow-casting pines (only the near ones)`);
+  assert.ok(casting.length < spots.length - casting.length, 'most pines do not cast a shadow');
+  // The two hero pines on the far corners cast their crown shadows on the clay.
+  for (const s of spots.filter((s) => s.x > wall.x + 2 && s.x < wall.x + 6 && Math.abs(s.z) > 6)) {
+    assert.ok(s.shadow, `hero pine at ${s.x}, ${s.z} casts a shadow`);
+  }
+  // At least four casters on the left long side (+z), the side the afternoon sun shines from.
+  assert.ok(spots.filter((s) => s.shadow && s.z > wall.z + 2).length >= 4, 'near belt on the +z side casts shadows');
+  // Right-side belt, far house pines and near-camera corner pines stay without shadow.
+  assert.ok(spots.filter((s) => s.z < -wall.z - 2).every((s) => !s.shadow), 'right-side belt does not cast');
+  assert.ok(spots.filter((s) => s.x > wall.x + 8).every((s) => !s.shadow), 'pines behind the house do not cast');
+  assert.ok(spots.filter((s) => s.x < -20).every((s) => !s.shadow), 'pines beside the near camera do not cast');
+  // Casters and far pines are separate InstancedMeshes, so the shadow pass skips the far ones.
+  assert.ok(src.includes("${cast ? 'cast' : 'far'}"), 'separate instanced meshes for casters and far pines');
+  assert.ok(/im\.castShadow = cast;/.test(src), 'castShadow follows the spot group');
 });

@@ -105,7 +105,7 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 
 ## Ordine di lavoro consigliato
 
-1. **Pini del Circolo dei Pini**: ombre solo ai pini più vicini al campo (misure e correzione già chieste, in sospeso) prima di aggiungere vegetazione nuova.
+1. **Pini del Circolo dei Pini** — **fatto (26/12)**: l'ombra è accesa solo ai 6 pini più vicini al campo (`src/render/pines.ts`), misure rifatte nella Tappa 4 di `docs/REALISMO-TAPPE.md`.
 2. **Terra**: pini marittimi, cipressi, palme e oleandri (foto 01–02); terra arancio-rossa (foto 03–04); righe consumate e polvere al rimbalzo (foto 05–06); spalti verdi pieni attorno al campo.
 3. **Erba**: prato corto con strisce, edere, cielo con cumuli, sedie verdi.
 4. **Indoor e hard**: tralicci, luci, HDRI e skyline; senza toccare il colore dei campi.
