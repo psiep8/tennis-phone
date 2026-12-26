@@ -2,11 +2,11 @@
 
 Foto di riferimento fornite dal proprietario in chat, divise per tipo di campo. **Solo riferimento interno**: la provenienza non è dichiarata; non sono asset di gioco e non vanno copiate (marchi, loghi, nomi di tornei o luoghi visibili in alcune foto restano fuori dal gioco). Elenco fonti asset: `docs/REALISMO-ASSET.md`.
 
-Ricevute 20 foto: terra 6 (il proprietario ne aveva annunciate 8: ne mancano 2), erba 7, indoor 3, hard 4.
+Ricevute 22 foto: terra 8 (le ultime due il 26/12), erba 7, indoor 3, hard 4.
 
 ## terra/ — terra rossa (Circolo dei Pini)
 
-Indicazione del proprietario: spalti come la foto 01, immersi nella vegetazione come la foto 02; le foto 03–06 mostrano la terra rossa che vuole nel gioco. Non cambiare i colori del campo.
+Indicazione del proprietario: spalti come la foto 01, immersi nella vegetazione come la foto 02; le foto 03–08 mostrano la terra rossa che vuole nel gioco. Non cambiare i colori del campo.
 
 | File | Cosa mostra | Cosa prendere |
 | --- | --- | --- |
@@ -16,6 +16,8 @@ Indicazione del proprietario: spalti come la foto 01, immersi nella vegetazione 
 | `04-terra-impronta.jpg` | Impronta di suola nella terra rossa, dettaglio | Rilievo e forma delle impronte, colore |
 | `05-terra-rimbalzo-polvere.jpg` | Palla che rimbalza: nuvola di polvere, ombra netta, riga bianca, fondo sfocato | Polvere al rimbalzo, ombra, colore della terra |
 | `06-terra-righe-consumate.jpg` | Incrocio di righe bianche consumate, coperte di sabbia e screpolate | Usura delle righe, sabbia sopra la vernice |
+| `07-terra-riga-grana-arancio.jpg` | Macrofoto di una riga bianca consumata e screpolata su terra arancio-rossa granulosa, con zolle scure | Colore arancio-rosso pieno, grana grossa, vernice che si stacca |
+| `08-terra-incrocio-consumato.jpg` | Incrocio di due righe bianche molto consumate: sabbia sulla vernice, scaglie e screpolature, terra rosso-arancio viva | Usura delle righe agli incroci, sabbia sopra la vernice, colore della terra |
 
 ## erba/ — erba (Club del giardino)
 

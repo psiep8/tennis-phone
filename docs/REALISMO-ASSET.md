@@ -23,13 +23,13 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 - Persone 3D scannerizzate (`public/models/people/*.glb`), giocatori Grab3D, sedia arbitro, racchette, pallina.
 - Terra: sabbia rossa **Red Sand** (Poly Haven CC0, `ground-clay.glb`), pianta `club`, muretto, casetta, pini EZ-Tree.
 - Erba: prato Poly Haven "Leafy Grass" (`ground-lawn.glb`) e ciuffi da "Grass Medium 01" (`grass-tufts.glb`).
-- Cemento e indoor: asfalto KTX2 Poly Haven "Asphalt Floor", cemento ambientCG `Concrete034`, mattoni Poly Haven "Red Brick 03", lamiera Poly Haven "Corrugated Iron"; cielo `day.hdr` (Kloofendal 43d Clear), `dusk.hdr` (Festival Island Dusk), `night.hdr` (Qwantani Moonrise), `afternoon.hdr` (Qwantani Late Afternoon) — tutti Poly Haven CC0.
+- Cemento e indoor: asfalto KTX2 Poly Haven "Asphalt Floor", cemento ambientCG `Concrete034`, mattoni Poly Haven "Red Brick 03", lamiera Poly Haven "Corrugated Iron"; cielo `day.hdr` (Kloofendal 48d Partly Cloudy, cumuli), `dusk.hdr` (The Sky Is On Fire, tramonto caldo con velo arancio-rosso in cielo), `night.hdr` (Qwantani Moonrise), `afternoon.hdr` (Qwantani Late Afternoon, pomeriggio caldo) — tutti Poly Haven CC0 (26/12: sostituiti `day.hdr` e `dusk.hdr`).
 
 ---
 
-## 1. Terra rossa — Circolo dei Pini (riferimenti `terra/01–06`)
+## 1. Terra rossa — Circolo dei Pini (riferimenti `terra/01–08`)
 
-**Cosa chiedono le foto**: spalti verdi pieni come la foto 01, immersi in vegetazione mediterranea come la foto 02 (pini marittimi, cipressi, palme, oleandri, mare all'orizzonte); terra arancio-rossa granulosa con impronte (03–04), polvere al rimbalzo (05), righe consumate (06).
+**Cosa chiedono le foto**: spalti verdi pieni come la foto 01, immersi in vegetazione mediterranea come la foto 02 (pini marittimi, cipressi, palme, oleandri, mare all'orizzonte); terra arancio-rossa granulosa con impronte (03–04, 07–08), polvere al rimbalzo (05), righe consumate (06–08).
 
 | Cosa serve | Migliore scelta | Licenza | Qualità / peso | Note |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 | Alberi grandi | **EZ-Tree Oak Large / Ash Large** (https://github.com/dgreenheck/ez-tree); **Poly Haven "Jacaranda Tree"** (https://polyhaven.com/a/jacaranda_tree) | MIT / CC0 | Jacaranda 312k tris, 8K, da ridurre | Nessun faggio o platano verificato: Oak/Ash di EZ-Tree o Jacaranda ridotto |
 | Edere, siepi | **Sketchfab "Ivy pack"** (LOLIPOP) — https://sketchfab.com/3d-models/ivy-pack-12-variations-lowpoly-lods-0c80d67aa8fb4688bd1187518e4cc686; **"Hedge 01"** — https://sketchfab.com/3d-models/hedge-01-a4eff014b1a84d478d7297acf4eb6160; **ambientCG LeafSet029** — https://ambientcg.com/view?id=LeafSet029 | CC BY 4.0 / CC0 | Edere 5–7k tris con LOD, 2K; Hedge 49,2k tris | L'edera è il pezzo mancante per il padiglione della foto 02 |
 | Fioriere e piante | **Poly Haven "Planter Box 03"** (https://polyhaven.com/a/planter_box_03), **"Periwinkle Plant"** (https://polyhaven.com/a/periwinkle_plant), **"Potted Plant 01"** | CC0 | 13k–96k tris | Fioriere del circolo; i cesti appesi fotorealistici non sono stati verificati |
-| Cielo con cumuli | **Poly Haven "Kloofendal 48d Partly Cloudy Pure Sky"** — https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 | 16K; 4K EXR 75,6 MB | Sostituisce l'attuale `day.hdr` (Kloofendal 43d Clear, senza nuvole) |
+| Cielo con cumuli | **Poly Haven "Kloofendal 48d Partly Cloudy"** (versione con paesaggio) — https://polyhaven.com/a/kloofendal_48d_partly_cloudy | CC0 | 2K HDR 6,18 MB, **in uso in `day.hdr` dal 26/12** | **Fatto (26/12)**: sostituisce Kloofendal 43d Clear (senza nuvole) |
 | Sedie verdi, panchine | **Poly Haven "Plastic Monobloc Chair 01"** (https://polyhaven.com/a/plastic_monobloc_chair_01), **"Modular Street Seating"** (https://polyhaven.com/a/modular_street_seating) | CC0 | 3k / 25k tris | Sedia da tintare verde; già in uso una sedia arbitro |
 | Materiali verdi | **ambientCG PaintedWood009A/B**, **PaintedMetal005**; **Poly Haven "Green Rough Planks"**, **"Factory Wall"**, **"Painted Plaster Wall"**; **ambientCG Fabric066** (tela da tingere verde) | CC0 | 2K 25–34 MB | Legno e metallo verdi, teloni, intonaco |
 | Segnapunti, tosaerba | **Sketchfab "Scoreboard"** (CrunchCaptain) — https://sketchfab.com/3d-models/scoreboard-a69de1385cde43cda5de7b40b4451694; **"Lawn Mower Low Poly"** — https://sketchfab.com/3d-models/lawn-mower-low-poly-be7ab00cce174ef1b6045017493591c6 | CC BY 4.0 | 4,5k / 2,2k tris | Evitare modelli con marchi veri (es. tosaerba di marca) |
@@ -93,7 +93,7 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 | Cosa serve | Migliore scelta | Licenza | Qualità / peso | Note |
 | --- | --- | --- | --- | --- |
 | Cielo con skyline al crepuscolo | **Poly Haven "Joburg Central Sunset"** — https://polyhaven.com/a/sunset_jhbcentral | CC0 | 24K; 4K EXR 18,2 MB | Skyline + crepuscolo, ma rosa/freddo: non arancio-rosso. Colorare in motore o usare solo la silhouette |
-| Cielo caldo / notturno | **Poly Haven "Cedar Bridge Sunset 2"** (https://polyhaven.com/a/cedar_bridge_sunset_2), **"Shanghai Bund"** (https://polyhaven.com/a/shanghai_bund), **"Rooftop Night"** (https://polyhaven.com/a/rooftop_night), **"Festival Island Dusk"** (in uso, https://polyhaven.com/a/festival_island_dusk) | CC0 | 16K–24K; 4K EXR 18–28 MB | Nessun HDRI trovato con "skyline + cielo rosso fuoco": il rosso-arancio va fatto in codice (gradiente/grana) con silhouette sopra |
+| Cielo al tramonto | **Poly Haven "The Sky Is On Fire"** (https://polyhaven.com/a/the_sky_is_on_fire) — **in uso in `dusk.hdr` dal 26/12**; alternative provate e scartate perché troppo fredde o poco arancio: "Cedar Bridge Sunset 2", "Joburg Central Sunset", "Venice Sunset", "Shanghai Bund" | CC0 | 1K HDR 1,46 MB (sta nel tetto di 16 MB dei cieli insieme agli altri tre) | **Fatto (26/12)**: nessun HDRI ha "skyline + cielo rosso fuoco"; il rosso-arancio viene da un velo di colore in cielo (solo sfondo, non luce) e la luce resta ai faretti, così il blu del campo non cambia |
 | Archi e tetto | **Sketchfab "3D Space Frame Roof Structure"** (https://sketchfab.com/3d-models/3d-space-frame-roof-structure-af84fa5d377242138c23544f86658ab6), **"AH Roof Truss"** (https://sketchfab.com/3d-models/ah-roof-truss-7871cb9fb1bb4c2fba77e0d584ba88cb); **"ITALIAN STADIUM STEEL ROOF STRUCTURES"** (https://sketchfab.com/3d-models/italian-stadium-steel-roof-structures-f2b9bfc0f5f64f698990b2493ad901ce) | CC BY 4.0 | 103,6k / 5,1k tris (moduli); 534,9k tris (solo riferimento, troppo pesante) | Archi del tetto: si può partire da un modulo di traliccio e piegarlo in codice |
 | Fari | **Sketchfab "Stadium Light"** (thundermind) — https://sketchfab.com/3d-models/stadium-light-425625d154084a29a194dd2b0bb52fd5; **"Stadium Light (RealityCapture)"** (JFN) — https://sketchfab.com/3d-models/stadium-light-realitycapture-fe1d1254cbf449849b825e5553c06e17 | CC BY 4.0 | 67,5k / 69,2k tris | Banchi di luce emissivi + poche luci vere per non pesare |
 | Sedute, pubblico, suono | Come indoor: seggiolini Sketchfab 3,9k, persone già in progetto, Freesound CC0 | CC BY 4.0 / CC0 | — | — |
@@ -106,9 +106,10 @@ Regole (da `AGENTS.md` e `docs/REALISMO-PIANO.md`): solo CC0, CC BY, CC BY-SA, M
 ## Ordine di lavoro consigliato
 
 1. **Pini del Circolo dei Pini** — **fatto (26/12)**: l'ombra è accesa solo ai 6 pini più vicini al campo (`src/render/pines.ts`), misure rifatte nella Tappa 4 di `docs/REALISMO-TAPPE.md`.
-2. **Terra**: pini marittimi, cipressi, palme e oleandri (foto 01–02); terra arancio-rossa (foto 03–04); righe consumate e polvere al rimbalzo (foto 05–06); spalti verdi pieni attorno al campo.
-3. **Erba**: prato corto con strisce, edere, cielo con cumuli, sedie verdi.
-4. **Indoor e hard**: tralicci, luci, HDRI e skyline; senza toccare il colore dei campi.
+2. **Cielo e luce dei tre venue all'aperto** — **fatto (26/12)**: erba con cumuli (Kloofendal 48d Partly Cloudy), hard con tramonto arancio-rosso in cielo e colore del campo invariato, terra con pomeriggio caldo; misure e schermate nel diario `docs/REALISMO-TAPPE.md`.
+3. **Terra**: pini marittimi, cipressi, palme e oleandri (foto 01–02); terra arancio-rossa (foto 03–04, 07–08); righe consumate e polvere al rimbalzo (foto 05–06); spalti verdi pieni attorno al campo.
+4. **Erba**: prato corto con strisce, edere, sedie verdi (il cielo con cumuli è già fatto).
+5. **Indoor e hard**: tralicci, luci, HDRI e skyline; senza toccare il colore dei campi.
 
 ## Limiti di questa ricerca
 

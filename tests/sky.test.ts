@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { dirFromAzEl, SKIES, skyFor, toneMappingFor, type ToneName } from '../src/render/sky.ts';
+import { dirFromAzEl, SKIES, skyFor, toneMappingFor, veiledSky, veilAt, type ToneName } from '../src/render/sky.ts';
 import { boxUV, pbrFile, pbrMaterial, PBR_KINDS, PBR_MAPS, PBR_TILES, type PbrLibrary } from '../src/render/pbr.ts';
 
 const SURFACES = ['hard', 'clay', 'grass', 'indoor'] as const;
@@ -73,6 +73,63 @@ test('Tappa 1 light: tone mapping curve per venue and key light on the photo sun
   assert.equal(SKIES.hard.key.source, 'floodlights');
   assert.equal(SKIES.indoor.sun, null);
   assert.equal(SKIES.indoor.key.source, 'hall');
+});
+
+test('26/12 sky e luce: cumuli sull\'erba, tramonto arancio-rosso sul hard senza scaldare il campo, pomeriggio caldo sulla terra', () => {
+  assert.equal(SKIES.grass.source, 'kloofendal_48d_partly_cloudy', 'grass: partly cloudy photo with white cumulus');
+  assert.equal(SKIES.hard.source, 'the_sky_is_on_fire', 'hard: sunset photo');
+  assert.equal(SKIES.clay.source, 'qwantani_late_afternoon', 'clay: warm late afternoon photo');
+  // Hard: the orange-red sunset is a veil over the visible sky only; the light stays on the floodlights with low
+  // sky ambient, so the painted blue court keeps its rendered colour (measured R/B 0.545 after vs 0.543 before).
+  assert.equal(SKIES.hard.key.source, 'floodlights');
+  assert.ok(SKIES.hard.environment <= 0.25, 'hard: low warm sky ambient so the blue court does not shift warm');
+  assert.ok(SKIES.hard.veil, 'hard: orange-red sunset veil');
+  // Grass: high midday photo sun measured at 35.9 deg / 47.9 deg; the key light stays on it.
+  assert.ok(SKIES.grass.sun!.elevation > 45 && SKIES.grass.sun!.elevation < 50, 'grass: high midday sun (measured 47.9 deg)');
+  const gAz = SKIES.grass.sun!.azimuth - (SKIES.grass.rotation * 180) / Math.PI;
+  assert.ok(Math.abs(gAz - SKIES.grass.key.azimuth) < 0.2, 'grass: key azimuth on the new photo sun');
+  // Hard: the photo glow (azimuth 61.2 deg) turned +46.2 deg sits at world azimuth 15 deg, behind the far skyline.
+  assert.ok(SKIES.hard.veil && Math.abs(SKIES.hard.veil.azimuth - 15) < 0.5, 'hard: glow behind the far end');
+  assert.ok(Math.abs(61.2 - (SKIES.hard.rotation * 180) / Math.PI - 15) < 0.2, 'hard: photo glow aligned to the veil');
+  // Warm afternoon on the clay: golden haze, subtler than the hard sunset.
+  assert.ok(SKIES.clay.veil, 'clay: warm afternoon veil');
+  const aH = veilAt(SKIES.hard.veil!, SKIES.hard.veil!.azimuth, 2)[3];
+  const aC = veilAt(SKIES.clay.veil!, SKIES.clay.veil!.azimuth, 2)[3];
+  assert.ok(aH > 0.6 && aC > 0.1 && aC < 0.5, 'veil strengths: strong sunset on hard, soft golden haze on clay');
+});
+
+test('sky veil: glow sits around its azimuth, fades overhead and below the horizon, wraps around the circle', () => {
+  const v = SKIES.hard.veil!;
+  const glow = veilAt(v, v.azimuth, 2);
+  const opposite = veilAt(v, (v.azimuth + 180) % 360, 2);
+  const high = veilAt(v, v.azimuth, 75);
+  const below = veilAt(v, v.azimuth, -3);
+  assert.ok(glow[3] > opposite[3] + 0.3, 'glow strongest at its own azimuth');
+  assert.ok(glow[3] > high[3], 'stronger at the horizon than overhead');
+  assert.equal(below[3], 0, 'no tint below the horizon');
+  assert.ok(glow[0] > glow[1] && glow[1] > glow[2], 'sunset glow is orange-red (r > g > b)');
+  const near = veilAt({ ...v, azimuth: 0 }, 359, 2)[3];
+  const far = veilAt({ ...v, azimuth: 0 }, 181, 2)[3];
+  assert.ok(near > far, 'azimuth wraps around the circle');
+});
+
+test('baked sky veil: tints the background copy only near the glow, leaves the ground and the source light untouched', () => {
+  const w = 4;
+  const h = 2;
+  const src = new Float32Array(w * h * 4).fill(1);
+  const hdr = new THREE.DataTexture(src, w, h, THREE.RGBAFormat, THREE.FloatType);
+  hdr.flipY = true;
+  const bg = veiledSky(hdr, SKIES.hard);
+  assert.ok(bg, 'hard: veiled background created');
+  const out = (bg!.image.data as Float32Array);
+  // Row 0 is elevation +45 deg; columns sit at world azimuth -181.2, -91.2, -1.2 (near the 15 deg glow) and 88.8.
+  const nearGlow = 2 * 4;
+  const opposite = 0 * 4;
+  assert.ok(out[nearGlow + 2]! < out[opposite + 2]! - 0.05, 'near the glow the blue drops (warmer sunset sky)');
+  assert.ok(out[nearGlow]! > out[nearGlow + 1]! && out[nearGlow + 1]! > out[nearGlow + 2]!, 'glow colour is r > g > b');
+  for (let k = 0; k < 4; k++) assert.equal(out[w * 4 + k], 1, 'below the horizon the sky photo is unchanged');
+  assert.equal(src[2], 1, 'the environment light texture is not modified');
+  assert.equal(veiledSky(hdr, SKIES.grass), null, 'grass has no veil');
 });
 
 test('MD 3.5 materials: concrete, brick and metal maps exist as 1K WebP and stay light', () => {

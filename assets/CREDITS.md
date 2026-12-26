@@ -234,9 +234,9 @@ Tutti **CC0 1.0** (nessun obbligo di attribuzione, citati per cortesia). Cieli i
 
 | File in gioco | Cosa | Fonte | Licenza |
 | --- | --- | --- | --- |
-| `public/sky/dusk.hdr` (1K) | Cielo crepuscolare sul lungomare cittadino del Grande catino (HDRI con paesaggio) | **Poly Haven** — Festival Island Dusk, https://polyhaven.com/a/festival_island_dusk | CC0 1.0 |
-| `public/sky/afternoon.hdr` (2K) | Pomeriggio caldo su colline secche e lago del Circolo dei Pini (HDRI con paesaggio; Tappa 4, 26/12: sostituisce `sunset.hdr`, Belfast Sunset, tolto) | **Poly Haven** — Qwantani Late Afternoon, https://polyhaven.com/a/qwantani_late_afternoon | CC0 1.0 |
-| `public/sky/day.hdr` (2K) | Cielo sereno con sole alto su colline erbose del Club del giardino (HDRI con paesaggio) | **Poly Haven** — Kloofendal 43d Clear, https://polyhaven.com/a/kloofendal_43d_clear | CC0 1.0 |
+| `public/sky/dusk.hdr` (1K, 1,46 MB) | Tramonto caldo sul lungomare cittadino del Grande catino, con velo di colore arancio-rosso in cielo (HDRI con paesaggio; 26/12: sostituisce Festival Island Dusk, tolto) | **Poly Haven** — The Sky Is On Fire, https://polyhaven.com/a/the_sky_is_on_fire (Greg Zaal; sfondo Rico Cilliers) | CC0 1.0 |
+| `public/sky/afternoon.hdr` (2K, 5,76 MB) | Pomeriggio caldo su colline secche e lago del Circolo dei Pini, con velo dorato leggero in cielo (HDRI con paesaggio; Tappa 4, 26/12: sostituisce `sunset.hdr`, Belfast Sunset, tolto; 26/12 sera: luce e velo più caldi) | **Poly Haven** — Qwantani Late Afternoon, https://polyhaven.com/a/qwantani_late_afternoon | CC0 1.0 |
+| `public/sky/day.hdr` (2K, 6,18 MB) | Cielo di mezzogiorno con cumuli bianchi sopra colline erbose del Club del giardino (HDRI con paesaggio; 26/12: sostituisce Kloofendal 43d Clear, tolto) | **Poly Haven** — Kloofendal 48d Partly Cloudy, https://polyhaven.com/a/kloofendal_48d_partly_cloudy (Greg Zaal) | CC0 1.0 |
 | `public/sky/night.hdr` (1K) | Cielo notturno lunare del Palazzetto | **Poly Haven** — Qwantani Moonrise (Pure Sky), https://polyhaven.com/a/qwantani_moonrise_puresky | CC0 1.0 |
 | `public/textures/concrete-color.webp`, `-normal.webp`, `-rough.webp` | Cemento: gradoni, muri, panche di pietra, grembiule dei due cementi | **ambientCG** — Concrete034 (1K-JPG), https://ambientcg.com/view?id=Concrete034 | CC0 1.0 |
 | `public/textures/brick-color.webp`, `-normal.webp`, `-rough.webp` | Mattoni: muri e arcate dell'Arena antica | **Poly Haven** — Red Brick 03, https://polyhaven.com/a/red_brick_03 | CC0 1.0 |
@@ -291,7 +291,7 @@ Scaricate da Wikimedia Commons per i confronti in `docs/screenshots/realismo/tap
 
 ## Foto di riferimento del proprietario (26/12/2026, solo documentazione interna)
 
-20 foto fornite dal proprietario in chat, divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra/` 6, `erba/` 7, `indoor/` 3, `hard/` 4; descrizioni in `INDICE.md` nella stessa cartella). **Non sono asset di gioco**: il gioco non le carica. Provenienza e licenza non dichiarate dal proprietario: restano solo riferimento interno e non vanno ridistribuite. Alcune mostrano marchi o nomi di tornei reali: non vanno copiati. Elenco delle fonti asset scelte per i venue: `docs/REALISMO-ASSET.md`.
+22 foto fornite dal proprietario in chat, divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra/` 8, `erba/` 7, `indoor/` 3, `hard/` 4; descrizioni in `INDICE.md` nella stessa cartella). **Non sono asset di gioco**: il gioco non le carica. Provenienza e licenza non dichiarate dal proprietario: restano solo riferimento interno e non vanno ridistribuite. Alcune mostrano marchi o nomi di tornei reali: non vanno copiati. Elenco delle fonti asset scelte per i venue: `docs/REALISMO-ASSET.md`.
 
 ## Foto di riferimento per la regia TV (Tappa 3, 25/12, solo documentazione)
 

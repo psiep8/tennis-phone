@@ -358,11 +358,59 @@ Metodo: stesse condizioni delle Tappe 1–3 — Edge headless (`--headless=new`,
 1. Pini marittimi veri a ombrello (Poly Haven *Pine Tree 01* è 950 MB: serve Blender per ridurlo) al posto o accanto alle conifere EZ-Tree.
 2. Tappe successive: suoni veri, vento e condizioni, pubblico, altri circoli, versione leggera.
 
+## Cielo e luce dei venue all'aperto (26/12, punto 1)
+
+**Cosa è cambiato** (`src/render/sky.ts`, `public/sky/day.hdr`, `public/sky/dusk.hdr`; `afternoon.hdr` e `night.hdr` invariati). Cieli Poly Haven CC0 (vedi `assets/CREDITS.md`), totale 14,61 MB (6,18 + 5,76 + 1,46 + 1,21), sotto il tetto di 16 MB.
+
+| Venue | Cielo | Cosa si vede | Luce |
+| --- | --- | --- | --- |
+| Erba (Club del giardino) | `day.hdr` = *Kloofendal 48d Partly Cloudy* (2K, 6,18 MB) al posto di *Kloofendal 43d Clear* | cielo azzurro di mezzogiorno con cumuli bianchi | sole della foto a 35,9° di azimut e 47,9° di altezza; cielo ruotato −23,8° (sole a 59,7°); chiave 0xfff8e6 × 2,6; ambiente 0,46; esposizione 0,92; sfondo 0,58 |
+| Hard (Grande catino) | `dusk.hdr` = *The Sky Is On Fire* (1K, 1,46 MB) al posto di *Festival Island Dusk*, più velo arancio-rosso | tramonto arancio-rosso sopra lo skyline, con bagliore dietro il fondo (azimut 15°) | nessun sole nella foto (dopo il tramonto): luce dai faretti 0xf2f7ff × 3,3; ambiente 0,16; esposizione 1,0; sfondo 0,75; nebbia 0xa8523a |
+| Terra (Circolo dei Pini) | `afternoon.hdr` = *Qwantani Late Afternoon* (invariato), più velo dorato leggero | pomeriggio caldo, foschia dorata in cielo | sole della foto a 55° di azimut, chiave rialzata a 33° di altezza, 0xffd7a0 × 3,45; ambiente 0,48; esposizione 0,94; sfondo 0,66; nebbia 0xecd0a6 |
+
+**Velo di colore**: il rosso-arancio del hard e la foschia calda della terra vengono da `veilAt` in `src/render/sky.ts` (bagliore centrato su un azimut, più forte all'orizzonte, svanisce in alto e si annulla sotto l'orizzonte). `veiledSky` lo cuoce in una copia del cielo usata **solo come sfondo**; la luce d'ambiente resta la foto originale. Prima versione con una sfera trasparente davanti al cielo: sul hard costava ~10% di fps (97–99 contro 110–112) ed è stata buttata. Tre test nuovi in `tests/sky.test.ts` (allineamento del bagliore, forza dei veli, velo cotto che non tocca terra e luce).
+
+**Colore del campo hard intatto** (la richiesta): il velo non tocca la luce, i faretti restano bianchi e l'ambiente cielo è basso. Ritagli del campo in TV alta (1280×720, RGB 0–255):
+
+| Ritaglio (x, y, w, h) | Prima R/B · luminanza | Dopo R/B · luminanza |
+| --- | --- | --- |
+| A (300, 400, 180, 80) | 0,543 · 96,7 | 0,545 · 97,1 |
+| B (780, 400, 160, 80) | 0,541 · 95,8 | 0,542 · 96,2 |
+| C (500, 500, 260, 60) | 0,508 · 88,2 | 0,512 · 88,3 |
+
+**Cielo e campi misurati** (ritagli in POV e Vicina, RGB 0–255):
+
+| Venue e ritaglio | Prima R/B · luminanza | Dopo R/B · luminanza |
+| --- | --- | --- |
+| Hard POV cielo (400, 8, 520, 60) | 0,857 · 210,8 | 1,532 · 138,8 |
+| Erba POV cielo (480, 10, 300, 70) | 0,654 · 119,7 | 0,854 · 162,3 |
+| Terra POV cielo (330, 10, 200, 70) | 0,701 · 130,5 | 0,756 · 140,1 |
+| Erba Vicina campo (360, 420, 260, 80) | 1,154 · 129,3 | 1,153 · 135,5 |
+| Terra TV alta campo (420, 470, 300, 80) | 2,385 · 112,4 | 2,458 · 114,8 |
+
+**Misure** (`tools/measure.mjs`, qualità alta, vista Lontana, 127.0.0.1, 2 misure da 2 serie da 5 s per stato; prima = commit `df878ff`, dopo = Codice finale col velo cotto; Edge headless su questo PC, macchina in carico variabile):
+
+| Venue | Stato | fps (serie) | CPU ms (serie) | Chiamate | Triangoli | Texture | Geometrie | Programmi | Heap MB | Scaricati MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Terra | prima | 114,2 · 113,9 | 2,22 · 2,00 | 122 | 723 021 | 125 | 79 | 103 | 59,4 | 26,47 |
+| Terra | dopo | 113,8 · 114,9 | 1,99 · 2,11 | 122 | 723 021 | 126 | 79 | 103 | 77,6 | 26,46 |
+| Erba | prima | 120,1 · 119,9 | 1,97 · 2,09 | 133 | 430 163 | 140 | 95 | 96 | 62,4 | 24,90 |
+| Erba | dopo | 116,2 · 120,1 | 3,15 · 3,24 | 133 | 430 163 | 140 | 95 | 96 | 62,2 | 25,21 |
+| Hard | prima | 104,5 · 93,4 | 3,09 · 2,92 | 136 | 494 718 | 144 | 93 | 102 | 66,6 | 21,68 |
+| Hard | dopo | 98,6 · 98,2 | 3,08 · 3,41 | 136 | 494 718 | 145 | 93 | 102 | 67,0 | 21,61 |
+
+- Nessuna geometria o chiamata in più (chiesta la sfera, il velo è cotto nello sfondo): terra e hard hanno solo +1 texture (la copia del cielo velata, 4 MB in RAM/GPU) e prestazioni in linea col prima, dentro la variabilità della macchina (altre coppie: hard 119–120 prima contro 113–117 dopo a macchina scarica; erba e terra 102–115 in momenti di carico).
+- Peso scaricato: erba +0,31 MB (`day.hdr` 6,14 → 6,18 MB), hard −0,07 MB (`dusk.hdr` 1,58 → 1,46 MB), terra invariato. Nessun errore di pagina nelle 12 misure.
+- **Schermate** in `docs/screenshots/realismo/cielo/`: `erba-prima|dopo-vicina.png`, `erba-prima|dopo-pov.png`, `terra-prima|dopo-vicina.png`, `terra-prima|dopo-pov.png`, `hard-prima|dopo-pov.png`, `hard-prima|dopo-tv-alta.png`; confronti con le foto del proprietario `confronto-erba.jpg` (erba/01), `confronto-terra.jpg` (terra/01), `confronto-hard.jpg` (hard/03).
+- **Limiti**: in TV alta e Lontana gli spalti riempiono il bordo alto, quindi il cielo si vede solo in Vicina, POV e panoramica del replay. Non verificato su telefono vero né con GPU diverse da quella di questo PC; il colore del campo hard è misurato solo in TV alta (in POV la quota di campo è minore).
+- File toccati: `src/render/sky.ts`, `public/sky/{day,dusk}.hdr`, `tests/sky.test.ts`, `assets/CREDITS.md`, `docs/REALISMO-ASSET.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/cielo/**`, `docs/screenshots/realismo/riferimenti/proprietario-26-12/{INDICE.md,terra/07-*.jpg,terra/08-*.jpg}`.
+
 ## Riferimenti del proprietario e fonti asset (26/12)
 
-- **20 foto di riferimento** fornite dal proprietario, divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra`, `erba`, `indoor`, `hard`), con descrizioni e cosa prendere in `INDICE.md`. Sono solo riferimento interno: niente marchi né nomi di tornei copiati; il colore del campo indoor e hard resta quello attuale.
-- **Elenco fonti asset** per i quattro venue in `docs/REALISMO-ASSET.md`: per ogni elemento (superfici, vegetazione, spalti, tetti, luci, cielo) l'asset migliore trovato, URL, licenza (CC0 / CC BY 4.0 / MIT), qualità e peso; più le fonti da evitare e le lacune (pini marittimi, cipressi, palme, skyline con cielo rosso). Nessun asset nuovo è stato scaricato.
+- **22 foto di riferimento** fornite dal proprietario (le ultime due della terra il 26/12), divise per tipo di campo in `docs/screenshots/realismo/riferimenti/proprietario-26-12/` (`terra` 8, `erba` 7, `indoor` 3, `hard` 4), con descrizioni e cosa prendere in `INDICE.md`. Sono solo riferimento interno: niente marchi né nomi di tornei copiati; il colore del campo indoor e hard resta quello attuale.
+- **Elenco fonti asset** per i quattro venue in `docs/REALISMO-ASSET.md`: per ogni elemento (superfici, vegetazione, spalti, tetti, luci, cielo) l'asset migliore trovato, URL, licenza (CC0 / CC BY 4.0 / MIT), qualità e peso; più le fonti da evitare e le lacune (pini marittimi, cipressi, palme, skyline con cielo rosso). I due cieli nuovi sono Poly Haven CC0, citati in `assets/CREDITS.md`.
 - **Ombre dei pini** (26/12): fatta — proiettano l'ombra solo i 6 pini vicini al campo; misure rifatte nella tabella della Tappa 4 qui sopra.
+- **Cielo e luce dei venue all'aperto** (26/12): fatto — vedi la sezione qui sopra.
 
 ## Prossime tappe
 
