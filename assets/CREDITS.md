@@ -120,6 +120,7 @@ Tutti **CC0 1.0** (pubblico dominio), da https://polyhaven.com — gli unici ass
 | --- | --- | --- | --- | --- |
 | `public/models/nature/ground-clay.glb` | Red Sand (Tappa 4, 26/12: prima era Red Dirt Mud 01, Rob Tuytel) | Rohit Seervi — https://polyhaven.com/a/red_sand | CC0 1.0 | Sabbia rossa fine fotografata con impronte e tracce (scan 3 m), JPG 2K di Poly Haven ridotti a WebP (colore 2048, normali 1024, ARM 1024) e impacchettati in un piano 2 × 2 m da `tools/build_ground.py`. **In gioco (solo terra)**: ripetuto ogni 2,4 m su tutto il terreno: campo spazzato (tinta mattone), bordo e terreno esterno (più scuri), con mappe normal e rugosità; sopra, overlay trasparente con righe, strisce rastrellate e zone consumate, più 560 granelli 3D |
 | `public/models/nature/ground-lawn.glb` | Leafy Grass | Charlotte Baglioni — https://polyhaven.com/a/leafy_grass | CC0 1.0 | Prato vero fotografato con trifoglio e fili secchi (scan 2 m). **In gioco (solo erba)**: piano 2 × 2 m ripetuto ogni 2 m su campo (verde tagliato) e prato esterno (verde scuro), con mappe normal e rugosità; sopra, overlay con strisce di taglio, zone consumate alle basi e righe bianche |
+| `public/models/nature/pine-tree-a.glb`, `pine-tree-b.glb` | Pini del Circolo dei Pini (Tappa 4): preset «Pine Large» e «Pine Medium» generati con **EZ-Tree** (Daniel Greenheck, https://github.com/dgreenheck/ez-tree, licenza MIT), texture delle foglie del progetto EZ-Tree (MIT), corteccia da ambientCG Bark001–Bark015 (CC0, vedi `LICENSE.md` del progetto). Esportati in GLB con `tools/ez-export.mjs` (dal sito EZ-Tree in Edge headless), PNG 2K → WebP 1024 con `tools/glb-webp.py` (0,91 MB), geometria compressa con `gltfpack` (meshopt): 19.392 triangoli e 1,17 / 1,20 MB per albero. **In gioco (solo terra)**: 17 pini in `src/render/pines.ts`, `InstancedMesh` per tronchi e foglie, ombre vere sulla terra | EZ-Tree: Daniel Greenheck — https://github.com/dgreenheck/ez-tree | **MIT** (codice e texture delle foglie); corteccia **CC0 1.0** (ambientCG) |
 | `public/models/nature/grass-tufts.glb` | Grass Medium 01 (solo le texture) | Rob Tuytel (fotografia), Rico Cilliers (modello) — https://polyhaven.com/a/grass_medium_01 | CC0 1.0 | Atlante 1024 RGBA 2 × 2 ritagliato dall'atlante del ciuffo (4 ciuffi: 3 corti + 1 di fili lunghi), RGB riempito sotto il trasparente e schiarito per non annerire con i mipmap. **In gioco (solo erba)**: 4 mesh a croce (4 piani × 2 facce, 16 triangoli, normali verso l'alto), circa 15.000 istanze via `InstancedMesh`: ~8.300 ciuffi corti sul campo (diradati nelle zone consumate) + 1.600 lungo le righe, 4.200 sul bordo, 800 fili lunghi sul prato esterno |
 
 ### Tennis Arena (22/12, secondo blocco)
@@ -234,7 +235,7 @@ Tutti **CC0 1.0** (nessun obbligo di attribuzione, citati per cortesia). Cieli i
 | File in gioco | Cosa | Fonte | Licenza |
 | --- | --- | --- | --- |
 | `public/sky/dusk.hdr` (1K) | Cielo crepuscolare sul lungomare cittadino del Grande catino (HDRI con paesaggio) | **Poly Haven** — Festival Island Dusk, https://polyhaven.com/a/festival_island_dusk | CC0 1.0 |
-| `public/sky/sunset.hdr` (2K) | Tramonto su colline e prato dell'Arena antica (HDRI con paesaggio) | **Poly Haven** — Belfast Sunset, https://polyhaven.com/a/belfast_sunset | CC0 1.0 |
+| `public/sky/afternoon.hdr` (2K) | Pomeriggio caldo su colline secche e lago del Circolo dei Pini (HDRI con paesaggio; Tappa 4, 26/12: sostituisce `sunset.hdr`, Belfast Sunset, tolto) | **Poly Haven** — Qwantani Late Afternoon, https://polyhaven.com/a/qwantani_late_afternoon | CC0 1.0 |
 | `public/sky/day.hdr` (2K) | Cielo sereno con sole alto su colline erbose del Club del giardino (HDRI con paesaggio) | **Poly Haven** — Kloofendal 43d Clear, https://polyhaven.com/a/kloofendal_43d_clear | CC0 1.0 |
 | `public/sky/night.hdr` (1K) | Cielo notturno lunare del Palazzetto | **Poly Haven** — Qwantani Moonrise (Pure Sky), https://polyhaven.com/a/qwantani_moonrise_puresky | CC0 1.0 |
 | `public/textures/concrete-color.webp`, `-normal.webp`, `-rough.webp` | Cemento: gradoni, muri, panche di pietra, grembiule dei due cementi | **ambientCG** — Concrete034 (1K-JPG), https://ambientcg.com/view?id=Concrete034 | CC0 1.0 |
@@ -278,6 +279,15 @@ Creato con **Blender 4.5.9 LTS** (portable, in `C:\Users\peppa\tools`, non inclu
 | --- | --- | --- | --- |
 | `public/models/characters/athlete-m.glb` | Giocatore: uomo adulto atleta — mesh base MakeHuman, pelle `young_caucasian_male`, occhi `low-poly`, sopracciglia `eyebrow001`, ciglia `eyelashes01`, capelli `short02` ([MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)), t-shirt `elvs_crude_t-shirt_male` (shirts01), pantaloncini da `cortu_cargo_pants` tagliati a metà coscia (pants01), scarpe `shoes01` (shoes01). Colori del completo (bianco/blu) dati da noi nel materiale, non dal pacchetto. Mani native del modello | MakeHuman Community e autori dei pacchetti — https://static.makehumancommunity.org/assets/assetpacks/ | CC0 1.0 |
 | `public/models/characters/athlete-o.glb` | Avversario: corporatura più asciutta e bassa, sopracciglia `eyebrow002`, capelli `short03`, scarpe `shoes02`, stesso kit (t-shirt blu, pantaloncini bianchi). Tutti i pezzi dai pacchetti CC0 sopra | MakeHuman Community e autori dei pacchetti | CC0 1.0 |
+
+## Foto di riferimento per il Circolo dei Pini (Tappa 4, 26/12, solo documentazione)
+
+Scaricate da Wikimedia Commons per i confronti in `docs/screenshots/realismo/tappa4/confronto-pines-*.jpg` (gioco a sinistra, foto vera a destra) e in `docs/screenshots/realismo/riferimenti/pines-*.jpg`. Il gioco non le carica. Foto ridimensionate a 1280 px (e ritagliate a 960 × 540 nel confronto); le parti foto restano con la licenza indicata.
+
+| File | Didascalia originale | Autore | URL | Licenza |
+| --- | --- | --- | --- | --- |
+| `docs/screenshots/realismo/riferimenti/pines-club.jpg` | Tennisplatz (circolo in terra rossa a Kolbnitz) | Kmarka | https://commons.wikimedia.org/wiki/File:Tennisplatz.JPG | **CC BY-SA 3.0** |
+| `docs/screenshots/realismo/riferimenti/pines-shadows.jpg` | Tereni teniskog kluba Franjo Punčec, Čakovec (campi in terra con ombre di conifere) | Silverije | https://commons.wikimedia.org/wiki/File:Tereni_teniskog_kluba_Franjo_Pun%C4%8Dec,_%C4%8Cakovec.JPG | **CC BY-SA 4.0** |
 
 ## Foto di riferimento per la regia TV (Tappa 3, 25/12, solo documentazione)
 

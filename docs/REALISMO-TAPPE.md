@@ -288,23 +288,44 @@ Schermate intere 1280×720: `docs/screenshots/realismo/tappa3/dopo-{hard,clay,gr
 
 ---
 
-## Tappa 4 — Immagine (DOCUMENTO-REALTA, 26/12) — in corso
+## Tappa 4 — Immagine: il Circolo dei Pini (DOCUMENTO-REALTA § 1, § 2.1, § 9) (26/12)
 
-### Fatto: superficie della terra rossa (DOCUMENTO-REALTA § 2.1, strato «Base»)
+La terra non è più l'«Arena antica» da stadio: è un circolo in terra rossa come quelli veri. Una tappa, un confronto a occhio: qui sotto cosa è cambiato, le schermate e i limiti.
 
-- **Base fotografica nuova** (`public/models/nature/ground-clay.glb`, `tools/build_ground.py` nuovo): Poly Haven **Red Sand** di Rohit Seervi (CC0, https://polyhaven.com/a/red_sand), sabbia rossa fine con impronte e tracce. I JPG 2K (colore, normali, ARM) diventano WebP (2048 / 1024 / 1024) dentro un GLB di **0,44 MB** (prima 1,03 MB, Red Dirt Mud 01). Come si rifà: `python tools/build_ground.py <diff.jpg> <nor.jpg> <arm.jpg> <temp.glb>` poi `npx gltfpack -i <temp.glb> -o public/models/nature/ground-clay.glb -cc -kn` (compressione meshopt, obbligatoria per `tests/diet.test.ts`; `gltfpack` aggiunto come dipendenza di sviluppo).
-- **Tinture e passo** (`src/render/nature.ts`, `dressClay`): passo della piastrella da 1,5 a **2,4 m** (la scansione è larga 3 m; a 1,5 m si vedeva la ripetizione); moltiplicatori lineari nuovi: campo (1,55 / 0,92 / 0,86), bordo (1,25 / 0,78 / 0,74), terreno esterno (0,72 / 0,46 / 0,44).
-- **Schermate** (stessa camera, 1280×720, alta, Edge headless, `tools/shot.mjs` nuovo, aspetta che il caricamento sia finito): `docs/screenshots/realismo/tappa4/prima-clay-lontana.png`, `dopo-clay-lontana.png`, `dopo-clay-vicina.png`.
-- **Cosa si vede**: la terra è più fine e asciutta, con sfumature naturali e righe rastrellate più morbide; prima si leggeva il motivo a onde della scansione di fango. Restano troppo regolari e dritte le strisce rastrellate disegnate da codice.
-- **Ancora finto rispetto a un circolo vero**: tribune enormi da stadio e pubblico a cartoncini («Arena antica»); pini, cipressi e ombrelloni ancora disegnati da codice (`src/render/garden.ts`); nessun muretto, casetta coi coppi o recinzione da circolo; campo ancora troppo «pulito» (niente usura dietro le righe di fondo).
+### Cosa è cambiato
 
-### Prossimi passi della Tappa 4 (non fatti)
+- **Superficie** (`public/models/nature/ground-clay.glb`, `src/render/nature.ts`, `tools/build_ground.py` nuovo): Poly Haven **Red Sand** di Rohit Seervi (CC0, https://polyhaven.com/a/red_sand), sabbia rossa fine con impronte e tracce; JPG 2K → WebP (2048 / 1024 / 1024) in un GLB da **0,44 MB** (prima 1,03 MB, Red Dirt Mud 01), compresso con `npx gltfpack -cc -kn`. Piastrella ogni **2,4 m** (prima 1,5 m), tinte nuove: campo (1,55 / 0,92 / 0,86), bordo (1,25 / 0,78 / 0,74), esterno (0,72 / 0,46 / 0,44).
+- **Pianta nuova `club`** (`src/render/bowlPlan.ts`, `venues/types.ts`): rettangolo di 4 lati dritti, senza tribune. Stesso spazio attorno al campo di prima (`INNERS.club = INNERS.octagon = 21,6 × 11,9`), quindi campo, teloni, movimento giocatori e telecamere non cambiano. `loop('octagon')` resta nel codice ma nessuno stadio lo usa più.
+- **Muretto** (`src/render/bowl.ts`, ramo `plan === 'club'`): muro basso di 1,05 m in intonaco chiaro con copertina in pietra, tutto attorno al campo, con i cartelloni stampati del circolo («CIRCOLO DEI PINI», «TERRA ROSSA», «FAIR PLAY», «TENNIS CLUB»). Nessuna tribuna, nessuna seggiola.
+- **Spettatori a bordo campo**: 29 posti in piedi dietro il muretto (9 dietro il fondo lontano, 6 dietro la camera, 7+7 sui lati lunghi). In qualità alta sono 29 persone 3D scannerizzate vere (le stesse `public/models/people/*.glb` degli altri stadi), in bassa i cartoncini. Niente folla da stadio.
+- **Pini veri con ombre** (`src/render/pines.ts`, nuovo; `public/models/nature/pine-tree-a.glb` e `pine-tree-b.glb`, 1,17 e 1,20 MB, 19.392 triangoli ciascuno): due pini **CC0** generati con **EZ-Tree** (MIT, Daniel Greenheck — https://github.com/dgreenheck/ez-tree, preset «Pine Large» e «Pine Medium»), esportati dal sito con `tools/ez-export.mjs`, texture PNG 2K diventate WebP 1024 con `tools/glb-webp.py`, geometria compressa con `gltfpack`. 17 pini in tutto: due «eroi» dietro gli angoli del fondo lontano (ombre sui angoli del campo), tre dietro la casetta, cinque per lato lungo, due agli angoli vicini. Un `InstancedMesh` per parte (tronchi e cartoncini di foglie), `castShadow` acceso: le chiome fanno ombra vera sulla terra, con il bordo delle foglie ritagliato dall'`alphaTest`.
+- **Casetta coi coppi** (`src/render/tilehouse.ts`, nuovo): padiglione basso in intonaco crema (6,4 × 11 m, gronda 4,15 m, colmo 6,9 m) dietro il fondo lontano, tetto a due falde in **coppi** (texture dipinta a file di tegole con luce e ombra, 256 px, ripetuta ogni 0,9 m), timpani, comignolo, persiane verdi, porta, veranda sul lato campo con pilastri, trave e pensilina inclinata di coppi.
+- **Teloni verdi**: `TARPS.clay` ora è il verde circolo (0x1e4631, sheen 0x9fc0a2, pali 0x3b463d).
+- **Luce del pomeriggio** (`public/sky/afternoon.hdr`, `src/render/sky.ts`): Poly Haven **Qwantani Late Afternoon** (2K, 6,04 MB, CC0) al posto di Belfast Sunset; sole misurato nella foto a azimut 36,1°, elevazione 19,25°; cielo ruotato di −18,9° (sole a 55°), luce chiave a 55° / 33° con colore caldo 0xffe0b4, intensità 3,3, esposizione 0,92. Nebbia 0xe6c9a2. `SkySpec.shadow` nuovo: per la terra la telecamera d'ombra passa da 36 × 28 m a **40 × 62 m** (`halfW 20, halfH 31`), così entrano le chiome dei pini oltre il muretto; negli altri stadi resta quella di prima (`src/render/venue.ts`).
+- **Sfondo terra** (`src/render/backdrop.ts`): via le montagne a punta e il villaggio; restano colline basse lontane e due filari di alberi verdi dietro i pini (colori del pomeriggio).
+- **Arredi da circolo**: panche di legno (via la panca di pietra dell'Arena antica), seggiola arbitro verde con tinta calda 0xffe9d2, ombrelloni color crema.
+- **Ogni stadio resta unico** (`tests/venue.test.ts`, nuovo test): nomi, piante, insiemi di elementi caratteristici, muri, forma delle tribune, kit da campo, colori del pubblico e orbite del replay sono tutti diversi fra i quattro stadi; terra ed erba non condividono nessun elemento caratteristico.
 
-1. **Pini veri** (marittimi): Poly Haven *Pine Tree 01* (CC0, https://polyhaven.com/a/pine_tree_01) è 950 MB in GLB grezzo: va aperto in Blender 4.5, semplificato a 25–40 mila triangoli e esportato meshopt; in gioco un `InstancedMesh` per specie, ombra compresa.
-2. **Circolo dei Pini al posto dell'Arena antica**: muretto basso, casetta col tetto in coppi, teloni verdi, 10–30 spettatori 3D a bordo campo (via le tribune piene) — richiede una nuova pianta in `bowlPlan.ts` e un `VenueSpec` nuovo.
-3. **Usura dipinta** dietro le righe di fondo, stuoia, impronte (`court.ts` `drawMarkings`).
-4. Confronto con una foto vera di un circolo in terra rossa (`docs/screenshots/realismo/riferimenti/`).
+### Verifiche
+
+- **Schermate** (1280×720, qualità alta, Edge headless con `tools/shot.mjs`, nessun errore di pagina; giocatori Grab3D di serie, come da commit `d60e8a4`): `docs/screenshots/realismo/tappa4/dopo-clay-tv-alta.png` (regia TV alta), `dopo-clay-lontana.png`, `dopo-clay-vicina.png`; prima: `prima-clay-lontana.png`.
+- **Confronto con foto vere** (gioco a sinistra, foto vera a destra, 960 × 540 ciascuna): `confronto-pines-club.jpg` (vista Vicina contro la foto del circolo di Kolbnitz, Kmarka, CC BY-SA 3.0) e `confronto-pines-ombre.jpg` (regia TV alta contro i campi in terra del Franjo Punčec Tennis Club di Čakovec, Silverije, CC BY-SA 4.0 — ombre di conifere sulla terra e teloni verdi). Foto intere in `docs/screenshots/realismo/riferimenti/pines-club.jpg` e `pines-shadows.jpg`.
+- **Cosa si vede davvero**: il campo è circondato da un muretto chiaro con i cartelloni del circolo, teloni verdi, una casetta bassa coi coppi e pini veri; le ombre delle chiome cadono sulla terra e sugli angoli del campo; dietro il muretto ci sono poche persone vere in piedi, non una tribuna. La terra è sabbia rossa fine, meno ripetitiva di prima.
+- **Cosa sembra ancora finto rispetto alla foto vera**: la terra del gioco è più rosata e uniforme (la foto vera è rosso-arancio con chiazze, scuffiate e usura); le righe rastrellate sono ancora troppo dritte e regolari; i pini EZ-Tree sono conifere a punta, non pini marittimi a ombrello; la casetta ha una facciata sola e piatta (la vera ha veranda, finestre grandi, tettoia); il pubblico a bordo campo è fermo e uguale a quello degli altri stadi; manca l'usura dietro le righe di fondo.
+- **Misure**: non rifatte in questa sessione (niente fps né chiamate di disegno); `tests/diet.test.ts` passa (i due pini aggiungono 2,37 MB di GLB; il terreno terra scende di 0,56 MB; il cielo scende di 0,52 MB: `afternoon.hdr` 5,76 MB al posto di `sunset.hdr` 6,28 MB).
+- `npm test`: **229 su 229** (nuovi `tests/pines.test.ts`, test unicità stadi in `tests/venue.test.ts`; aggiornati `venue`, `courtside`, `sky`). `npm run build`: pulito.
+
+### File toccati in Tappa 4
+
+`src/render/venues/{clay,types}.ts`, `src/render/{bowlPlan,bowl,stands,pines,tilehouse,tarps,sky,venue,backdrop,nature}.ts`, `public/models/nature/{ground-clay,pine-tree-a,pine-tree-b}.glb`, `public/sky/{afternoon.hdr}`, `tests/{pines,venue,courtside,sky}.test.ts`, `tools/{build_ground.py,glb-webp.py,ez-export.mjs,shot.mjs}`, `package.json` (gltfpack), `assets/CREDITS.md`, `docs/REALISMO-TAPPE.md`, `docs/screenshots/realismo/tappa4/**`, `docs/screenshots/realismo/riferimenti/pines-*.jpg`.
+
+### Non fatto / prossimi passi
+
+1. Usura dipinta dietro le righe di fondo, stuoia, impronte (`court.ts` `drawMarkings`).
+2. Pini marittimi veri a ombrello (Poly Haven *Pine Tree 01* è 950 MB: serve Blender per ridurlo) al posto o accanto alle conifere EZ-Tree.
+3. Misure fps/chiamate dopo l'aggiunta di pini e casetta.
+4. Tappe successive: suoni veri, vento e condizioni, pubblico, altri circoli, versione leggera.
 
 ## Prossime tappe
 
-- Resto della **Tappa 4 — Immagine** (sopra), poi Tappa 5 (umani: qui servono il budget GLB per stadio e Blender 4.2+ per MPFB2), Tappa 6, Tappa 7.
+- Tappa 5 (suoni veri), poi vento e condizioni, pubblico, gli altri circoli, la versione leggera (`DOCUMENTO-REALTA.md` § 13).
