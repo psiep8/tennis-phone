@@ -12,8 +12,8 @@
 // World azimuth is measured from +x toward +z (the far camera at -x sees +x in the centre and +z on the right).
 // Rotating the sky by an angle about +y moves the sun azimuth in the world by minus that angle:
 //   grass:  day.hdr rotated -23.8 deg  -> sun at azimuth 60.0 deg, elevation 42.9 deg; key = the photo sun.
-//   clay:   sunset.hdr rotated +14.8 deg -> glow at azimuth 22.0 deg; key azimuth = photo sun azimuth, elevation
-//           raised to 22 deg: the photo sun is already setting on the horizon and would leave the court in shade.
+//   clay:   afternoon.hdr rotated -18.9 deg -> sun at azimuth 55.0 deg; key azimuth = photo sun azimuth, elevation
+//           raised from 19.25 to 33 deg (warm afternoon light, long shadows from the pines on the clay).
 //   hard:   dusk.hdr rotated +27.4 deg -> glow at azimuth 15.0 deg; the key light is the floodlights of the venue.
 //   indoor: night.hdr unrotated; the key light is the single overhead hall light (closed hall, no visible sun).
 import * as THREE from 'three';
@@ -36,6 +36,9 @@ export type SkySpec = {
   fogNear: number;
   fogFar: number;
   sun: { azimuth: number; elevation: number } | null; // photo sun in degrees, in the image before rotation (null: no sun)
+  // Half extents (m) of the shadow camera in light space; wider for the clay club so the pines outside the wall
+  // cast their shadows on the court (default 18 x 14, scene.ts).
+  shadow?: { halfW: number; halfH: number };
   key: {
     source: KeySource; // 'sun': the photo sun; 'floodlights' / 'hall': the venue's own lamps
     azimuth: number; // world degrees, from +x toward +z
@@ -75,13 +78,17 @@ export const SKIES: Record<SurfaceName, SkySpec> = {
     sun: null,
     key: { source: 'floodlights', azimuth: 50.2, elevation: 59.0, color: 0xffedd0, intensity: 2.6, distance: 60 },
   },
-  // Arena antica: sunset over dry hills and grass (landscape HDRI, 2K).
+  // Circolo dei Pini: warm late afternoon over dry hills and a lake (landscape HDRI, 2K, Qwantani Late Afternoon).
+  // Photo sun measured at azimuth 36.1 deg, elevation 19.25 deg; the sky is turned -18.9 deg so the sun sits at
+  // world azimuth 55 deg. The key light keeps that azimuth and lifts the sun to 33 deg: the photo sun is already
+  // low over the hills and would leave half the clay in the shade of the pines and the wall.
   clay: {
-    file: 'sunset.hdr', source: 'belfast_sunset', rotation: 14.8 * D2R,
-    background: 0.7, environment: 0.42, exposure: 0.95, toneMapping: 'aces',
-    fog: 0xe0a67e, fogNear: 60, fogFar: 210,
-    sun: { azimuth: 36.8, elevation: 2.6 },
-    key: { source: 'sun', azimuth: 22.0, elevation: 22.0, color: 0xffb377, intensity: 3.2, distance: 60 },
+    file: 'afternoon.hdr', source: 'qwantani_late_afternoon', rotation: -18.9 * D2R,
+    background: 0.62, environment: 0.46, exposure: 0.92, toneMapping: 'aces',
+    fog: 0xe6c9a2, fogNear: 60, fogFar: 220,
+    sun: { azimuth: 36.1, elevation: 19.25 },
+    shadow: { halfW: 20, halfH: 31 },
+    key: { source: 'sun', azimuth: 55.0, elevation: 33.0, color: 0xffe0b4, intensity: 3.3, distance: 60 },
   },
   // Club del giardino: clear midday over grassy rocky hills (landscape HDRI, 2K), sun high on the right.
   grass: {

@@ -12,6 +12,8 @@ import { addBigScreen } from './screen.ts';
 import { addArcade } from './arcade.ts';
 import { addGarden, addUmbrellas } from './garden.ts';
 import { addClubhouse, addHedges } from './club.ts';
+import { addPines } from './pines.ts';
+import { addTileHouse } from './tilehouse.ts';
 import { addFlipBoard } from './flipboard.ts';
 import { addPalace } from './palace.ts';
 import { addCubeScreen, addLedRing, addTunnel } from './palaceGear.ts';
@@ -111,6 +113,9 @@ export async function dressVenue(court: THREE.Group, base: string, surface: Surf
   if (lm.includes('arcade')) addArcade(court, spec, bowl.outerOff, bowl.wallTop, pbr);
   if (lm.includes('trees')) addGarden(court, spec, arena);
   if (lm.includes('umbrellas')) addUmbrellas(court, spec, arena);
+  // Circolo dei Pini (terra): real pine trees round the low wall and a club house with a terracotta tile roof.
+  if (lm.includes('pines')) await addPines(court, base);
+  if (lm.includes('tilehouse')) addTileHouse(court);
   // Club del giardino (erba): club house with the clock tower, corner hedges, manual flip-board scoreboard.
   if (lm.includes('clubhouse')) addClubhouse(court);
   if (lm.includes('hedges')) addHedges(court);

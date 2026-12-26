@@ -1,38 +1,34 @@
-// Terra — "Arena antica": an octagonal amphitheatre cut low behind the cameras, one steep ring of stone
-// steps and stone benches, a brick arcade of round arches behind the tall sides, cypresses and stone pines,
-// striped umbrellas on the concourse deck. No roof, no plastic seats; printed ad boards. Warm sunset light.
+// Terra — "Circolo dei Pini": a real red-clay tennis club, not a stadium. No stands: a low cream plastered
+// wall with a pale stone cap round the court, green windscreen tarps inside it, printed club boards, real CC0
+// pine trees around the walls (with their shadows on the clay, pines.ts) and a low club house with a terracotta
+// tile roof behind the far wall (tilehouse.ts). A few spectators stand at courtside behind the wall. Warm late
+// afternoon sun, light breeze, dust.
 import type { VenueSpec } from './types.ts';
 
 export const CLAY: VenueSpec = {
-  name: 'Arena antica',
-  plan: 'octagon',
-  near: { rows: 8, tiers: 1, rise: 0.55, roof: 'none' }, // low side behind the cameras
-  far: { rows: 13, tiers: 1, rise: 0.55, roof: 'none' },
-  left: { rows: 13, tiers: 1, rise: 0.55, roof: 'none' },
-  right: { rows: 13, tiers: 1, rise: 0.55, roof: 'none' },
-  wall: { height: 0.95, material: '#8f4a34' }, // terracotta brick front wall
-  landmarks: ['arcade', 'trees', 'umbrellas'],
+  name: 'Circolo dei Pini',
+  plan: 'club', // low wall and a few courtside spectators, no stands (bowl.ts)
+  near: { rows: 0, tiers: 1, rise: 0.42, roof: 'none' },
+  far: { rows: 0, tiers: 1, rise: 0.42, roof: 'none' },
+  left: { rows: 0, tiers: 1, rise: 0.42, roof: 'none' },
+  right: { rows: 0, tiers: 1, rise: 0.42, roof: 'none' },
+  wall: { height: 1.05, material: '#e6d2b4' }, // low plastered club wall, warm cream in the afternoon sun
+  landmarks: ['pines', 'tilehouse'],
   style: {
-    concrete: 0xd6c3a8, // travertine steps
-    wallTexture: 'brick', // terracotta brick walls and arcade
-    rail: 0x3d332a, // dark iron railings
-    bench: true,
-    benchColor: 0xb98f6c, // warm stone benches, darker than the steps so they read
-    seats: [[0xdcc6a8, 1]],
-    banners: [['ARENA ANTICA', '#8f4a34'], ['TERRA ROSSA', '#b5653f'], ['FAIR PLAY', '#f1e5d2'], ['SUNSET CUP', '#3f5a3c']],
-    flags: [0xf1e5d2, 0xc4593e, 0x2e4a3a, 0xe0b23c],
-    // Warm sunset crowd: terracotta, cream, olive and ochre shirts in the front rows.
-    fans: [0xb5532f, 0xe8d8b8, 0x5f6b3a, 0xd39a3a],
-    // Courtside: warm-tinted green chair, terracotta bags with cream straps, cream judges with terracotta caps,
-    // stone benches instead of the park bench, cream umbrellas.
+    concrete: 0xdcc9ab, // pale stone cap and club paths
+    rail: 0x2f3a33, // dark green metal railings of the club
+    seats: [[0x1f4a32, 1]], // unused: no stands on this plan
+    banners: [['CIRCOLO DEI PINI', '#1f4a32'], ['TERRA ROSSA', '#a8553a'], ['FAIR PLAY', '#f1e5d2'], ['TENNIS CLUB', '#2f5a45']],
+    flags: [],
+    // Members in summer clothes at courtside: cream, linen blue, terracotta and sage.
+    fans: [0xe9e2d0, 0x8fb0c9, 0xb5532f, 0x9fae8c],
     court: {
       chair: 'mint',
-      chairTint: 0xffd9b8,
-      kit: { bag: 0xb5532f, bagDark: 0x7a3520, accent: 0xf1e5d2, towel: 0xf3e8d6, towelStripe: 0xb5532f, polo: 0xf1e5d2, trousers: 0x5a5140, cap: 0x8f4a34, skin: [0xe9bb92, 0xcf9569, 0x9a6544] },
-      bench: 'stone',
+      chairTint: 0xffe9d2, // warm afternoon light on the green chair
+      kit: { bag: 0x1f4a32, bagDark: 0x17382a, accent: 0xf1e5d2, towel: 0xf3e8d6, towelStripe: 0x1f4a32, polo: 0xf1e5d2, trousers: 0x5a5140, cap: 0x2f5a45, skin: [0xe9bb92, 0xcf9569, 0x9a6544] },
       umbrella: 0xf0d8b8,
     },
   },
-  // Replay orbit over the low near end, outside the arcade and the trees.
-  overview: { r: 58, y: 34, a: [-2.8, -2.3] },
+  // Replay orbit over the low near corner, outside the pines and above the club house roof.
+  overview: { r: 46, y: 24, a: [-2.75, -2.25] },
 };

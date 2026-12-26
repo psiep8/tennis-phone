@@ -245,31 +245,24 @@ export async function dressBackdrop(scene: THREE.Scene, base: string, surface: S
       addAt(group, hazeCopy(city, h, 0x7c90bc, 1, true), Math.cos(a) * r, 0, Math.sin(a) * r, a + Math.PI / 2 + (rnd() - 0.5) * 0.3, s, 1, s);
     }
   } else if (surface === 'clay') {
-    // Sunset over the hills: warm hazy ridges all around, big far peaks, a small village and trees,
-    // a few peach clouds and a low sun disc in the +x sky (same side as the key light).
-    const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);
+    // Circolo dei Pini: no pointed mountains, no fake village. Low green-warm hills far away and belts of trees
+    // behind the pines and the club house, then the HDRI sky (late afternoon over dry hills and a lake).
+    const [hills, tree] = await Promise.all([load('hills.glb'), load('tree.glb')]);
     if (!hasSky) {
-      scene.fog = new THREE.Fog(0xf0b07c, 58, 215);
-      scene.background = new THREE.Color(0xf0b07c);
-      group.add(skyDome(0x6f6fa8, 0xd98a76, 0xf6b988));
-      group.add(disc(0xffe6bc, 15, [322, 152, 168]));
+      scene.fog = new THREE.Fog(0xe6c9a2, 60, 220);
+      scene.background = new THREE.Color(0xe6c9a2);
+      group.add(skyDome(0x6f8fbe, 0xc9b08e, 0xf1d3a8));
+      group.add(disc(0xfff0cc, 15, [322, 132, 168]));
     }
     for (let i = 0; i < 13; i++) {
       const a = (i / 13) * Math.PI * 2 + 0.15;
-      const r = 118 + rnd() * 20;
-      addAt(group, hazeCopy(hills, 14 + rnd() * 7, 0xbb8f7f, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 0.95 + rnd() * 0.3, 1, 0.95 + rnd() * 0.3);
+      const r = 122 + rnd() * 22;
+      addAt(group, hazeCopy(hills, 12 + rnd() * 6, 0xa9ad7c, 0.97), Math.cos(a) * r, -2, Math.sin(a) * r, a + Math.PI, 0.95 + rnd() * 0.3, 1, 0.95 + rnd() * 0.3);
     }
-    for (let i = 0; i < 5; i++) {
-      const a = 0.25 + (i / 5) * Math.PI * 1.3 - 0.3;
-      const r = 180 + rnd() * 18;
-      addAt(group, hazeCopy(peaks, 42 + rnd() * 16, 0x8a6f86), Math.cos(a) * r, -2, Math.sin(a) * r, rnd() * 6);
-    }
-    addAt(group, hazeCopy(village, 10, 0xffe4c2), 66, 0, 28, -0.4);
-    addAt(group, hazeCopy(village, 9, 0xf3cfa8), -10, 0, 68, 1.1);
-    // Tree belt right behind the stands (inner ring) and a lower sparse outer ring for depth.
-    treeBelt(group, tree, rnd, 38, 0xd8b89a, 36, 33, 4.8, 7.4);
-    treeBelt(group, tree, rnd, 14, 0xcaa88c, 46, 42, 4.0, 5.6);
-    if (!hasSky) softClouds(group, rnd, 9, 0xffd9bd, 0.9, 78, 118, 200, 270, 95, 160);
+    // Tree belts behind the pines (inner, denser and taller) and a lower outer ring for depth.
+    treeBelt(group, tree, rnd, 44, 0xb4bf90, 50, 46, 7.5, 10.5);
+    treeBelt(group, tree, rnd, 22, 0xc2c69e, 68, 62, 6.0, 8.0);
+    if (!hasSky) softClouds(group, rnd, 9, 0xfff0dc, 0.85, 78, 118, 200, 270, 95, 160);
   } else if (surface === 'grass') {
     // Sunny day in the countryside: green hills, blue far peaks, two village clusters, trees, white clouds, blue sky.
     const [hills, peaks, village, tree] = await Promise.all([load('hills.glb'), load('mountains.glb'), load('village.glb'), load('tree.glb')]);

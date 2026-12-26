@@ -28,4 +28,15 @@ export function applyVenue(stage: Stage, _court: THREE.Group, surface: SurfaceNa
   key.color.setHex(sky.key.color);
   key.intensity = sky.key.intensity;
   key.position.set(dir[0] * sky.key.distance, dir[1] * sky.key.distance, dir[2] * sky.key.distance);
+  // Shadow frustum per venue (default 18 x 14 m round the court; the clay club widens it to reach the pines).
+  const halfW = sky.shadow?.halfW ?? 18;
+  const halfH = sky.shadow?.halfH ?? 14;
+  const sc = key.shadow.camera;
+  if (sc.right !== halfW || sc.top !== halfH) {
+    sc.left = -halfW;
+    sc.right = halfW;
+    sc.top = halfH;
+    sc.bottom = -halfH;
+    sc.updateProjectionMatrix();
+  }
 }

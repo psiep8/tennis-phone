@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { COURT } from '../src/config.ts';
 import { VENUES, venueFor, type SideName } from '../src/render/venues/index.ts';
-import { INNERS, RECT_GAP, innerOf, loop, ovalPoint, type E } from '../src/render/bowlPlan.ts';
+import { INNERS, RECT_GAP, innerOf, insideBowl, loop, ovalPoint, type E } from '../src/render/bowlPlan.ts';
 import { applyReplayCamera } from '../src/render/cameras.ts';
 import { seatGeometry } from '../src/render/seat.ts';
 import { tube } from '../src/render/bowlSweep.ts';
@@ -72,8 +72,9 @@ test('wall line per venue (A6): the front wall sits runBack / runSide beyond the
   assert.ok(Math.max(...nearX) < -10, 'near side is the -x end (behind the cameras)');
   const [x, z] = ovalPoint(0, 0);
   assert.ok(Math.abs(x - INNER.x) < 1e-9 && Math.abs(z) < 1e-9);
-  // The octagon plan still serves Arena antica.
+  // The old octagon plan stays in the geometry code (kept for tests and replays); no venue uses it any more.
   assert.equal(loop('octagon', 0).length, 8);
+  assert.ok(!SURFACES.some((s) => venueFor(s).plan === 'octagon'), 'no venue on the old octagon');
 });
 
 test('Palazzetto notturno (indoor): horseshoe with two rings, glass suites, cube screen, LED ring and tunnel', () => {
@@ -202,23 +203,60 @@ test('steel tube sweep: closed ring of quads round the axis, zero length adds no
   assert.equal(empty.length, 0);
 });
 
-test('Arena antica (terra): steep octagonal ring cut low behind the cameras, stone benches, arcade and garden', () => {
+test('Circolo dei Pini (terra): low wall and no stands, real pines, club house with a tile roof', () => {
   const c = VENUES.clay;
-  assert.equal(c.name, 'Arena antica');
-  assert.equal(c.plan, 'octagon');
+  assert.equal(c.name, 'Circolo dei Pini');
+  assert.equal(c.plan, 'club');
   for (const k of SIDES) {
-    assert.equal(c[k].tiers, 1, `${k}: one ring`);
-    assert.equal(c[k].rise, 0.55, `${k}: steep steps`);
+    assert.equal(c[k].rows, 0, `${k}: no stands on the club plan`);
+    assert.equal(c[k].tiers, 1);
     assert.equal(c[k].roof, 'none', `${k}: no roof`);
   }
-  assert.ok(c.near.rows < c.far.rows, 'camera side lower than the far side');
-  assert.equal(c.far.rows, c.left.rows, 'tall sides have the same rows');
-  assert.equal(c.left.rows, c.right.rows);
-  assert.equal(c.style.bench, true, 'stone benches instead of plastic seats');
-  for (const l of ['arcade', 'trees', 'umbrellas']) assert.ok(c.landmarks.includes(l), `landmark ${l}`);
-  assert.ok(!c.landmarks.includes('floodlights') && !c.landmarks.includes('scoreboard'), 'no modern landmarks');
-  assert.ok(!c.style.led && !c.style.glassRail, 'printed boards and iron railings');
-  assert.ok(c.overview && c.overview.r > 40 && c.overview.y > 22, 'replay orbit outside arcade and trees');
+  assert.ok(c.wall.height >= 0.8 && c.wall.height <= 1.3, 'low club wall (about one metre)');
+  for (const l of ['pines', 'tilehouse']) assert.ok(c.landmarks.includes(l), `landmark ${l}`);
+  for (const l of ['arcade', 'trees', 'umbrellas', 'clubhouse', 'hedges', 'floodlights', 'scoreboard', 'screen']) {
+    assert.ok(!c.landmarks.includes(l), `no ${l} at the clay club`);
+  }
+  assert.ok(!c.style.led && !c.style.glassRail, 'printed boards and plain railings');
+  assert.deepEqual(c.style.flags, [], 'no stadium flag poles on a low wall');
+  assert.ok(c.overview && c.overview.r > 40 && c.overview.y > 20, 'replay orbit outside the wall and the pines');
+  // Club loop: 4 straight edges, closed, perimeter 4 * (x + z); same run-off as before so cameras and players stay put.
+  assert.deepEqual(INNERS.club, INNERS.octagon);
+  const ring: E[] = loop('club', 0);
+  assert.equal(ring.length, 4);
+  let perim = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a: E = ring[i]!;
+    const b: E = ring[(i + 1) % ring.length]!;
+    assert.ok(Math.abs(a.bx - b.ax) < 1e-9 && Math.abs(a.bz - b.az) < 1e-9, 'edge chain closed');
+    assert.ok(a.nx * a.mx + a.nz * a.mz > 0, 'normal points outwards');
+    assert.equal(a.straight, true);
+    perim += a.len;
+  }
+  assert.ok(Math.abs(perim - 4 * (INNERS.club.x + INNERS.club.z)) < 1e-6, 'perimeter of the rectangle');
+  assert.ok(insideBowl('club', 19, 7), 'inside the run-off');
+  assert.ok(!insideBowl('club', INNERS.club.x + 0.5, 0), 'behind the far wall is outside');
+  assert.ok(!insideBowl('club', 0, -INNERS.club.z - 0.5), 'behind the side wall is outside');
+});
+
+test('every venue is unique: its own name, plan, landmarks, wall, roof, court kit and fans', () => {
+  const venues = SURFACES.map((s) => venueFor(s));
+  const distinct = (pick: (v: (typeof venues)[number]) => unknown, label: string): void => {
+    const keys = venues.map((v) => JSON.stringify(pick(v)));
+    assert.equal(new Set(keys).size, venues.length, `two venues share the same ${label}`);
+  };
+  distinct((v) => v.name, 'name');
+  distinct((v) => v.plan, 'plan');
+  distinct((v) => [...v.landmarks].sort(), 'landmark set');
+  distinct((v) => v.wall, 'wall');
+  distinct((v) => SIDES.map((k) => [v[k].rows, v[k].tiers, v[k].roof]), 'stands shape');
+  distinct((v) => v.style.court.kit, 'court kit');
+  distinct((v) => v.style.fans, 'crowd colours');
+  distinct((v) => v.overview, 'replay orbit');
+  // No two venues share a landmark token except the generic ones printed boards use nothing of: landmark sets above
+  // already differ; also make sure the clay club does not borrow the garden club's house or hedges.
+  assert.ok(!VENUES.clay.landmarks.some((l) => VENUES.grass.landmarks.includes(l)), 'clay and grass share no landmark');
+  assert.ok(!VENUES.grass.landmarks.some((l) => VENUES.hard.landmarks.includes(l)), 'grass and hard share no landmark');
 });
 
 test('ultra-real dressing: photo crowd atlas and the oval bowl flags in its style only', () => {

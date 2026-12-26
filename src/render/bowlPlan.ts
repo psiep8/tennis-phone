@@ -1,19 +1,22 @@
 // Plan of the bowl: the closed curve the terraces stand on, as edges around the court.
-// Plans: 'oval' (Grande catino), 'octagon' (Arena antica), 'rectangle' (Club del giardino: four straight
-// stands whose ends stop short of the corners, leaving the corners open) and 'horseshoe' (Palazzetto:
-// far end and both long sides wrap the court, the near end stays open behind the cameras).
+// Plans: 'oval' (Grande catino), 'octagon' (old Arena antica plan, kept for tests), 'rectangle' (Club del
+// giardino: four straight stands whose ends stop short of the corners, leaving the corners open),
+// 'horseshoe' (Palazzetto: far end and both long sides wrap the court, the near end stays open behind the
+// cameras) and 'club' (Circolo dei Pini: a plain rectangle with a low wall and no stands).
 import type { Plan, SideName } from './venues/types.ts';
 
 // Front wall round the court (first row of stands), per plan = venue (A6). The run-off around the playing
 // rectangle is the wall line minus the court: clay 9.75 x 6.4 m behind / beside, grass 8.23 x 6.5, cement 9.0 x 5.8,
-// indoor 8.23 x 4.6 (config.ts COURT.runBack / runSide, in the same per-venue order).
+// indoor 8.23 x 4.6 (config.ts COURT.runBack / runSide, in the same per-venue order). The clay club keeps the
+// same run-off as the old Arena antica, so the court world, the tarps and the players' space do not change.
 export type Inner = { x: number; z: number };
 export type BowlPlan = Exclude<Plan, 'rounded'>;
 export const INNERS: Record<BowlPlan, Inner> = {
   oval: { x: 20.9, z: 11.3 }, // Grande catino (hard)
-  octagon: { x: 21.6, z: 11.9 }, // Arena antica (clay)
+  octagon: { x: 21.6, z: 11.9 }, // old Arena antica plan (clay before Tappa 4)
   rectangle: { x: 20.1, z: 12.0 }, // Club del giardino (grass)
   horseshoe: { x: 20.1, z: 10.05 }, // Palazzetto (indoor)
+  club: { x: 21.6, z: 11.9 }, // Circolo dei Pini (clay): same run-off as the old Arena antica
 };
 export const innerOf = (plan: Plan): Inner => INNERS[plan as BowlPlan];
 
@@ -27,7 +30,7 @@ export function insideBowl(plan: Plan, x: number, z: number, r = 0): boolean {
   if (plan === 'oval') return ((ax + r) / inner.x) ** OVAL_P + ((az + r) / inner.z) ** OVAL_P <= 1 + 1e-9;
   if (plan === 'octagon') return ax + az + diag <= inner.x + inner.z - CHAMFER + 1e-9;
   if (plan === 'horseshoe' && ax + az > inner.x + inner.z - HS_CHAMFER) return ax + az + diag <= inner.x + inner.z - HS_CHAMFER + 1e-9;
-  return true; // rectangle and the straight parts of the other plans
+  return true; // rectangle, club and the straight parts of the other plans
 }
 const CHAMFER = 5.4; // corner cut of the octagon
 export const RECT_GAP = 4.2; // open corner: metres each stand stops short of the rectangle corner
@@ -104,6 +107,25 @@ export function loop(plan: Plan, off: number): E[] {
     return out;
   }
   const inner = innerOf(plan);
+  if (plan === 'club') {
+    // Four straight edges round the rectangle, no corner arms: the low wall follows the front wall line.
+    const hx = inner.x + off;
+    const hz = inner.z + off;
+    const raw: [number, number, number, number, number, number, SideName][] = [
+      [hx, -hz, hx, hz, 1, 0, 'far'],
+      [hx, hz, -hx, hz, 0, 1, 'left'],
+      [-hx, hz, -hx, -hz, -1, 0, 'near'],
+      [-hx, -hz, hx, -hz, 0, -1, 'right'],
+    ];
+    const out: E[] = [];
+    let at = 0;
+    for (const [ax, az, bx, bz, nx, nz, side] of raw) {
+      const e = edge(ax, az, bx, bz, nx, nz, side, true, at);
+      at += e.len;
+      out.push(e);
+    }
+    return out;
+  }
   if (plan === 'rectangle') {
     // Rectangle: per side a middle straight stand edge (straight: true) between two short corner arms
     // (straight: false) that belong to the front wall and ad ribbon. 12 edges, closed loop.

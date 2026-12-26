@@ -58,8 +58,11 @@ await new Promise((r, j) => {
 });
 let id = 0;
 const pending = new Map();
+const errors = [];
 ws.onmessage = (ev) => {
   const m = JSON.parse(ev.data);
+  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params?.exceptionDetails?.text ?? 'exception');
+  if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') errors.push((m.params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 200));
   if (m.id && pending.has(m.id)) {
     pending.get(m.id)(m);
     pending.delete(m.id);
@@ -93,13 +96,13 @@ while (Date.now() - t0 < Number(wait) + 30000) {
 const shot = await send('Page.captureScreenshot', { format: 'png' });
 if (shot.result?.data) {
   writeFileSync(abs, Buffer.from(shot.result.data, 'base64'));
-  console.log('scritto', out);
+  console.log('scritto', out, 'errori pagina:', errors.length ? errors.join(' | ') : 'nessuno');
 } else {
   console.log('nessuna immagine', JSON.stringify(shot).slice(0, 300));
 }
-ws.close();
 try {
-  await fetch(`http://127.0.0.1:${PORT}/json/close/${target.id}`);
+  await send('Browser.close'); // chiude anche i processi figli di Edge
 } catch {}
-await sleep(300);
+ws.close();
+await sleep(500);
 process.exit(0);

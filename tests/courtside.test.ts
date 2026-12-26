@@ -46,10 +46,9 @@ test('courtside kit: every venue has its own colours for bags, towels and line j
   assert.equal(looks.size, 4, 'the four venues must not share the same courtside look');
 });
 
-test('courtside styles: stone bench only on clay, no umbrella indoors, second camera on hard and indoor', () => {
-  assert.equal(VENUES.clay.style.court.bench, 'stone');
-  assert.equal(VENUES.clay.style.benchColor, 0xb98f6c, 'stone bench uses the Arena antica bench colour');
-  for (const s of ['hard', 'grass', 'indoor'] as const) assert.notEqual(VENUES[s].style.court.bench, 'stone', `${s}: keeps the park bench`);
+test('courtside styles: park bench on the clay club too, no umbrella indoors, second camera on hard and indoor', () => {
+  // Tappa 4: the Arena antica stone bench left with the old stadium; the Circolo dei Pini uses the park bench.
+  for (const s of ['hard', 'clay', 'grass', 'indoor'] as const) assert.notEqual(VENUES[s].style.court.bench, 'stone', `${s}: keeps the park bench`);
   assert.equal(VENUES.indoor.style.court.umbrella, null, 'no umbrella under the Palazzetto roof');
   for (const s of ['hard', 'clay', 'grass'] as const) assert.notEqual(VENUES[s].style.court.umbrella, null, `${s}: keeps the umbrellas`);
   assert.notEqual(VENUES.clay.style.court.umbrella, undefined, 'clay tints its umbrellas');
@@ -58,7 +57,7 @@ test('courtside styles: stone bench only on clay, no umbrella indoors, second ca
   assert.ok(!VENUES.clay.style.court.camera2 && !VENUES.grass.style.court.camera2);
   assert.equal(VENUES.hard.style.court.chair, 'sf');
   for (const s of ['clay', 'grass', 'indoor'] as const) assert.equal(VENUES[s].style.court.chair, 'mint');
-  assert.equal(VENUES.clay.style.court.chairTint, 0xffd9b8);
+  assert.equal(VENUES.clay.style.court.chairTint, 0xffe9d2);
   assert.equal(VENUES.indoor.style.court.chairTint, 0x9099ad);
   assert.ok(valid(VENUES.hard.style.court.chairTint ?? 0xffffff));
 });
@@ -186,13 +185,13 @@ test('A6 tarpaulins: cloth with sheen and wrinkles on the open-air courts, none 
 
 test('chairFor: each venue picks its own umpire chair and tint; ?sedia= forces a model', () => {
   assert.deepEqual(chairFor('hard', null), { file: CHAIR_FILES.sf, tint: 0xffffff });
-  assert.deepEqual(chairFor('clay', null), { file: CHAIR_FILES.mint, tint: 0xffd9b8 });
+  assert.deepEqual(chairFor('clay', null), { file: CHAIR_FILES.mint, tint: 0xffe9d2 });
   assert.deepEqual(chairFor('grass', null), { file: CHAIR_FILES.mint, tint: 0xffffff });
   assert.deepEqual(chairFor('indoor', null), { file: CHAIR_FILES.mint, tint: 0x9099ad });
   for (const s of SURFACES) assert.deepEqual(chairFor(s, 'sketchfab').file, CHAIR_FILES.sf);
   assert.equal(chairFor('clay', 'sketchfab').tint, 0xffffff);
   assert.equal(chairFor('indoor', 'sketchfab').tint, 0xffffff);
   assert.deepEqual(chairFor('hard', 'mint'), { file: CHAIR_FILES.mint, tint: 0xffffff });
-  assert.deepEqual(chairFor('clay', 'mint'), { file: CHAIR_FILES.mint, tint: 0xffd9b8 });
+  assert.deepEqual(chairFor('clay', 'mint'), { file: CHAIR_FILES.mint, tint: 0xffe9d2 });
   assert.equal(chairFor('grass', 'mint').file, CHAIR_FILES.mint);
 });

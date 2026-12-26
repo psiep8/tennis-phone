@@ -20,7 +20,7 @@ type TarpLook = { cloth: number; sheen: number; post: number };
 /** Cloth, sheen and post colours per outdoor venue (deep, slightly desaturated greens and navy). */
 export const TARPS: Partial<Record<SurfaceName, TarpLook>> = {
   hard: { cloth: 0x1c2b45, sheen: 0x7d92b4, post: 0x3a4350 },
-  clay: { cloth: 0x22362a, sheen: 0x8ea893, post: 0x403c34 },
+  clay: { cloth: 0x1e4631, sheen: 0x9fc0a2, post: 0x3b463d }, // Circolo dei Pini: club green windscreen
   grass: { cloth: 0x1e3829, sheen: 0x8fae91, post: 0x36423a },
 };
 

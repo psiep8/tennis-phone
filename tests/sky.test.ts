@@ -26,10 +26,10 @@ test('MD 3.5 skies: one landscape HDRI per venue in public/sky, 1K-2K Radiance f
   }
   assert.equal(skyFor('clay'), SKIES.clay);
   assert.equal(new Set(SURFACES.map((s) => SKIES[s].file)).size, 4, 'four different skies');
-  // Three landscape HDRIs (2K day/sunset, 1K dusk) + the 1K night sky: budget raised from 12 to 16 MB in Tappa 1.
+  // Three landscape HDRIs (2K afternoon/day, 1K dusk) + the 1K night sky: budget raised from 12 to 16 MB in Tappa 1.
   assert.ok(total <= 16 * 1024 * 1024, `skies weigh ${(total / 1048576).toFixed(2)} MB (budget 16 MB)`);
   assert.equal(SKIES.grass.file, 'day.hdr');
-  assert.equal(SKIES.clay.file, 'sunset.hdr');
+  assert.equal(SKIES.clay.file, 'afternoon.hdr'); // Tappa 4: warm late afternoon replaces the Belfast sunset
   assert.equal(SKIES.hard.file, 'dusk.hdr');
   assert.equal(SKIES.indoor.file, 'night.hdr');
 });
@@ -63,7 +63,11 @@ test('Tappa 1 light: tone mapping curve per venue and key light on the photo sun
     assert.ok(sky.key.elevation >= sky.sun!.elevation - 0.1, `${s}: key not below the photo sun`);
   }
   assert.ok(Math.abs(SKIES.grass.key.elevation - SKIES.grass.sun!.elevation) < 0.2, 'grass: key elevation = photo sun elevation');
-  assert.ok(SKIES.clay.key.elevation > SKIES.clay.sun!.elevation + 5, 'clay: low photo sun lifted so the stands do not shade the court');
+  assert.ok(SKIES.clay.key.elevation > SKIES.clay.sun!.elevation + 5, 'clay: low photo sun lifted so the wall and the pines do not shade the whole court');
+  assert.ok(SKIES.clay.sun!.elevation >= 15 && SKIES.clay.sun!.elevation <= 25, 'clay: late afternoon photo sun (measured 19.25 deg)');
+  assert.ok(SKIES.clay.key.elevation >= 30 && SKIES.clay.key.elevation <= 45, 'clay: key sun 30-45 deg above the horizon (DOCUMENTO-REALTA § 1)');
+  assert.ok(SKIES.clay.shadow && SKIES.clay.shadow.halfH > 28 && SKIES.clay.shadow.halfW > 18, 'clay: shadow camera wide enough for the pines outside the wall');
+  for (const s of ['hard', 'grass', 'indoor'] as const) assert.equal(SKIES[s].shadow, undefined, `${s}: default shadow frustum`);
   // Evening arena and closed hall: no sun in the photo, key from the floodlights / the overhead hall light.
   assert.equal(SKIES.hard.sun, null);
   assert.equal(SKIES.hard.key.source, 'floodlights');

@@ -2,7 +2,7 @@
 // Colours stay in numbers; `wall.material` is the front-wall colour as '#rrggbb' (the "material" of the wall).
 import type { SurfaceName } from '../../sim/ball.ts';
 
-export type Plan = 'rectangle' | 'rounded' | 'octagon' | 'horseshoe' | 'oval';
+export type Plan = 'rectangle' | 'rounded' | 'octagon' | 'horseshoe' | 'oval' | 'club'; // 'club': low wall and a few courtside spectators, no stands (Circolo dei Pini)
 export type SideName = 'near' | 'far' | 'left' | 'right';
 export type RoofKind = 'none' | 'cantilever' | 'canopy' | 'full'; // canopy = pitched roof on poles (Club del giardino), full = closed roof with exposed trusses (Palazzetto, built in palace.ts)
 
@@ -66,6 +66,7 @@ export type VenueSpec = {
   wall: { height: number; material: string };
   // 'floodlights' | 'scoreboard' | 'screen' | 'skyline' | 'arcade' | 'trees' | 'umbrellas' | 'clubhouse' | 'hedges' | 'manualboard'
   // | 'palace' (hall + closed roof with trusses) | 'cubescreen' | 'ledring' | 'tunnel'
+  // | 'pines' (real CC0 pine trees with shadows) | 'tilehouse' (club house with terracotta tile roof)
   landmarks: string[];
   style: Style;
   overview?: { r: number; y: number; a?: [number, number] }; // replay 'venue' orbit: radius, height and start/end angle for big bowls

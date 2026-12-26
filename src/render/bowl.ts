@@ -1,8 +1,9 @@
 // One parametric builder for every stadium (MD 3.2): it reads a VenueSpec (descriptions in venues/) and builds
 // the bowl: terraces per side (rows, tiers, rise), fascia walls, glass or steel railings, molded seats or stone
 // benches, ad boards, flags, the roof (cantilever wing or pitched canopy), and reports where the landmarks go.
-// Plans: oval (Grande catino), octagon (Arena antica), rectangle with open corners (Club del giardino),
-// horseshoe with the open end behind the cameras (Palazzetto notturno).
+// Plans: oval (Grande catino), rectangle with open corners (Club del giardino), horseshoe with the open end
+// behind the cameras (Palazzetto notturno), club (Circolo dei Pini: low wall, no stands, a few courtside
+// spectators) and the old octagon plan (kept in bowlPlan for tests).
 import * as THREE from 'three';
 import { innerOf, OVAL_SPLIT, loop, ovalPoint, type E } from './bowlPlan.ts';
 import { band, box, quad, tread, type Pts } from './bowlSweep.ts';
@@ -84,6 +85,38 @@ export function buildBowl(court: THREE.Group, spec: VenueSpec, lib: PbrLibrary =
   const st = spec.style;
   const plan = spec.plan;
   const inner = innerOf(plan); // front wall line of this venue (A6)
+  // ---- Circolo dei Pini (plan 'club'): no stands. A low plastered wall with a pale stone cap round the court,
+  // printed club boards on its face, and a few standing spectators at courtside behind the wall. ----
+  if (plan === 'club') {
+    const h = spec.wall.height;
+    const TH = 0.3; // wall thickness (m)
+    const wallPts: Pts = [];
+    const capPts: Pts = [];
+    for (const e of loop('club', 0)) {
+      const cx = e.mx + e.nx * (TH / 2);
+      const cz = e.mz + e.nz * (TH / 2);
+      box(wallPts, e.len + TH, h, TH, cx, h / 2, cz, e.yaw);
+      box(capPts, e.len + TH + 0.05, 0.07, TH + 0.1, cx, h + 0.035, cz, e.yaw);
+    }
+    addMesh(court, wallPts, pbrMaterial(lib, 'concrete', { color: spec.wall.material, roughness: 0.92, side: THREE.DoubleSide, gain: 1.5 }), 'club-wall', true, PBR_TILES.concrete);
+    addMesh(court, capPts, pbrMaterial(lib, 'concrete', { color: 0xe9dcc4, roughness: 0.86, gain: 1.45 }), 'club-wall-cap', true, PBR_TILES.concrete);
+    addBanners(court, spec, h);
+    const slots: Slot[] = [];
+    const line = (x0: number, z0: number, x1: number, z1: number, n: number): void => {
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        const x = x0 + (x1 - x0) * t;
+        const z = z0 + (z1 - z0) * t;
+        slots.push({ x, y: 0.01, z, face: Math.atan2(-x, -z), piece: 'lower-s', row: 0 });
+      }
+    };
+    const off = 0.85; // metres behind the outer face of the wall
+    line(inner.x + TH + off, -6.6, inner.x + TH + off, 6.6, 9); // far end, behind the wall: the main view of the club
+    line(-inner.x - TH - off, -4.8, -inner.x - TH - off, 4.8, 6); // near end, behind the main camera
+    line(-8.6, inner.z + TH + off, 8.6, inner.z + TH + off, 7); // both long sides
+    line(-8.6, -inner.z - TH - off, 8.6, -inner.z - TH - off, 7);
+    return { slots, topY: 0, wallTop: h, outer: { x: inner.x, z: inner.z }, outerOff: 0, towers: [], screen: null };
+  }
   const fascia = st.fascia ?? 1.6;
   const setback = st.setback ?? 1.8;
   const glassRail = st.glassRail ?? false;
