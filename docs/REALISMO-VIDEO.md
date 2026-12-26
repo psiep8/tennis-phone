@@ -97,6 +97,15 @@ Causa trovata: la posa procedurale aggancia il collo assumendo che `Spine02` abb
 - **Ancora imperfetto**: in alcuni colpi il gomito ruota in modo innaturale e porta il braccio dietro la testa o davanti alla schiena; il taglio dei pantaloncini è grezzo (spigoli e fessura all'inguine); le dita native non si chiudono attorno al manico (restano morbide).
 - `tests/diet.test.ts`: limite GLB portato a 68 (erano 64, più i due atleti).
 
+### Correzione del 26/12 (testa/capelli separati, occhi fuori posto, spalle e vestiti storti)
+
+Tre difetti nel modello, non nelle pose:
+1. **Corpo schiacciato**: la pulizia con bmesh del corpo partiva dalle coordinate grezze (senza gli shape key delle proporzioni) e li cancellava: la pelle tornava alta 1,67 m mentre scheletro, occhi, capelli e vestiti erano tarati su 1,91 m. Ora si usano `TargetService.bake_targets(basemesh)` di MPFB subito dopo la creazione; anche occhi, ciglia e scarpe vengono agganciati a MPFB (prima restavano senza pesi e senza posizione).
+2. **Scala sbagliata in gioco**: `Box3.setFromObject` sui GLB compressi leggeva riquadri grezzi (altezza 15,6) e rimpiccioliva l'atleta a 20 cm. `human.ts` ora misura l'altezza dai vertici skinnati veri.
+3. **Collo**: già corretto con `restQ.Spine02`.
+- Visti in gioco (serve, lancio, colpo, corsa, vista Vicina): testa e capelli uniti, occhi al loro posto, spalle e maglia integre, pantaloncini stabili. Restano pose del braccio un po' rigide e pantaloncini semplici.
+- Modelli ricostruiti: `athlete-m.glb` 1,13 MB, `athlete-o.glb` 1,07 MB.
+
 ## 7. Non verificato
 
 - La fonte del video: non ci sono riscontri nei miei risultati di ricerca; non so se sia un gioco in tempo reale,

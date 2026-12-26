@@ -54,7 +54,23 @@ export async function createHuman(scene: THREE.Scene, opts: HumanOptions): Promi
   model.updateMatrixWorld(true);
   // Retargeter first: it needs the model in its rest pose, not yet added to any parent.
   const rig = createRetargeter(model);
-  const box = new THREE.Box3().setFromObject(model);
+  // Altezza a riposo dai vertici veri (skin compresa): Box3.setFromObject sui modelli compressi (meshopt + quantizzazione)
+  // legge i riquadri grezzi delle mesh skinnate (numeri sballati) e sbaglia la scala di tutto il personaggio.
+  const box = new THREE.Box3();
+  {
+    const p = new THREE.Vector3();
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const sk = mesh as THREE.SkinnedMesh;
+      const pos = mesh.geometry.attributes.position!;
+      for (let i = 0; i < pos.count; i++) {
+        if (sk.isSkinnedMesh) sk.getVertexPosition(i, p);
+        else p.fromBufferAttribute(pos as THREE.BufferAttribute, i);
+        box.expandByPoint(p.applyMatrix4(mesh.matrixWorld));
+      }
+    });
+  }
   const scale = HEIGHT / (box.max.y - box.min.y);
 
   const bones: Record<string, THREE.Bone> = {};
